@@ -85,6 +85,21 @@ cd D:\Projects\duo-tracker\mobile   &&  npm install
 The mobile install is the slow one. It is around 500 MB of `node_modules` and
 none of it is in the repository, by design.
 
+Two things it may print, both met on the desktop on 8 December 2026:
+
+- **`npm error network read ECONNRESET`**: the connection to the npm registry
+  dropped halfway through, and the install stopped with no `node_modules`
+  left behind. Not a fault in the project. Run it again, with more patience
+  for a shaky connection:
+  `npm install --fetch-retries=5 --fetch-retry-mintimeout=2000`.
+- **`install scripts not yet covered by allowScripts: @sentry/cli`**: harmless
+  on Windows. The program comes from `@sentry/cli-win32-x64`; check with
+  `npx sentry-cli --version`.
+
+It also reports vulnerabilities. Do not run `npm audit fix --force`, and do not
+run plain `npm audit fix` in `mobile` either, except together with a new native
+build — see "Dependencies and security" in `ROADMAP.md`.
+
 ## 6. Prove it works before trusting it
 
 ```

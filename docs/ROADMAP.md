@@ -6,7 +6,7 @@ this file disagrees with the code, the file is wrong and gets fixed.
 Status: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` dropped with
 the reason kept.
 
-Last updated: 30 September 2026
+Last updated: 8 December 2026
 
 **Deploying phase 1:** run the migration BEFORE the new backend goes out.
 `cd backend && npm run migrate:memberships -- --prod`, from a machine with the
@@ -25,6 +25,82 @@ on Google Play.
 
 The goal has changed: what was built for two people is becoming a product for
 strangers. Everything below follows from that one change.
+
+---
+
+## Dependencies and security
+
+`npm audit` compares the exact version of every package installed (about 1070
+in `mobile`) against a public list of known flaws. A
+finding means "this version is known to have a hole", not "someone used it".
+What matters is **where the package runs**: on the Render server, inside the
+app on the phone, or only on the machine that builds the app.
+
+Audited on 8 December 2026. Highest priority first:
+
+- [ ] **1. Deploy the backend fixes to Render.** Done locally and tested, but
+      the server keeps running the old packages until it is redeployed. This
+      is the only one of these that faces the internet. Check in the Render
+      dashboard whether *Auto-Deploy* is on for `main`: if it is, the push
+      deploys it; if not, press *Manual Deploy*. Afterwards open the app on a
+      phone and confirm it loads. No migration is involved, only
+      `backend/package-lock.json` changed.
+- [ ] **2. Ship the axios fix to the real app.** `axios` is the one flagged
+      package that runs inside the app itself (every request goes through it),
+      updated 1.19.0 → 1.22.0, with `follow-redirects` under it. Plain
+      JavaScript, so an OTA carries it. It reaches Pond (test) with the next
+      `ota:design`; the real app gets it with the next publish to `preview`,
+      which does not need to happen for this alone: the flaws need an attacker
+      to control objects passed into a request, and this app builds its own.
+- [ ] **3. Full `npm audit fix` in `mobile`, but only together with a new
+      native build.** 59 findings remain (2 critical, 16 high), and
+      nearly all of them are build tools that run on this computer, not in the
+      app: `cross-spawn`, `shell-quote`, `tar`, `ws`, `undici`, `node-forge`
+      and the like. The fix was tried and reverted on 8 December: it also
+      moves `expo` 54.0.36 → 54.0.38 and `expo-constants`, which have native
+      code. The APKs on the phones were built with the old ones, and
+      `runtimeVersion` is `appVersion`, so an OTA would be accepted by a binary
+      whose native half no longer matches its JavaScript — nothing would stop
+      it and nothing would test it. Do it the next time an APK/AAB is built
+      anyway (at the latest, the production build for Play), then run
+      `npx expo install --check`, which already asks for `expo-updates`
+      ~29.0.20 once `expo` moves.
+- [ ] **4. `postcss` needs Expo SDK 58.** Its only fix is a jump of four SDK
+      versions. It is part of upgrading the SDK, a decision of its own with its
+      own testing, not a security fix. Used only while building.
+- [ ] **5. `node-cron` 3 → 4 on the backend.** The 4 remaining backend findings,
+      all moderate, are `uuid` under `node-cron`. The flaw is in a code path
+      that takes a buffer, which `node-cron` does not pass, so it is not
+      reachable here. Version 4 changes the API; do it when touching the
+      scheduled jobs, and check the backup schedule still runs.
+- [ ] **6. One Node version everywhere.** `SETUP.md` says 22.20.0, this desktop
+      runs 26.13.1, `engines` allows anything from 22, and which one Render
+      uses is not written down. Read it off the Render dashboard, write it in
+      `SETUP.md`, and use the same locally.
+- [ ] **7. The 102 ESLint warnings in `mobile`.** None are errors: unused
+      variables and `eslint-disable` comments that no longer disable anything.
+      Clear them file by file when a file is touched anyway, not as one large
+      change.
+- [ ] **8. Audit again** at every native build and otherwise about once a
+      month: `npm audit` in both folders, then this list.
+
+Done on 8 December 2026:
+
+- [x] **Backend:** `npm audit fix`, nothing moved past its allowed range. 12
+      findings → 4, every critical and high one gone: `mongoose` 8.24.1 →
+      8.24.12, `proxy-addr` 2.0.7 → 2.0.8 (this app sets `trust proxy` and
+      rate-limits per IP, so a spoofed IP was the most relevant of them),
+      `body-parser` 1.20.5 → 1.20.9, `compression` 1.8.1 → 1.8.2. The
+      `mongoose` flaws are in `sanitizeFilter`, which this code does not use;
+      the filters it builds from user input take route params, which are
+      always strings, and the email, which is lowercased first and so cannot
+      be an object. 67 of 67 backend tests pass against the dev database.
+- [x] **Mobile:** `axios` only, see item 2. 195 of 195 tests, 0 ESLint errors.
+- [x] **`@sentry/cli`.** npm warns that its install script was not run. It
+      does not need to be: the program comes from the separate
+      `@sentry/cli-win32-x64` package, and `npx sentry-cli --version` answers
+      2.55.0, so the source-map step of `ota:design` works. The warning is
+      harmless on Windows.
 
 ---
 
