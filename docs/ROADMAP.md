@@ -38,13 +38,17 @@ app on the phone, or only on the machine that builds the app.
 
 Audited on 8 December 2026. Highest priority first:
 
-- [ ] **1. Deploy the backend fixes to Render.** Done locally and tested, but
-      the server keeps running the old packages until it is redeployed. This
-      is the only one of these that faces the internet. Check in the Render
-      dashboard whether *Auto-Deploy* is on for `main`: if it is, the push
-      deploys it; if not, press *Manual Deploy*. Afterwards open the app on a
-      phone and confirm it loads. No migration is involved, only
-      `backend/package-lock.json` changed.
+- [x] **1. Deploy the backend fixes to Render.** Live since 8 December 2026,
+      21:41, commit `69a3ae9`, started by Auto-Deploy; the build took 30
+      seconds and `/health` answers. Worth knowing from it: **Auto-Deploy is
+      on, but Render only redeploys when something under `backend/`
+      changes.** The fifteen mobile and docs commits between 30 September and
+      this one deployed nothing, which is right. So a push to `main` that
+      touches `backend/` IS a production release.
+
+      Its log shows `Sentry: error reporting enabled` in red. That is not an
+      error: it is a plain `console.log` in `backend/src/config/sentry.js`,
+      and Render colours any line containing the word "error".
 - [ ] **2. Ship the axios fix to the real app.** `axios` is the one flagged
       package that runs inside the app itself (every request goes through it),
       updated 1.19.0 → 1.22.0, with `follow-redirects` under it. Plain

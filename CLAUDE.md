@@ -19,7 +19,10 @@ household of two and is being taken to the Google Play Store, possibly paid.
   as of October 2026), lint: `npx eslint src`.
 - `backend/` — Express + Mongoose on MongoDB Atlas. `npm run dev` runs it
   locally against the dev database; `npm test` uses node:test and refuses any
-  database not named `-dev`/`-test`.
+  database not named `-dev`/`-test`. Production is on Render with
+  Auto-Deploy: **a push to `main` that touches `backend/` goes live within a
+  minute**; pushes touching only `mobile/` or `docs/` deploy nothing. Ask him
+  before pushing a backend change.
 - `docs/` — the real record. Read before changing direction:
   - `REDESIGN.md` — **the working list for the redesign**: what is done, what is
     next, in order. Start here when asked "where were we".
