@@ -39,3 +39,6 @@ mobile/android/
 
 # OS
 .DS_Store
+
+# Claude Code per-machine settings (permissions granted on this computer only)
+.claude/settings.local.json
