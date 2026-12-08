@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, Animated, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, SectionList, TouchableOpacity, Pressable, Animated, PanResponder } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
@@ -9,22 +9,20 @@ import { useTheme } from '../context/ThemeContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import { formatLongDate, formatTime } from '../i18n/dateFormat';
 import { useToast } from '../components/Toast';
+import LoadFailed from '../components/LoadFailed';
+import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import { tapLight } from '../utils/haptics';
+import { space, radius, type, font, tabular, HIT } from '../theme/scale';
 
+// Plain numbers on purpose, like the folder card on Lists: the drag hit-test
+// measures against the two of them added together, and a row whose height the
+// arithmetic does not know about drops into the wrong slot. Changed together
+// or not at all. 62 already clears the 48 a thumb needs.
 const ROW_HEIGHT = 62;
 const ROW_GAP = 8;
 const STEP = ROW_HEIGHT + ROW_GAP;
 // How long a released row takes to fly to its slot before the list reorders.
 const LAND_MS = 170;
-
-function hexToRgba(hex, alpha) {
-  const clean = hex.replace('#', '');
-  const bigint = parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16);
-  const r = (bigint >> 16) & 255;
-  const g = (bigint >> 8) & 255;
-  const b = bigint & 255;
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -41,6 +39,8 @@ export default function AgendaScreen({ navigation }) {
   const toast = useToast();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [events, setEvents] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [filter, setFilter] = useState('upcoming'); // 'upcoming' | 'past' | 'all'
 
   // Drag state for all-day entries only — timed entries are ordered by the
@@ -61,11 +61,18 @@ export default function AgendaScreen({ navigation }) {
   const load = useCallback(async () => {
     try {
       const res = await cachedGet('/events');
-      setEvents(res.data.events);
+      setEvents(res.data.events || []);
+      setLoaded(true);
+      setLoadFailed(false);
     } catch (err) {
+      // This used to be swallowed, and the list then said "nothing planned
+      // yet" — the answer for an empty diary, given for a phone that could
+      // not read one.
       console.log('Failed to load agenda:', err.message);
+      setLoadFailed(true);
     }
   }, []);
+  const showSkeleton = useDeferredSkeleton(!loaded && !loadFailed);
 
   useFocusEffect(
     useCallback(() => {
@@ -252,7 +259,7 @@ export default function AgendaScreen({ navigation }) {
             <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
             <View style={styles.metaRow}>
               {hasReminder && (
-                <Ionicons name="notifications-outline" size={11} color={theme.primary} style={{ marginRight: 3 }} />
+                <Ionicons name="notifications-outline" size={12} color={theme.primary} style={{ marginRight: 3 }} />
               )}
               <Text style={styles.meta} numberOfLines={1}>
                 {hasReminder ? `${formatTime(new Date(item.reminderAt))} · ` : ''}
@@ -272,28 +279,47 @@ export default function AgendaScreen({ navigation }) {
 
   const emptyText = filter === 'past' ? t('agenda.emptyPast') : t('agenda.emptyUpcoming');
 
+  // Failure before empty, and a skeleton in the shape of the rows rather than
+  // an empty message while the first read is still out.
+  let listEmpty;
+  if (!loaded && loadFailed) listEmpty = <LoadFailed onRetry={load} />;
+  else if (!loaded) {
+    listEmpty = showSkeleton ? (
+      <View style={{ gap: ROW_GAP, paddingTop: space.sm }}>
+        <SkeletonBlock width={110} height={12} radius={4} y={10} />
+        {[0, 1, 2].map((i) => (
+          <SkeletonBlock key={i} width="100%" height={ROW_HEIGHT} radius={radius.control + 2} y={30 + i * 20} />
+        ))}
+      </View>
+    ) : null;
+  } else listEmpty = <Text style={styles.emptyText}>{emptyText}</Text>;
+
   return (
     <View style={styles.container}>
+      {/* The same segment the transactions list wears: one track, the chosen
+          third filled. Three loose chips read as three tags, not as one
+          question with three answers. */}
       <View style={styles.filterRow}>
-        {[
-          { key: 'upcoming', label: t('agenda.upcoming') },
-          { key: 'past', label: t('agenda.past') },
-          { key: 'all', label: t('agenda.all') },
-        ].map((f) => (
-          <TouchableOpacity
-            key={f.key}
-            style={[
-              styles.filterChip,
-              filter === f.key && { borderColor: theme.primary, backgroundColor: hexToRgba(theme.primary, 0.12) },
-            ]}
-            onPress={() => setFilter(f.key)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.filterText, filter === f.key && { color: theme.primary, fontWeight: '700' }]}>
-              {f.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        <View style={styles.segment}>
+          {[
+            { key: 'upcoming', label: t('agenda.upcoming') },
+            { key: 'past', label: t('agenda.past') },
+            { key: 'all', label: t('agenda.all') },
+          ].map((f) => {
+            const active = filter === f.key;
+            return (
+              <Pressable
+                key={f.key}
+                style={[styles.segmentItem, active && { backgroundColor: theme.primary }]}
+                onPress={() => setFilter(f.key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>{f.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <SectionList
@@ -301,8 +327,8 @@ export default function AgendaScreen({ navigation }) {
         keyExtractor={(item) => item._id}
         stickySectionHeadersEnabled
         scrollEnabled={!activeId}
-        contentContainerStyle={{ padding: 16, paddingTop: 4 }}
-        ListEmptyComponent={<Text style={styles.emptyText}>{emptyText}</Text>}
+        contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.md }}
+        ListEmptyComponent={listEmpty}
         renderSectionHeader={({ section }) => {
           const relative = dayLabel(section.day);
           const isToday = relative === t('agenda.today');
@@ -325,52 +351,61 @@ export default function AgendaScreen({ navigation }) {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background },
-    // Sits directly under the Calendar/List segment, so no extra top padding.
-    filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
-    filterChip: {
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: 8,
-      borderRadius: 18,
-      borderWidth: 1.5,
-      borderColor: theme.border,
+    // Sits directly under the Calendar/List switch on the water.
+    filterRow: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xs },
+    segment: {
+      flexDirection: 'row',
       backgroundColor: theme.surface,
+      borderRadius: radius.pill,
+      borderWidth: theme.isDark ? 1 : 0,
+      borderColor: theme.border,
+      padding: 3,
     },
-    filterText: { fontSize: 13, color: theme.textSecondary },
+    segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', height: HIT - 8, borderRadius: radius.pill },
+    segmentText: { ...type.secondary, color: theme.textSecondary },
+    segmentTextActive: { color: theme.isDark ? '#06201A' : '#FFFFFF', fontFamily: font.bodySemiBold },
     sectionHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
-      paddingVertical: 8,
+      gap: space.sm,
+      paddingTop: space.md - 4,
+      paddingBottom: space.sm,
       backgroundColor: theme.background,
     },
-    sectionLabel: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    },
-    sectionDate: { fontSize: 11, color: theme.textSecondary },
+    sectionLabel: { ...type.label, color: theme.textSecondary },
+    sectionDate: { ...type.secondary, fontSize: 12, color: theme.textSecondary },
     sectionLine: { flex: 1, height: 1, backgroundColor: theme.border },
     row: {
       height: ROW_HEIGHT,
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: theme.surface,
-      borderRadius: 12,
-      borderLeftWidth: 3,
+      borderRadius: radius.control + 2,
+      borderLeftWidth: 4,
       marginBottom: ROW_GAP,
-      paddingRight: 4,
+      borderTopWidth: theme.isDark ? 1 : 0,
+      borderRightWidth: theme.isDark ? 1 : 0,
+      borderBottomWidth: theme.isDark ? 1 : 0,
+      borderColor: theme.border,
     },
-    rowTouchable: { flex: 1, flexDirection: 'row', alignItems: 'center', height: '100%', paddingLeft: 12 },
-    timeCol: { width: 52, alignItems: 'flex-start' },
-    timeText: { fontSize: 15, fontWeight: '700', color: theme.text },
-    allDayText: { fontSize: 11, color: theme.textSecondary },
-    title: { fontSize: 15, fontWeight: '600', color: theme.text },
-    metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-    meta: { flex: 1, fontSize: 12, color: theme.textSecondary },
-    dragHandle: { paddingVertical: 10, paddingHorizontal: 8 },
-    emptyText: { color: theme.textSecondary, textAlign: 'center', marginTop: 60, paddingHorizontal: 24, lineHeight: 20 },
+    rowTouchable: { flex: 1, flexDirection: 'row', alignItems: 'center', height: '100%', paddingLeft: space.md - 4 },
+    // A time is a figure: tabular, so 9:00 and 18:00 start at the same place
+    // down the column.
+    timeCol: { width: 56, alignItems: 'flex-start' },
+    timeText: { ...type.bodyStrong, ...tabular, color: theme.text },
+    allDayText: { ...type.secondary, fontSize: 12, color: theme.textSecondary },
+    title: { ...type.bodyStrong, color: theme.text },
+    metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 1 },
+    meta: { flex: 1, ...type.secondary, fontSize: 12, color: theme.textSecondary },
+    // The handle was a 22pt glyph with ten points around it. It is the only
+    // way to move a row, so it gets the full target.
+    dragHandle: { width: HIT, height: '100%', alignItems: 'center', justifyContent: 'center' },
+    emptyText: {
+      ...type.secondary,
+      color: theme.textSecondary,
+      textAlign: 'center',
+      marginTop: space.xl + space.md,
+      paddingHorizontal: space.lg,
+    },
   });
 }

@@ -1,8 +1,7 @@
-import React, { useMemo, useCallback, useState  } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
+import React, { useMemo, useCallback, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, ScrollView, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import client from '../api/client';
 import { cachedGet } from '../api/cachedGet';
 import { useSettings } from '../context/SettingsContext';
 import { useHouseholds } from '../context/HouseholdContext';
@@ -10,10 +9,17 @@ import { useTheme } from '../context/ThemeContext';
 import { formatLongDate, formatTime } from '../i18n/dateFormat';
 import Screen from '../components/Screen';
 import LoadFailed from '../components/LoadFailed';
-import { SkeletonBlock } from '../components/Skeleton';
+import StaleNotice from '../components/StaleNotice';
+import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import PersonTag from '../components/PersonTag';
 import Money from '../components/AmountText';
 import { usePersonColor } from '../context/PersonColorsContext';
+import { space, radius, type, font, tabular, HIT } from '../theme/scale';
+
+// The currency the household spends in leads, the rest follow — the same rule
+// Analysis uses, so a day and its month do not disagree about which figure
+// matters.
+const CURRENCY_ORDER = ['RSD', 'EUR', 'USD'];
 
 function hexToRgba(hex, alpha) {
   const clean = hex.replace('#', '');
@@ -24,11 +30,23 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// One day, opened from the calendar.
+//
+// It answers two questions, in the order they are asked: what went out, and
+// what is on. The money is one figure, the same shape Home and Money wear,
+// because those three screens are the same question at three widths — a month,
+// a balance, a day. The plans are one card with the entries in it, the same
+// way the transactions list draws a day: a day is one thing with entries in
+// it, not a column of separately floating slabs.
+//
+// The two things you do here — add an expense, add a plan — sit in a bar that
+// does not scroll, for the reason the forms' save button does not: a day with
+// eight plans used to put the add button below all eight.
 export default function DayDetailScreen({ route, navigation }) {
   const { isSolo } = useHouseholds();
   const personColor = usePersonColor();
   const { date } = route.params;
-  const { t, language, formatAmount } = useSettings();
+  const { t, language } = useSettings();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const [byCurrency, setByCurrency] = useState({});
@@ -36,6 +54,7 @@ export default function DayDetailScreen({ route, navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [staleAt, setStaleAt] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -43,8 +62,9 @@ export default function DayDetailScreen({ route, navigation }) {
         cachedGet(`/stats/${date}`),
         cachedGet('/events', { params: { date } }),
       ]);
-      setByCurrency(statsRes.data.byCurrency);
-      setEvents(eventsRes.data.events);
+      setByCurrency(statsRes.data.byCurrency || {});
+      setEvents(eventsRes.data.events || []);
+      setStaleAt((statsRes.stale && statsRes.at) || (eventsRes.stale && eventsRes.at) || null);
       setLoaded(true);
       setLoadFailed(false);
     } catch (err) {
@@ -65,7 +85,12 @@ export default function DayDetailScreen({ route, navigation }) {
     setRefreshing(false);
   }
 
-  const currencies = Object.keys(byCurrency);
+  const showSkeleton = useDeferredSkeleton(!loaded && !loadFailed);
+
+  const currencies = Object.keys(byCurrency).sort(
+    (a, b) => rank(a) - rank(b)
+  );
+  // All-day entries first in the order they were arranged, then the clock.
   const sortedEvents = [...events].sort((a, b) => {
     if (!a.startTime && !b.startTime) return (a.order ?? 0) - (b.order ?? 0);
     if (!a.startTime) return -1;
@@ -73,207 +98,258 @@ export default function DayDetailScreen({ route, navigation }) {
     return a.startTime.localeCompare(b.startTime);
   });
 
-  return (
-    <Screen title={formatLongDate(date, language)} showPrivacyToggle>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={{ padding: 16 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        {/* Expenses. The card header navigates to the breakdown; the add
-            button is a sibling, not a child — nesting it inside the card's
-            touchable made one tap fire both actions. */}
-        <View style={styles.card}>
-          <TouchableOpacity
-            style={styles.cardHeader}
-            onPress={() => navigation.navigate('ExpenseStats', { date })}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.cardIcon, { backgroundColor: hexToRgba(theme.primary, 0.12) }]}>
-              <Ionicons name="wallet-outline" size={19} color={theme.primary} />
-            </View>
-            <Text style={styles.cardTitle}>{t('nav.expenses')}</Text>
-            <Ionicons name="chevron-forward" size={19} color={theme.textSecondary} />
-          </TouchableOpacity>
+  function renderBody() {
+    // Failure before empty. "Nothing planned" for a day the phone simply could
+    // not read is the one answer here that would be a lie.
+    if (!loaded && loadFailed) return <LoadFailed onRetry={load} />;
+    if (!loaded) {
+      return showSkeleton ? (
+        <View>
+          <SkeletonBlock width={90} height={12} radius={4} y={10} />
+          <SkeletonBlock width={180} height={40} radius={8} y={30} style={{ marginTop: space.sm }} />
+          <SkeletonBlock width={90} height={12} radius={4} y={50} style={{ marginTop: space.xl }} />
+          <SkeletonBlock width="100%" height={HIT * 2} radius={radius.card} y={70} style={{ marginTop: space.sm + 4 }} />
+        </View>
+      ) : null;
+    }
 
-          <View style={styles.cardBody}>
-            {!loaded && loadFailed ? (
-              <LoadFailed onRetry={load} />
-            ) : !loaded ? (
-              <View style={{ alignItems: 'center', paddingVertical: 6 }}>
-                <SkeletonBlock width={150} height={26} radius={8} y={120} />
-              </View>
-            ) : currencies.length === 0 ? (
-              <Text style={styles.subtext}>{t('expenseStats.noneYet')}</Text>
-            ) : (
-              currencies.map((currency) => (
-                <View key={currency} style={styles.totalBlock}>
-                  <Money value={byCurrency[currency].total} currency={currency} style={styles.totalValue} />
-                  {/* The split between personal and shared is the answer to a
-                      question only a shared household asks. */}
+    return (
+      <>
+        <Text style={styles.label}>{t('dayDetail.spent')}</Text>
+        {currencies.length === 0 ? (
+          <View style={styles.quietCard}>
+            <Text style={styles.emptyText}>{t('expenseStats.noneYet')}</Text>
+          </View>
+        ) : (
+          // The whole card opens the breakdown, and the last row of it says
+          // so in words. The old card had a chevron in its header and nothing
+          // else to suggest the rest of it was a button.
+          <Pressable
+            onPress={() => navigation.navigate('ExpenseStats', { date })}
+            style={({ pressed }) => [styles.moneyCard, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t('dayDetail.breakdown')}
+          >
+            {currencies.map((currency, i) => {
+              const c = byCurrency[currency];
+              return (
+                <View key={currency} style={i > 0 && styles.otherCurrency}>
+                  <Money
+                    value={c.total}
+                    currency={currency}
+                    style={i === 0 ? styles.figure : styles.figureSecondary}
+                  />
+                  {/* The split is the answer to a question only a shared
+                      household asks. Quiet metrics under the figure, not
+                      two more boxes beside it. */}
                   {!isSolo && (
                     <View style={styles.splitRow}>
-                      <View style={styles.splitItem}>
-                        <Text style={styles.splitLabel}>{t('dayDetail.personal')}</Text>
-                        <Money
-                          value={byCurrency[currency].personalTotal}
-                          currency={currency}
-                          style={styles.splitValue}
-                        />
-                      </View>
-                      <View style={styles.splitDivider} />
-                      <View style={styles.splitItem}>
-                        <Text style={styles.splitLabel}>{t('dayDetail.together')}</Text>
-                        <Money
-                          value={byCurrency[currency].togetherTotal}
-                          currency={currency}
-                          style={styles.splitValue}
-                        />
-                      </View>
+                      <Text style={styles.splitLabel}>{t('dayDetail.personal')}</Text>
+                      <Money value={c.personalTotal} currency={currency} style={styles.splitValue} />
+                      <View style={styles.splitDot} />
+                      <Text style={styles.splitLabel}>{t('dayDetail.together')}</Text>
+                      <Money value={c.togetherTotal} currency={currency} style={styles.splitValue} />
                     </View>
                   )}
                 </View>
-              ))
-            )}
-          </View>
+              );
+            })}
+            <View style={styles.breakdownRow}>
+              <Text style={styles.breakdownText}>{t('dayDetail.breakdown')}</Text>
+              <Ionicons name="chevron-forward" size={18} color={theme.primary} />
+            </View>
+          </Pressable>
+        )}
 
-          <TouchableOpacity
-            style={styles.addButton}
-            onPress={() => navigation.navigate('ExpenseForm', { date })}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="add" size={17} color={theme.primary} />
-            <Text style={styles.addButtonText}>{t('nav.addExpense')}</Text>
-          </TouchableOpacity>
+        <View style={styles.sectionHead}>
+          <Text style={[styles.label, { marginBottom: 0 }]}>{t('dayDetail.plans')}</Text>
+          {sortedEvents.length > 0 && <Text style={styles.count}>{sortedEvents.length}</Text>}
         </View>
 
-        {/* Activities */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View style={[styles.cardIcon, { backgroundColor: hexToRgba('#F59E0B', 0.14) }]}>
-              <Ionicons name="calendar-outline" size={19} color="#F59E0B" />
-            </View>
-            <Text style={styles.cardTitle}>{t('dayDetail.activities')}</Text>
-            {sortedEvents.length > 0 && <Text style={styles.countBadge}>{sortedEvents.length}</Text>}
+        {sortedEvents.length === 0 ? (
+          <View style={styles.quietCard}>
+            <Text style={styles.emptyText}>{t('dayDetail.nothingPlanned')}</Text>
           </View>
-
-          <View style={styles.cardBody}>
-            {sortedEvents.length === 0 ? (
-              <Text style={styles.subtext}>{t('dayDetail.nothingPlanned')}</Text>
-            ) : (
-              sortedEvents.map((e) => (
-                <TouchableOpacity
+        ) : (
+          <View style={styles.listCard}>
+            {sortedEvents.map((e, i) => {
+              const hasReminder = e.reminderEnabled && e.reminderAt;
+              const meta = [e.type, e.notes].filter(Boolean).join(' · ');
+              return (
+                <Pressable
                   key={e._id}
-                  style={[styles.eventRow, { borderLeftColor: personColor(e.owner?.name) }]}
                   onPress={() => navigation.navigate('EventForm', { date, eventId: e._id })}
-                  activeOpacity={0.7}
+                  style={({ pressed }) => [
+                    styles.row,
+                    { borderLeftColor: personColor(e.owner?.name) },
+                    i > 0 && styles.rowDivided,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
                 >
-                  <Text style={styles.eventTime}>{e.startTime || t('agenda.allDayShort')}</Text>
+                  <Text style={[styles.time, !e.startTime && styles.allDay]}>
+                    {e.startTime || t('agenda.allDayShort')}
+                  </Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.eventTitle} numberOfLines={1}>{e.title}</Text>
-                    <View style={styles.eventMetaRow}>
-                      <Text style={styles.eventMeta} numberOfLines={1}>{e.type}</Text>
-                      {e.notes ? <Text style={styles.eventMeta} numberOfLines={1}> · {e.notes}</Text> : null}
-                    </View>
-                    <PersonTag name={e.owner?.name} />
+                    <Text style={styles.rowTitle} numberOfLines={1}>{e.title}</Text>
+                    {meta ? <Text style={styles.rowMeta} numberOfLines={1}>{meta}</Text> : null}
+                    {!isSolo && <PersonTag name={e.owner?.name} textStyle={styles.person} />}
                   </View>
-                  {e.reminderEnabled && e.reminderAt && (
-                    <View style={styles.reminderPill}>
-                      <Ionicons name="notifications-outline" size={11} color={theme.primary} />
+                  {hasReminder && (
+                    <View style={styles.reminder}>
+                      <Ionicons name="notifications-outline" size={13} color={theme.primary} />
                       <Text style={styles.reminderText}>{formatTime(new Date(e.reminderAt))}</Text>
                     </View>
                   )}
-                </TouchableOpacity>
-              ))
-            )}
+                </Pressable>
+              );
+            })}
           </View>
+        )}
+      </>
+    );
+  }
 
-          <TouchableOpacity
-            style={styles.addButton}
-            onPress={() => navigation.navigate('EventForm', { date })}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="add" size={17} color={theme.primary} />
-            <Text style={styles.addButtonText}>{t('nav.activityPlan')}</Text>
-          </TouchableOpacity>
-        </View>
+  return (
+    <Screen title={formatLongDate(date, language)} showPrivacyToggle>
+      <StaleNotice at={staleAt} />
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        {renderBody()}
       </ScrollView>
+
+      <View style={styles.bar}>
+        <Pressable
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          onPress={() => navigation.navigate('ExpenseForm', { date })}
+          accessibilityRole="button"
+        >
+          <Ionicons name="add" size={18} color={theme.primary} />
+          <Text style={styles.actionText}>{t('nav.expenses')}</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          onPress={() => navigation.navigate('EventForm', { date })}
+          accessibilityRole="button"
+        >
+          <Ionicons name="add" size={18} color={theme.primary} />
+          <Text style={styles.actionText}>{t('nav.activityPlan')}</Text>
+        </Pressable>
+      </View>
     </Screen>
   );
 }
 
+function rank(currency) {
+  const i = CURRENCY_ORDER.indexOf(currency);
+  return i === -1 ? CURRENCY_ORDER.length : i;
+}
+
 function createStyles(theme) {
+  // In the dark, surface and background are close enough to merge; the card
+  // carries its own edge there and nowhere else.
+  const edge = { borderWidth: theme.isDark ? 1 : 0, borderColor: theme.border };
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background },
-    card: {
-      backgroundColor: theme.surface,
-      borderRadius: 16,
-      padding: 14,
-      marginBottom: 14,
-    },
-    cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    cardIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-    cardTitle: { flex: 1, fontSize: 16, fontWeight: '700', color: theme.text },
-    countBadge: {
-      fontSize: 12,
-      fontWeight: '700',
-      color: theme.textSecondary,
-      backgroundColor: hexToRgba(theme.textSecondary, 0.12),
-      borderRadius: 10,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      overflow: 'hidden',
-    },
-    cardBody: { marginTop: 12 },
-    subtext: { fontSize: 13, color: theme.textSecondary, paddingVertical: 4 },
-    totalBlock: { marginBottom: 4 },
-    totalValue: { fontSize: 26, fontWeight: '700', color: theme.text },
-    splitRow: {
+    content: { padding: space.md, paddingBottom: space.lg },
+    pressed: { opacity: 0.7 },
+
+    label: { ...type.label, color: theme.textSecondary, marginBottom: space.sm + 2 },
+    sectionHead: {
       flexDirection: 'row',
-      marginTop: 10,
-      paddingTop: 10,
+      alignItems: 'center',
+      gap: space.sm,
+      marginTop: space.xl - space.sm,
+      marginBottom: space.sm + 2,
+    },
+    count: { ...type.label, color: theme.primary },
+
+    moneyCard: {
+      backgroundColor: theme.surface,
+      borderRadius: radius.card,
+      paddingTop: space.md,
+      paddingHorizontal: space.md,
+      ...edge,
+    },
+    figure: { ...type.amountLarge, color: theme.text },
+    figureSecondary: { ...type.amountMedium, color: theme.text },
+    otherCurrency: { marginTop: space.sm + 4 },
+    splitRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs + 2, marginTop: space.sm },
+    splitLabel: { ...type.secondary, color: theme.textSecondary },
+    splitValue: { ...type.amountSmall, fontSize: 13, color: theme.text },
+    splitDot: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: theme.textSecondary, marginHorizontal: space.xs },
+    breakdownRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: HIT,
+      marginTop: space.md - 4,
       borderTopWidth: 1,
       borderTopColor: theme.border,
     },
-    splitItem: { flex: 1, alignItems: 'center' },
-    splitDivider: { width: 1, backgroundColor: theme.border },
-    splitLabel: { fontSize: 11, color: theme.textSecondary },
-    splitValue: { fontSize: 14, fontWeight: '700', color: theme.text, marginTop: 2 },
-    eventRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10,
-      backgroundColor: theme.background,
-      borderRadius: 10,
-      borderLeftWidth: 3,
-      paddingVertical: 10,
-      paddingHorizontal: 12,
-      marginBottom: 8,
+    breakdownText: { ...type.bodyStrong, fontSize: 14, color: theme.primary },
+
+    quietCard: {
+      backgroundColor: theme.surface,
+      borderRadius: radius.card,
+      paddingVertical: space.lg,
+      paddingHorizontal: space.md,
+      ...edge,
     },
-    eventTime: { fontSize: 12, fontWeight: '700', color: theme.textSecondary, minWidth: 44, paddingTop: 1 },
-    eventTitle: { fontSize: 15, fontWeight: '600', color: theme.text },
-    eventMetaRow: { flexDirection: 'row', marginTop: 1 },
-    eventMeta: { fontSize: 12, color: theme.textSecondary },
-    reminderPill: {
+    emptyText: { ...type.secondary, color: theme.textSecondary, textAlign: 'center' },
+
+    listCard: { backgroundColor: theme.surface, borderRadius: radius.card, overflow: 'hidden', ...edge },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm + 2,
+      minHeight: HIT + 8,
+      borderLeftWidth: 4,
+      paddingVertical: space.sm + 2,
+      paddingHorizontal: space.md - 4,
+    },
+    rowDivided: { borderTopWidth: 1, borderTopColor: theme.background },
+    // A time is a figure, and tabular so 9:00 and 18:00 start at the same
+    // place down the column. 44 is the width of the widest of them.
+    time: { ...type.secondary, fontFamily: font.bodySemiBold, ...tabular, color: theme.text, minWidth: 44 },
+    allDay: { fontFamily: font.body, fontSize: 12, color: theme.textSecondary },
+    rowTitle: { ...type.bodyStrong, color: theme.text },
+    rowMeta: { ...type.secondary, fontSize: 12, color: theme.textSecondary, marginTop: 1 },
+    person: { ...type.secondary, fontFamily: font.bodySemiBold, fontSize: 12 },
+    reminder: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 3,
-      backgroundColor: hexToRgba(theme.primary, 0.12),
-      borderRadius: 8,
-      paddingHorizontal: 6,
+      paddingHorizontal: space.sm - 2,
       paddingVertical: 3,
+      borderRadius: radius.control - 2,
+      backgroundColor: hexToRgba(theme.primary, 0.12),
     },
-    reminderText: { fontSize: 11, fontWeight: '700', color: theme.primary },
-    addButton: {
+    reminderText: { ...type.secondary, fontFamily: font.bodySemiBold, fontSize: 11, ...tabular, color: theme.primary },
+
+    bar: {
+      flexDirection: 'row',
+      gap: space.sm + 2,
+      paddingHorizontal: space.md,
+      paddingTop: space.sm + 4,
+      paddingBottom: space.lg - 2,
+      backgroundColor: theme.background,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+    },
+    action: {
+      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 4,
-      marginTop: 12,
+      gap: space.xs + 2,
+      height: 54,
+      borderRadius: radius.card,
       backgroundColor: hexToRgba(theme.primary, 0.12),
-      borderRadius: 12,
-      paddingVertical: 12,
     },
-    addButtonText: { color: theme.primary, fontSize: 14, fontWeight: '700' },
+    actionText: { ...type.section, color: theme.primary },
   });
 }

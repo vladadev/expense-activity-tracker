@@ -102,6 +102,10 @@ export const translations = {
     'dayDetail.nothingPlanned': 'Nothing planned for this day',
     'dayDetail.addActivity': '+ Add Activity / Plan',
     'dayDetail.loading': 'Loading...',
+    'dayDetail.spent': 'Spent',
+    'dayDetail.plans': 'Plans',
+    'dayDetail.breakdown': 'See where it went',
+    'dayDetail.chooseDay': 'Choose another day',
 
     'expenseStats.total': 'Total',
     'expenseStats.personal': 'Personal',
@@ -124,6 +128,7 @@ export const translations = {
     'common.none': 'None yet.',
     'common.hideAmounts': 'Hide amounts',
     'common.showAmounts': 'Show amounts',
+    'common.back': 'Back',
 
     'expenseForm.amount': 'Amount',
     'expenseForm.category': 'Category',
@@ -541,6 +546,10 @@ export const translations = {
     'dayDetail.nothingPlanned': 'Ništa nije planirano za ovaj dan',
     'dayDetail.addActivity': '+ Dodaj Aktivnost / Plan',
     'dayDetail.loading': 'Učitavanje...',
+    'dayDetail.spent': 'Potrošeno',
+    'dayDetail.plans': 'Planovi',
+    'dayDetail.breakdown': 'Pogledaj gde je otišlo',
+    'dayDetail.chooseDay': 'Izaberi drugi dan',
 
     'expenseStats.total': 'Ukupno',
     'expenseStats.personal': 'Lično',
@@ -563,6 +572,7 @@ export const translations = {
     'common.none': 'Još uvek ništa.',
     'common.hideAmounts': 'Sakrij iznose',
     'common.showAmounts': 'Prikaži iznose',
+    'common.back': 'Nazad',
 
     'expenseForm.amount': 'Iznos',
     'expenseForm.category': 'Kategorija',

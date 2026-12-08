@@ -12,7 +12,7 @@ and this file.
 Status: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` dropped with
 the reason kept.
 
-Last updated: 3 October 2026
+Last updated: 8 December 2026
 
 ---
 
@@ -487,8 +487,46 @@ feel like the calendar, not like a different app.
       translations test already guarded that and said so — it checks that every
       key the app asks for is defined in **both** languages, with matching
       placeholders and no blanks.
-- [ ] **From Calendar**: the day itself, the day's spending breakdown, and the
-      agenda list.
+- [~] **From Calendar**: the day itself, the day's spending breakdown, and the
+      agenda list. Built on 8 December 2026, on the canvas as the row **"Iza
+      kalendara"**; waiting to be seen on his phone.
+
+      **The calm header came first**, because every screen below wears it:
+      in the design build, a screen that is not on the water now has the page
+      colour behind its title, no line under it, the title in Outfit and a
+      back arrow that is a whole 48 rather than a 24pt glyph with padding —
+      as the canvas already drew it on "Add expense". It is in `Screen.js`
+      and gated on `IS_DESIGN`, so the forms got it too, and the app in daily
+      use keeps its white bar.
+
+      **The day** answers two questions in the order they are asked: what
+      went out, and what is on. The money is one figure — the shape Home and
+      Money already wear, the same question at three widths — with personal
+      and together as quiet metrics under it, and the whole card opens the
+      breakdown and says so in its last row. The plans are one card with the
+      entries in it, as the transactions list draws a day. Adding an expense
+      or a plan sits in a bar that does not scroll: a day with eight plans
+      used to put the add button below all eight.
+
+      **Where it went** opened on three equal boxes — total, personal,
+      together — which put three figures of one size side by side and left
+      the eye to decide which the screen was about. The total is the figure
+      now; the other two are a switch under it that narrows everything below
+      and still shows what each half holds. A household of one never sees the
+      switch, which it never could have used. Deleting an expense that got no
+      response says it will go out, because it is in the offline queue,
+      rather than failing silently.
+
+      **The list face** takes the transactions list's segment instead of
+      three loose chips, and its drag handle gets the full 48. Its rows keep
+      62 and the 8 under them as plain numbers, for the reason the folder card
+      keeps 84: the drag arithmetic measures against the two added together.
+
+      **Two faults fixed on the way past.** The list swallowed a failed read
+      and then said "nothing planned yet"; the day showed "nothing planned"
+      under a failed read too. Failure now comes before empty, with a retry.
+      The day and its breakdown also say when they are showing the last good
+      copy rather than live figures.
 - [ ] **From Money**: savings, and the transactions list that sits under the
       figures.
 - [ ] **From Lists**: a folder and its items.

@@ -12,6 +12,7 @@ import PondHorizon from './pond/PondHorizon';
 import { ON_WATER, ON_WATER_DIM, useStatusBarOnWater } from './pond/onWater';
 import { IS_DESIGN } from '../theme/variant';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
+import { space, type, HIT } from '../theme/scale';
 
 // Replaces React Navigation's native stack header everywhere in the app.
 // The native header wasn't reserving space for the status bar correctly on
@@ -34,6 +35,27 @@ const styles = StyleSheet.create({
   backButton: { marginRight: 4, padding: 4 },
   privacyButton: { padding: 4, marginRight: 4 },
   title: { fontSize: 18, fontWeight: '700', flex: 1 },
+
+  // The calm header: what a screen you push into wears in the redesign. Same
+  // colours and type as the tab roots, no water. You are on "add an expense"
+  // for eight seconds, movement behind a field slows the eye trying to read
+  // it, and the horizon's 150 points are exactly what a form with the
+  // keyboard up does not have.
+  //
+  // It sits on the page colour with no line under it, as the canvas draws it
+  // ("Add expense"), so the screen reads as one surface with a title at the
+  // top of it instead of a toolbar bolted above a page.
+  calmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 56,
+    paddingLeft: space.xs,
+    paddingRight: space.sm,
+  },
+  // The whole 48 is the target, not the 24 of the glyph inside it.
+  calmBack: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
+  calmTitle: { ...type.title, fontSize: 20, flex: 1 },
+  calmIcon: { minWidth: HIT - 8, height: HIT, alignItems: 'center', justifyContent: 'center' },
 });
 
 // showPrivacyToggle is opt-in: the eye only belongs on screens that actually
@@ -78,6 +100,9 @@ export default function Screen({
   if (bare) return <>{children}</>;
 
   const ink = onWater ? ON_WATER : theme.text;
+  // Every screen in the design build that is not on the water: the screens you
+  // push into, and the two on the outer stack (notifications, your profile).
+  const calm = IS_DESIGN && !onWater;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
@@ -90,10 +115,12 @@ export default function Screen({
         {title != null && (
           <View
             style={[
-              styles.header,
+              calm ? styles.calmHeader : styles.header,
               onWater
                 ? { borderBottomColor: 'transparent', backgroundColor: 'transparent' }
-                : { borderBottomColor: theme.border, backgroundColor: theme.surface },
+                : calm
+                  ? { backgroundColor: theme.background }
+                  : { borderBottomColor: theme.border, backgroundColor: theme.surface },
             ]}
           >
             {/* On a tab root the household takes the title's place. The tab
@@ -105,24 +132,29 @@ export default function Screen({
             {displayBack && (
               <TouchableOpacity
                 onPress={() => navigation.goBack()}
-                style={styles.backButton}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={calm ? styles.calmBack : styles.backButton}
+                hitSlop={calm ? undefined : { top: 10, bottom: 10, left: 10, right: 10 }}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.back')}
               >
-                <Ionicons name="chevron-back" size={24} color={onWater ? ink : theme.primary} />
+                <Ionicons name="chevron-back" size={24} color={onWater || calm ? ink : theme.primary} />
               </TouchableOpacity>
             )}
             {chipInstead ? (
               <View style={{ flex: 1 }} />
             ) : (
-              <Text style={[styles.title, { color: ink }]} numberOfLines={1}>
+              <Text
+                style={[calm ? styles.calmTitle : styles.title, { color: ink }, calm && !displayBack && { marginLeft: space.sm + 4 }]}
+                numberOfLines={1}
+              >
                 {title}
               </Text>
             )}
             {showPrivacyToggle && (
               <TouchableOpacity
                 onPress={toggleHideAmounts}
-                style={styles.privacyButton}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                style={calm ? styles.calmIcon : styles.privacyButton}
+                hitSlop={calm ? undefined : { top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel={hideAmounts ? t('common.showAmounts') : t('common.hideAmounts')}
               >
