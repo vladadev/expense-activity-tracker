@@ -1,7 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from './client';
 import { getActiveHouseholdId } from './activeHousehold';
-import { readMemory, writeMemory, dropMemory, FRESH_MS } from './memoryCache';
+import {
+  readMemory,
+  writeMemory,
+  dropMemory,
+  FRESH_MS,
+  currentGeneration,
+  readInflight,
+  trackInflight,
+} from './memoryCache';
+
+// How long a read may take before it counts as having no answer. Axios waits
+// forever by default, so a request lost on a bad connection left its screen on
+// a skeleton until the app was closed. After this the read falls back to the
+// last good copy like any other read that got no response. Reads only: a write
+// that timed out may still have landed, and sending it again would double it.
+export const READ_TIMEOUT_MS = 20000;
 
 // A GET that remembers its last good answer.
 //
@@ -43,12 +58,24 @@ export async function cachedGet(url, config) {
     return { data: hit.data, stale: false, at: hit.at, fromMemory: true };
   }
 
+  const pending = readInflight(key);
+  if (pending) return pending;
+  return trackInflight(key, fetchAndRemember(key, url, config));
+}
+
+async function fetchAndRemember(key, url, config) {
+  const startedIn = currentGeneration();
   try {
-    const res = await client.get(url, config);
-    writeMemory(key, res.data);
-    // Written without awaiting: a slow disk must not delay the screen, and a
-    // failed write only costs this one entry.
-    AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: res.data })).catch(() => {});
+    const res = await client.get(url, { timeout: READ_TIMEOUT_MS, ...config });
+    // Something was written while this was on its way, so this answer may be
+    // from before it. It is still the best thing to show the screen that
+    // asked, but it must not be kept as if it were current.
+    if (currentGeneration() === startedIn) {
+      writeMemory(key, res.data);
+      // Written without awaiting: a slow disk must not delay the screen, and
+      // a failed write only costs this one entry.
+      AsyncStorage.setItem(key, JSON.stringify({ at: Date.now(), data: res.data })).catch(() => {});
+    }
     return { data: res.data, stale: false, at: Date.now() };
   } catch (err) {
     if (err.response) throw err;
@@ -56,7 +83,10 @@ export async function cachedGet(url, config) {
     if (!raw) throw err;
     try {
       const cached = JSON.parse(raw);
-      writeMemory(key, cached.data);
+      // Kept for the next screen's first frame, but dated "never": however
+      // recent the disk copy, it came from a failed read, and the next read
+      // must try the network again and say so if it fails.
+      if (currentGeneration() === startedIn) writeMemory(key, cached.data, 0);
       return { data: cached.data, stale: true, at: cached.at };
     } catch (parseErr) {
       throw err;

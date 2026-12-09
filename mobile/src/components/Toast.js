@@ -20,6 +20,11 @@ import { notifyError, notifySuccess } from '../utils/haptics';
 
 const ToastContext = createContext(null);
 
+// Whether a toast is on screen, for the one thing that has to know: the
+// pending banner, so the two never overlap or leave a gap. Kept apart from
+// the API so only it re-renders when a toast comes and goes.
+const ToastVisibleContext = createContext(false);
+
 const DURATION = { success: 2200, error: 4000, undo: 5000 };
 
 export function ToastProvider({ children }) {
@@ -59,27 +64,39 @@ export function ToastProvider({ children }) {
     [anim, countdown, dismiss]
   );
 
+  const showing = useRef(false);
+  showing.current = toast != null;
+
+  // Never changes. Most screens in the app hold this, and when it carried the
+  // toast's own state every one of them re-rendered as a toast appeared and
+  // again as it left — which is exactly when a form has just closed and the
+  // screen under it is animating back in.
   const api = useMemo(
     () => ({
-      // Read by PendingBanner so the two never overlap or leave a gap.
-      isShowing: () => toast != null,
+      isShowing: () => showing.current,
       success: (message) => show({ kind: 'success', message }),
       error: (message, onRetry) => show({ kind: 'error', message, actionLabel: 'retry', onAction: onRetry }),
       // `onUndo` runs if the user taps; nothing happens otherwise.
       undo: (message, onUndo) => show({ kind: 'undo', message, actionLabel: 'undo', onAction: onUndo }),
       dismiss,
     }),
-    [show, dismiss, toast]
+    [show, dismiss]
   );
 
   useEffect(() => () => clearTimeout(hideTimer.current), []);
 
   return (
-    <ToastContext.Provider value={{ ...api, visible: toast != null }}>
-      {children}
-      <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} />
+    <ToastContext.Provider value={api}>
+      <ToastVisibleContext.Provider value={toast != null}>
+        {children}
+        <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} />
+      </ToastVisibleContext.Provider>
     </ToastContext.Provider>
   );
+}
+
+export function useToastVisible() {
+  return useContext(ToastVisibleContext);
 }
 
 const LABELS = {

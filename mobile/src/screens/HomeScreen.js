@@ -3,6 +3,8 @@ import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, Ref
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cachedGet } from '../api/cachedGet';
+import { dropMemory } from '../api/memoryCache';
+import { inRange, leadingCurrency } from '../utils/money';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
@@ -60,7 +62,7 @@ function greetingKey(hour) {
 }
 
 export default function HomeScreen({ navigation }) {
-  const { t, formatPlain } = useSettings();
+  const { t, formatPlain, currency: preferredCurrency } = useSettings();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { activeId } = useHouseholds();
@@ -97,14 +99,15 @@ export default function HomeScreen({ navigation }) {
       ]);
 
       const expenses = expensesRes.data.expenses || [];
-      setSpent(expenses.reduce((sum, e) => sum + (e.amount || 0), 0));
-      if (expenses[0]?.currency) setCurrency(expenses[0].currency);
-
-      const inMonth = (entry) => {
-        const day = (entry.date || '').slice(0, 10);
-        return day >= from && day <= to;
-      };
-      setEarned((incomeRes.data.entries || []).filter(inMonth).reduce((sum, e) => sum + (e.amount || 0), 0));
+      const monthIncome = inRange(incomeRes.data.entries || [], from, to);
+      // One currency, never a sum across them. This used to add every
+      // expense's amount together and label it with whichever currency the
+      // newest expense was in, so a 100-dollar dinner read as 100 dinars.
+      const shown = leadingCurrency([expenses, monthIncome], preferredCurrency);
+      const sumIn = (list) => list.reduce((sum, e) => (e.currency === shown ? sum + (e.amount || 0) : sum), 0);
+      setCurrency(shown);
+      setSpent(sumIn(expenses));
+      setEarned(sumIn(monthIncome));
 
       const byTime = (a, b) => (a.startTime || '').localeCompare(b.startTime || '');
       setToday([...(todayRes.data.events || [])].sort(byTime));
@@ -120,7 +123,7 @@ export default function HomeScreen({ navigation }) {
       console.log('Failed to load home:', err.message);
       setLoadFailed(true);
     }
-  }, [from, to, todayKey, tomorrowKey, activeId]);
+  }, [from, to, todayKey, tomorrowKey, activeId, preferredCurrency]);
 
   useFocusEffect(
     useCallback(() => {
@@ -128,8 +131,11 @@ export default function HomeScreen({ navigation }) {
     }, [load])
   );
 
+  // Pulling down asks the server, whatever the cache thinks: it is what you do
+  // when the other phone has just added something.
   async function onRefresh() {
     setRefreshing(true);
+    dropMemory();
     await load();
     setRefreshing(false);
   }
@@ -183,8 +189,11 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.hello} numberOfLines={2}>
             {t(greetingKey(now.getHours()), { name: user?.name || '' })}
           </Text>
+          {/* Nothing is said about today until today has been read: "nothing
+              planned" over a day that has not loaded yet is a small lie. The
+              line keeps its height so the page does not jump when it fills. */}
           <Text style={styles.sub} numberOfLines={1}>
-            {today.length > 0 ? t('home.planned', { count: today.length }) : t('home.nothingToday')}
+            {!loaded ? ' ' : today.length > 0 ? t('home.planned', { count: today.length }) : t('home.nothingToday')}
           </Text>
         </View>
 
@@ -234,7 +243,11 @@ export default function HomeScreen({ navigation }) {
             </Pressable>
           </View>
 
-          {today.length === 0 ? (
+          {!loaded ? (
+            <View style={styles.card}>
+              {showSkeleton ? <SkeletonBlock width="70%" height={14} y={320} /> : <Text style={styles.sublabel}> </Text>}
+            </View>
+          ) : today.length === 0 ? (
             <View style={styles.card}>
               <Text style={styles.sublabel}>{t('home.nothingToday')}</Text>
             </View>

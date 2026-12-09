@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { translations } from '../i18n/translations';
 import { formatNumber } from '../i18n/numberFormat';
@@ -120,15 +120,17 @@ export function SettingsProvider({ children }) {
   // currency beside them ("of income 260.000").
   const formatPlain = useCallback((value) => formatNumber(Math.round(value), language), [language]);
 
+  // Held still between changes. Nearly every component in the app reads this
+  // context, and a fresh object on each render of the provider re-rendered
+  // all of them at once whenever anything above it moved.
+  const value = useMemo(
+    () => ({ language, setLanguage, currency, setCurrency, t, formatAmount, formatPlain, hideAmounts, toggleHideAmounts }),
+    [language, setLanguage, currency, setCurrency, t, formatAmount, formatPlain, hideAmounts, toggleHideAmounts]
+  );
+
   if (!loaded) return null;
 
-  return (
-    <SettingsContext.Provider
-      value={{ language, setLanguage, currency, setCurrency, t, formatAmount, formatPlain, hideAmounts, toggleHideAmounts }}
-    >
-      {children}
-    </SettingsContext.Provider>
-  );
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }
 
 export function useSettings() {

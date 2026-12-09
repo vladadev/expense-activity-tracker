@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import client from '../api/client';
 import { cachedGet } from '../api/cachedGet';
 import { useHouseholds } from './HouseholdContext';
@@ -62,14 +62,14 @@ export function CategoriesProvider({ children }) {
   // one round trip — and moves/deletes are applied locally before the request
   // even goes out, since they cannot be rejected for any reason the UI has
   // not already checked. A failure reverts by refetching.
-  function patchScope(scope, updater) {
+  const patchScope = useCallback((scope, updater) => {
     setByScope((prev) => ({ ...prev, [scope]: updater(prev[scope]) }));
-  }
+  }, []);
 
   // Optimistic like the rest: the folder appears on the tap, and the caller
   // gets the placeholder id back so it can highlight the new row immediately
   // rather than waiting for the server to name it.
-  async function addCategory(scope, name, parent) {
+  const addCategory = useCallback(async (scope, name, parent) => {
     const previous = byScopeRef.current[scope];
     const tempId = `temp-cat-${++tempSeq}`;
     const optimistic = { _id: tempId, name, scope, parent: parent || null, order: 9999, pending: true };
@@ -85,17 +85,17 @@ export function CategoriesProvider({ children }) {
       if (!err.queued) patchScope(scope, () => previous);
       throw err;
     }
-  }
+  }, [patchScope]);
 
-  async function renameCategory(id, scope, name) {
+  const renameCategory = useCallback(async (id, scope, name) => {
     const res = await client.put(`/categories/${id}`, { name });
     patchScope(scope, (list) => list.map((c) => (c._id === id ? res.data.category : c)));
-  }
+  }, [patchScope]);
 
   // parent: a folder id, or null to move back out to the root. Sent even when
   // null, since the route distinguishes "move to root" from "do not move" by
   // whether the key is present at all.
-  async function moveCategory(id, scope, parent) {
+  const moveCategory = useCallback(async (id, scope, parent) => {
     const next = parent ?? null;
     const previous = byScopeRef.current[scope];
     patchScope(scope, (list) => list.map((c) => (c._id === id ? { ...c, parent: next } : c)));
@@ -106,9 +106,9 @@ export function CategoriesProvider({ children }) {
       if (!err.queued) patchScope(scope, () => previous);
       throw err;
     }
-  }
+  }, [patchScope]);
 
-  async function deleteCategory(id, scope) {
+  const deleteCategory = useCallback(async (id, scope) => {
     const previous = byScopeRef.current[scope];
     // Subfolders go with the parent on the server, so they must go here too —
     // otherwise they linger as rows pointing at a folder that no longer exists.
@@ -130,11 +130,11 @@ export function CategoriesProvider({ children }) {
       if (!err.queued) patchScope(scope, () => previous);
       throw err;
     }
-  }
+  }, [patchScope]);
 
   // Optimistic: reorders locally right away, then persists; reverts via
   // refresh if the server rejects it.
-  async function reorderCategories(scope, ids) {
+  const reorderCategories = useCallback(async (scope, ids) => {
     // Ids the server has not issued yet cannot be sent to it: a placeholder like
     // "temp-cat-1" is not an ObjectId, and asking Mongo to cast one throws. The
     // pending ones are simply left out — a record the server does not have yet has
@@ -155,27 +155,28 @@ export function CategoriesProvider({ children }) {
       if (!err.queued) await refresh(scope);
       throw err;
     }
-  }
+  }, [patchScope, refresh]);
 
-  return (
-    <CategoriesContext.Provider
-      value={{
-        expenseCategories: byScope.expense,
-        eventCategories: byScope.event,
-        wishlistCategories: byScope.wishlist,
-        todoCategories: byScope.todo,
-        loading,
-        refresh,
-        addCategory,
-        renameCategory,
-        moveCategory,
-        deleteCategory,
-        reorderCategories,
-      }}
-    >
-      {children}
-    </CategoriesContext.Provider>
+  // Held still between changes, so the screens that read categories re-render
+  // when the categories do, not whenever this provider does.
+  const value = useMemo(
+    () => ({
+      expenseCategories: byScope.expense,
+      eventCategories: byScope.event,
+      wishlistCategories: byScope.wishlist,
+      todoCategories: byScope.todo,
+      loading,
+      refresh,
+      addCategory,
+      renameCategory,
+      moveCategory,
+      deleteCategory,
+      reorderCategories,
+    }),
+    [byScope, loading, refresh, addCategory, renameCategory, moveCategory, deleteCategory, reorderCategories]
   );
+
+  return <CategoriesContext.Provider value={value}>{children}</CategoriesContext.Provider>;
 }
 
 export function useCategories() {

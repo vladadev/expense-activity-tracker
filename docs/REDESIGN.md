@@ -427,7 +427,8 @@ function, which is also why the fix is in that one function.
       might be a day old without saying so. That wants stale-then-update, where
       the screen renders the old answer immediately and swaps when the new one
       lands — worth doing, and worth doing deliberately rather than as part of
-      this.
+      this. **Done for the money half on 9 December** — see "Money went blank"
+      below; the other screens still pay the round trip.
 
 ## Then the screens behind the tabs
 
@@ -633,6 +634,87 @@ section 10), fixed the same night:
   or pink — `src/utils/categoryColor.js`.
 - Counts take Serbian plurals: "1 stavka", "3 stavke", "5 stavki"; also "još
   1 dan". A translation opts in with `_one` / `_few` keys — `src/i18n/plural.js`.
+
+## Money went blank, 9 December 2026
+
+His report: on Novac → Analiza, choosing Godišnje, or Prihodi then Godišnje, or
+Štednja showed nothing at all, and only appeared seconds later after stepping
+to another card and back. Reproduced in the emulator: the year of savings drew
+an empty screen with a scrollbar beside it — the content was there and could
+not be seen.
+
+**The cause.** Each switch faded the content out and in. The fade ran on the
+native side, on a value attached to a view that was taken off screen and put
+back as the screen moved between "loading" and "loaded". When the last view a
+native-driven value is attached to goes away, React Native detaches the value,
+and detaching stops whatever animation is running on it — so the fade stopped
+at nearly zero and the content came back invisible. Leaving and returning
+rebuilt the screen and started over, which is why that "fixed" it. The rule now
+lives in `src/components/useContentFade.js` and in the `rn-gotchas` skill: the
+faded view stays mounted for the life of the screen; loading, failed and empty
+states are drawn *inside* it, never *instead* of it.
+
+**Why it also took seconds.** Every period, type and person was a separate
+request to the server, and Money's two faces each downloaded the full expense
+history separately. The money half of the app now reads three lists — every
+expense to the end of this year, all income, all savings — through one place,
+`src/api/history.js`, so all screens ask in exactly the same words and share
+one copy. Every figure on Sada, Analiza and Ušteđevina is worked out on the
+phone from those lists (`src/utils/money.js`, the server's own rules, with
+tests). Switching month, year, type or person makes no request at all; the
+first open of Sada went from six requests to four; a screen opened after
+another one has read the lists draws its answer on the first frame. Opening a
+day from a bar in the chart is drawn in about a quarter of a second, from the
+same lists.
+
+**Found on the way, fixed with it:**
+
+- The cache stored an answer that had left *before* a save and came back
+  *after* it, so for 45 seconds every screen said the save had not happened.
+  Reads now carry the generation they started in and are not kept across a
+  write.
+- Two screens asking for the same thing at once sent two requests; now one.
+- An old copy brought up from the disk while offline was then counted as fresh
+  for 45 seconds — no stale notice, and no retry of the network.
+- A read that hung kept its skeleton forever. Reads give up after 20 seconds
+  and fall back to the last good copy. Writes have no such limit on purpose: a
+  write that timed out on the phone may still have landed, and repeating it
+  would duplicate it.
+- Pull-to-refresh within 45 seconds of the last read did nothing; it drops the
+  cache now, on Money, Home and Savings.
+- Home added dinars and dollars into one figure. It shows the preferred
+  currency, or whichever the month mostly used.
+- Savings had no failed state (it showed "no savings yet" with no
+  connection), and a failed delete said nothing. Its list was headed "All
+  expenses"; it says "Sve uplate i isplate".
+- The day-of-expenses screen could show the previous day's list under the new
+  day's date while the new one loaded.
+- The calendar read a fixed window around today, so two months back the grid
+  had no dots and every day said "nothing planned". The data follows the month
+  on screen, and the chosen day's months are read too, so browsing ahead no
+  longer empties the panel under the grid. "Nothing planned" waits until the
+  day has actually been read.
+- Every toast re-rendered every screen in the app twice, once as it came and
+  once as it went — right when a form has just closed. The settings,
+  categories and data-event providers did the same on any change of theirs.
+  Their values are held still now.
+
+Verified in the emulator, design update `01a258d0`: all three scenarios from
+his report draw immediately, as do month switching on Sada, Ušteđevina, the day
+screen from a bar, and the calendar three months away. 230 tests pass.
+
+**Proposed, not done — the backend, needs his yes before a push** (a push to
+`backend/` is live on Render within a minute):
+
+- The server sits in the US; each request from Belgrade spends 260–650 ms
+  before the first byte. Moving Render and the Atlas database to Frankfurt
+  would save roughly 150 ms on every request the app makes. Render cannot move
+  a service in place, so it means a new service and a switch-over.
+- Every request looks the user and the household up in the database, one after
+  the other, before doing any work — two round trips to Atlas each time.
+  Caching that for a minute would cut them.
+- The list routes return full Mongoose documents; `.lean()` returns plain data
+  and is several times faster to build for a list of a few thousand records.
 
 ## Rules this redesign is held to
 

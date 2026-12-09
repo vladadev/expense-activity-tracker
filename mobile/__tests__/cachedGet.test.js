@@ -212,6 +212,70 @@ describe('the memory layer', () => {
     expect(readMemory('anything')).toBeNull();
   });
 
+  // Home and Money both read the income list as the app opens, and three
+  // providers read the member list. One request answers all of them.
+  it('sends one request for two screens asking at once', async () => {
+    let answer;
+    client.get.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const a = cachedGet('/income');
+    const b = cachedGet('/income');
+    answer({ data: { entries: [1] } });
+    expect((await a).data).toEqual({ entries: [1] });
+    expect((await b).data).toEqual({ entries: [1] });
+    expect(client.get).toHaveBeenCalledTimes(1);
+  });
+
+  // A read that set out before a save and comes back after it carries the
+  // figures from before the save. Keeping it would tell every screen for the
+  // next 45 seconds that the save had not happened.
+  it('does not keep an answer that left before a write', async () => {
+    let answer;
+    client.get.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const before = cachedGet('/income');
+    dropMemory(); // a write lands
+    answer({ data: { entries: ['old'] } });
+    expect((await before).data).toEqual({ entries: ['old'] });
+    expect(peekCache('/income')).toBeNull();
+
+    client.get.mockResolvedValueOnce({ data: { entries: ['new'] } });
+    expect((await cachedGet('/income')).data).toEqual({ entries: ['new'] });
+  });
+
+  it('does not let a read after a write join one from before it', async () => {
+    client.get.mockReturnValueOnce(new Promise(() => {}));
+    cachedGet('/income');
+    dropMemory();
+    client.get.mockResolvedValueOnce({ data: { entries: ['new'] } });
+    expect((await cachedGet('/income')).data).toEqual({ entries: ['new'] });
+    expect(client.get).toHaveBeenCalledTimes(2);
+  });
+
+  // A copy brought up from the disk while offline is old. It may draw the
+  // first frame, but it must not answer the next reads as if it were fresh —
+  // they would come back without a stale notice and without trying the
+  // network, which may well be back.
+  it('does not count an offline copy as fresh', async () => {
+    client.get.mockResolvedValueOnce({ data: { total: 10 } });
+    await cachedGet('/stats/2026-08-24');
+    dropMemory();
+
+    client.get.mockRejectedValueOnce(noResponse());
+    const offline = await cachedGet('/stats/2026-08-24');
+    expect(offline.stale).toBe(true);
+    expect(peekCache('/stats/2026-08-24')).toEqual({ total: 10 });
+
+    client.get.mockResolvedValueOnce({ data: { total: 20 } });
+    const back = await cachedGet('/stats/2026-08-24');
+    expect(back.data).toEqual({ total: 20 });
+    expect(back.stale).toBe(false);
+  });
+
+  it('gives every read a deadline', async () => {
+    client.get.mockResolvedValueOnce({ data: {} });
+    await cachedGet('/income');
+    expect(client.get.mock.calls[0][1].timeout).toBeGreaterThan(0);
+  });
+
   // Which entries a given write touched is bookkeeping that goes wrong six
   // months later. Everything goes, and the next screen pays one round trip.
   it('is dropped by anything that writes, and by nothing that reads', () => {

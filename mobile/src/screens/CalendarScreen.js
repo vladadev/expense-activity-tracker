@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useState  } from 'react';
+import React, { useMemo, useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { useFocusEffect } from '@react-navigation/native';
@@ -11,6 +11,7 @@ import { applyCalendarLocale } from '../i18n/calendarLocale';
 import { formatLongDate } from '../i18n/dateFormat';
 import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
+import LoadFailed from '../components/LoadFailed';
 import { useOnQueueFlushed } from '../context/OfflineQueueContext';
 import { useOnDataEvent } from '../context/DataEventsContext';
 import { BlurredText } from '../components/AmountText';
@@ -46,6 +47,39 @@ function todayString() {
   return localDateString(new Date());
 }
 
+// YYYY-MM as a count of months, so two months can be compared across a year.
+function monthIndex(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return y * 12 + (m - 1);
+}
+
+// A month and one either side of it. The parameters are the cache key, so a
+// month read once answers from memory the next time it is in view.
+async function readWindow(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const params = { from: localDateString(new Date(y, m - 2, 1)), to: localDateString(new Date(y, m + 1, 0)) };
+  const [expensesRes, eventsRes] = await Promise.all([
+    cachedGet('/expenses', { params }),
+    cachedGet('/events', { params }),
+  ]);
+  return {
+    expenses: expensesRes.data.expenses || [],
+    events: eventsRes.data.events || [],
+    staleAt: expensesRes.stale || eventsRes.stale ? expensesRes.at || eventsRes.at : null,
+  };
+}
+
+// Two windows two months apart share the month between them; a record in it
+// must not be counted twice in that day's total.
+function uniqueById(list) {
+  const seen = new Set();
+  return list.filter((item) => {
+    if (seen.has(item._id)) return false;
+    seen.add(item._id);
+    return true;
+  });
+}
+
 export default function CalendarScreen({ navigation }) {
   const personColor = usePersonColor();
   const { t, language, formatAmount } = useSettings();
@@ -76,25 +110,53 @@ export default function CalendarScreen({ navigation }) {
 
   applyCalendarLocale(language);
 
+  // The month on screen, as YYYY-MM. The data around it follows it: the window
+  // used to be fixed on the month of today, so two swipes back the grid had
+  // no dots and every day in it said there was nothing planned.
+  const [visibleMonth, setVisibleMonth] = useState(today.slice(0, 7));
+  // A day picked in the week row can be in the next month.
+  useEffect(() => {
+    setVisibleMonth(selected.slice(0, 7));
+  }, [selected]);
+  const selectedMonth = selected.slice(0, 7);
+  // Which months the data on screen was read around, and whether the last
+  // read found nothing at all. Until a read lands, the day panel says nothing
+  // rather than "nothing planned".
+  const [loadedFor, setLoadedFor] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const seq = useRef(0);
+
   // One fetch feeds both the dot markers and the selected-day panel below,
-  // so tapping around the month costs no extra requests.
+  // so tapping around the month costs no extra requests: the month on screen
+  // and one either side. When the grid has been swiped well away from the
+  // chosen day, the chosen day's months are read too — usually straight from
+  // memory — or the panel under the grid went blank while browsing.
   const load = useCallback(async () => {
-    const now = new Date();
-    const from = localDateString(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-    const to = localDateString(new Date(now.getFullYear(), now.getMonth() + 2, 0));
+    const mine = ++seq.current;
+    const months = [visibleMonth];
+    if (Math.abs(monthIndex(selectedMonth) - monthIndex(visibleMonth)) > 1) months.push(selectedMonth);
 
     try {
-      const [expensesRes, eventsRes] = await Promise.all([
-        cachedGet('/expenses', { params: { from, to } }),
-        cachedGet('/events', { params: { from, to } }),
-      ]);
-      setExpenses(expensesRes.data.expenses);
-      setStaleAt(expensesRes.stale || eventsRes.stale ? expensesRes.at || eventsRes.at : null);
-      setEvents(eventsRes.data.events);
+      const windows = await Promise.all(months.map(readWindow));
+      // A swipe that started a newer read makes this one old news.
+      if (mine !== seq.current) return;
+      setExpenses(uniqueById(windows.flatMap((w) => w.expenses)));
+      setEvents(uniqueById(windows.flatMap((w) => w.events)));
+      const stale = windows.find((w) => w.staleAt);
+      setStaleAt(stale ? stale.staleAt : null);
+      setLoadedFor(months);
+      setLoadFailed(false);
     } catch (err) {
+      if (mine !== seq.current) return;
       console.log('Failed to load calendar data:', err.message);
+      setLoadFailed(true);
     }
-  }, []);
+  }, [visibleMonth, selectedMonth]);
+
+  // The data on screen covers the selected day: it was read around that
+  // day's month or a neighbour of it.
+  const dayReady =
+    loadedFor != null && loadedFor.some((m) => Math.abs(monthIndex(m) - monthIndex(selectedMonth)) <= 1);
 
   useFocusEffect(
     useCallback(() => {
@@ -211,7 +273,11 @@ export default function CalendarScreen({ navigation }) {
             {monthOpen ? (
             <Calendar
               key={theme.background /* re-render internal theme when palette changes */}
-              current={today}
+              // The month of the chosen day. With `today` here, choosing a day
+              // in another month and opening the grid again jumped back to
+              // this one.
+              current={selected}
+              onMonthChange={(m) => setVisibleMonth(m.dateString.slice(0, 7))}
               markedDates={marks}
               markingType="multi-dot"
               onDayPress={(day) => {
@@ -261,7 +327,14 @@ export default function CalendarScreen({ navigation }) {
                 whole point of the day row below was that a control which works
                 but does not look like one is a control nobody uses. */}
             <Pressable
-              onPress={() => setMonthOpen((open) => !open)}
+              onPress={() => {
+                setMonthOpen((open) => !open);
+                // Folded, the row shows the chosen day's week; opened, the grid
+                // starts on the chosen day's month. Either way the data has to
+                // be read around that month, not around one swiped to earlier —
+                // otherwise the day on screen came up empty.
+                setVisibleMonth(selected.slice(0, 7));
+              }}
               style={styles.handle}
               hitSlop={{ top: 6, bottom: 6 }}
               accessibilityRole="button"
@@ -346,7 +419,9 @@ export default function CalendarScreen({ navigation }) {
                 </TouchableOpacity>
               )}
 
-              {totalEntries.length === 0 && dayEvents.length === 0 && (
+              {!dayReady && loadFailed && <LoadFailed onRetry={load} />}
+
+              {dayReady && totalEntries.length === 0 && dayEvents.length === 0 && (
                 <Text style={styles.emptyDay}>{t('dayDetail.nothingPlanned')}</Text>
               )}
             </View>

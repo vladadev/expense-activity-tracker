@@ -16,6 +16,15 @@ React's render pass, so a reorder and a transform land on different frames —
 text smears, rows jump. Drag and drop in this app is JS-driven (`false`)
 everywhere. Do not "optimise" it back.
 
+**A native-driven value dies with the last view it is attached to.** When
+that view unmounts, React Native detaches the value, and detaching calls
+`stopAnimation()`. A fade started just before the view was swapped out stops
+wherever it was — near 0 — and the content that mounts next is invisible. This
+blanked Novac → Analiza (Godišnje, Štednja) until the user left and came back.
+The `Animated.View` that carries a fade stays mounted for the life of the
+screen; loading, failed and empty states go *inside* it, never in a ternary
+*instead* of it. Use `useContentFade` (`src/components/useContentFade.js`).
+
 **Clear transforms in the same commit as the reorder.** Clearing them in
 `useEffect` leaves one frame showing the old order with the new transforms.
 Use `useLayoutEffect` keyed on an `orderKey` derived from the list.

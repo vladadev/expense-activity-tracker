@@ -1,9 +1,10 @@
-import React, { useMemo, useCallback, useRef, useState  } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, RefreshControl, Animated } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
-import { cachedGet } from '../api/cachedGet';
+import { cachedGet, peekCache } from '../api/cachedGet';
+import { dropMemory } from '../api/memoryCache';
+import useHistory from '../api/useHistory';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
@@ -11,18 +12,25 @@ import { useHouseholds } from '../context/HouseholdContext';
 import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
 import LoadFailed from '../components/LoadFailed';
-import { useOnQueueFlushed } from '../context/OfflineQueueContext';
 import { useToast } from '../components/Toast';
 import Money from '../components/AmountText';
 import TransactionsSection from '../components/TransactionsSection';
 import FinancesSkeleton from '../components/FinancesSkeleton';
 import { useDeferredSkeleton } from '../components/Skeleton';
-import { useOnDataEvent, applyDataEvent, useDataEvents } from '../context/DataEventsContext';
+import useContentFade from '../components/useContentFade';
+import { useDataEvents } from '../context/DataEventsContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import { formatMonthYear } from '../i18n/dateFormat';
+import { localDateString, monthRange, inRange, dayOf, buildBuckets } from '../utils/money';
 import { space, radius, type, HIT } from '../theme/scale';
 
 const CURRENCY_ORDER = ['RSD', 'EUR', 'USD'];
+const KINDS = ['expenses', 'income', 'savings'];
+const NO_BUCKETS = { byCurrency: {}, byOwner: {} };
+
+function emptyBucket() {
+  return { income: 0, expenses: 0, netSavings: 0 };
+}
 
 function hexToRgba(hex, alpha) {
   const clean = hex.replace('#', '');
@@ -33,86 +41,45 @@ function hexToRgba(hex, alpha) {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-// Format a LOCAL date as YYYY-MM-DD. toISOString() must not be used here —
-// it converts to UTC, which for UTC+ timezones shifts the window a day back
-// (e.g. "July" would become Jun 30 – Jul 30 and drop entries on Jul 31).
-function localDateString(d) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function monthRange(offset = 0) {
-  const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  const to = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
-  return { from: localDateString(from), to: localDateString(to) };
-}
-
-function emptyBucket() {
-  return { income: 0, expenses: 0, netSavings: 0 };
-}
-
-// Accumulates income/savings entry lists + an expense stats byCurrency rollup
-// into { byCurrency: {cur: bucket}, byOwner: {cur: {name: bucket}} }.
-function buildBuckets(incomeList, savingsList, statsByCurrency) {
-  const byCurrency = {};
-  const byOwner = {};
-  const ensure = (c) => {
-    if (!byCurrency[c]) byCurrency[c] = emptyBucket();
-    return byCurrency[c];
-  };
-  const ensureOwner = (c, name) => {
-    if (!name) return emptyBucket();
-    if (!byOwner[c]) byOwner[c] = {};
-    if (!byOwner[c][name]) byOwner[c][name] = emptyBucket();
-    return byOwner[c][name];
-  };
-
-  for (const e of incomeList) {
-    ensure(e.currency).income += e.amount;
-    ensureOwner(e.currency, e.owner?.name).income += e.amount;
-  }
-  for (const s of savingsList) {
-    const delta = s.direction === 'withdrawal' ? -s.amount : s.amount;
-    ensure(s.currency).netSavings += delta;
-    ensureOwner(s.currency, s.owner?.name).netSavings += delta;
-  }
-  for (const [currency, summary] of Object.entries(statsByCurrency)) {
-    ensure(currency).expenses += summary.total;
-    for (const [ownerName, ownerBreakdown] of Object.entries(summary.byOwner || {})) {
-      ensureOwner(currency, ownerName).expenses += ownerBreakdown.total;
-    }
-  }
-  return { byCurrency, byOwner };
+// The household's other member, for the "theirs" tab. The member list is the
+// one the colours are worked out from, so it is nearly always in memory.
+function usePartner(userId) {
+  const { activeId } = useHouseholds();
+  const [users, setUsers] = useState(() => peekCache('/auth/users')?.users || null);
+  useEffect(() => {
+    let cancelled = false;
+    cachedGet('/auth/users')
+      .then((res) => {
+        if (!cancelled) setUsers(res.data.users || []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId]);
+  return (users || []).find((u) => u._id !== userId) || null;
 }
 
 // `embedded` means this screen is a face of Money rather than a destination of
 // its own: it draws its body, and the title, the eye and the gear belong to the
 // screen above it. See MoneyScreen.
+//
+// Every figure is worked out on the phone from the three money lists (see
+// utils/money), so stepping to another month, person or currency redraws in
+// the same frame. It used to refetch five endpoints for each month, and kept
+// the previous month's figures on screen under the new month's name until
+// they came back.
 export default function FinancesScreen({ navigation, embedded = false }) {
   const personColor = usePersonColor();
-  const { t, language, formatAmount, formatPlain } = useSettings();
+  const { t, language, formatPlain } = useSettings();
   const { theme } = useTheme();
   const toast = useToast();
   const { emit } = useDataEvents();
   const { user } = useAuth();
-  const { activeId, isSolo } = useHouseholds();
+  const { isSolo } = useHouseholds();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  // Full history, not just the visible month: the transactions section below
-  // searches across every month, and the month view is a filter over these.
-  const [allIncome, setAllIncome] = useState([]);
-  const [allExpenses, setAllExpenses] = useState([]);
-  const [monthData, setMonthData] = useState({ byCurrency: {}, byOwner: {} });
-  const [allData, setAllData] = useState({ byCurrency: {}, byOwner: {} });
-  const [partner, setPartner] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  // Set when the screen is showing its last good copy instead of live data.
-  const [staleAt, setStaleAt] = useState(null);
-  // Which household the partner was fetched for. It used to be a plain "have
-  // we fetched yet" flag, on the reasoning that members do not change while
-  // the app is open — true when there was one household, and wrong now that
-  // the household itself can change under the screen.
-  const partnerLoadedFor = useRef(null);
+  const { lists, failed, staleAt, reload } = useHistory(KINDS);
+  const partner = usePartner(user.id);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState('RSD');
   // 'combined' | 'mine' | 'partner' — visible tabs instead of a swipe carousel.
@@ -120,113 +87,78 @@ export default function FinancesScreen({ navigation, embedded = false }) {
   // 0 = current month; negative values browse past months (entries from past
   // months become visible and editable). "Ukupno stanje" ignores this.
   const [monthOffset, setMonthOffset] = useState(0);
-  const fade = useRef(new Animated.Value(1)).current;
+  const [fade, pulse] = useContentFade();
   const scrollRef = useRef(null);
   const sectionY = useRef(0);
 
-  function animateContent() {
-    fade.setValue(0);
-    Animated.timing(fade, { toValue: 1, duration: 150, useNativeDriver: true }).start();
-  }
+  const loaded = !!(lists.expenses && lists.income && lists.savings);
+  // Nothing could be read, not even from the cache. The screen says so
+  // rather than pretending the household has no money in it.
+  const loadFailed = !loaded && KINDS.some((kind) => failed[kind] && !lists[kind]);
+
+  const { from, to } = monthRange(monthOffset);
+  const today = localDateString(new Date());
+
+  const monthData = useMemo(
+    () =>
+      loaded
+        ? buildBuckets(inRange(lists.income, from, to), inRange(lists.savings, from, to), inRange(lists.expenses, from, to))
+        : NO_BUCKETS,
+    [loaded, lists, from, to]
+  );
+  // All time means up to today: an expense entered for next week has not
+  // left the account yet. Income and savings count whole, as they always did.
+  const allData = useMemo(
+    () =>
+      loaded
+        ? buildBuckets(lists.income, lists.savings, lists.expenses.filter((e) => dayOf(e) <= today))
+        : NO_BUCKETS,
+    [loaded, lists, today]
+  );
 
   function changeTab(next) {
     if (next === viewTab) return;
     setViewTab(next);
-    animateContent();
+    pulse();
   }
 
   function changeCurrency(next) {
     if (next === selectedCurrency) return;
     setSelectedCurrency(next);
-    animateContent();
+    pulse();
   }
 
   function changeMonth(delta) {
     setMonthOffset((o) => Math.min(o + delta, 0));
-    animateContent();
+    pulse();
   }
 
-  const load = useCallback(async () => {
-    const { from, to } = monthRange(monthOffset);
-    const today = localDateString(new Date());
-    try {
-      // All-time income/savings lists (filtered to the month client-side),
-      // plus expense rollups for the month and for all time.
-      const [incomeRes, savingsRes, statsMonthRes, statsAllRes, expensesRes, usersRes] = await Promise.all([
-        cachedGet('/income'),
-        cachedGet('/savings'),
-        cachedGet(`/stats/range/${from}/${to}`),
-        cachedGet(`/stats/range/2000-01-01/${today}`),
-        cachedGet('/expenses', { params: { from: '2000-01-01', to: today } }),
-        // Fetched once per household rather than on every visit to the tab.
-        partnerLoadedFor.current === activeId ? Promise.resolve(null) : cachedGet('/auth/users'),
-      ]);
-
-      if (usersRes) {
-        setPartner(usersRes.data.users.find((u) => u._id !== user.id) || null);
-        partnerLoadedFor.current = activeId;
-      }
-
-      const inMonth = (entry) => {
-        const d = (entry.date || '').slice(0, 10);
-        return d >= from && d <= to;
-      };
-      const monthIncome = incomeRes.data.entries.filter(inMonth);
-      const monthSavings = savingsRes.data.entries.filter(inMonth);
-
-      setAllIncome(incomeRes.data.entries);
-      setStaleAt(incomeRes.stale ? incomeRes.at : null);
-      setAllExpenses(expensesRes.data.expenses);
-      setMonthData(buildBuckets(monthIncome, monthSavings, statsMonthRes.data.byCurrency));
-      setAllData(buildBuckets(incomeRes.data.entries, savingsRes.data.entries, statsAllRes.data.byCurrency));
-      setLoaded(true);
-      setLoadFailed(false);
-    } catch (err) {
-      // Reaching here means nothing at all could be read — not even from the
-      // cache. The screen says so rather than pretending the household has no
-      // money in it.
-      console.log('Failed to load finances overview:', err.message);
-      setLoadFailed(true);
-    }
-    // activeId is a dependency, not decoration: without it this closure keeps
-    // the household it was created with, and reloading after a switch would
-    // fetch the previous one.
-  }, [user.id, monthOffset, activeId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
-
-  // Queued writes reached the server; take the authoritative version.
-  useOnQueueFlushed(() => load());
-
-  // A record saved from a form lands here before this screen's own refetch
-  // does, so the list on screen already contains it when the form closes.
-  // The refetch still runs behind it and reconciles the totals.
-  useOnDataEvent((event) => {
-    if (event.kind === 'expense') setAllExpenses((prev) => applyDataEvent(prev, event));
-    if (event.kind === 'income') setAllIncome((prev) => applyDataEvent(prev, event));
-    if (event.kind !== 'event') load();
-  });
-
+  // Pulling down asks the server, whatever the cache thinks: it is what you do
+  // when the other phone has just added something.
   async function onRefresh() {
     setRefreshing(true);
-    await load();
+    dropMemory();
+    await reload();
     setRefreshing(false);
   }
 
   // The confirmation dialog lives in TransactionsSection; this only performs
-  // the delete once the user has confirmed.
+  // the delete once the user has confirmed. The event takes the row off every
+  // screen showing it, this one included.
   async function handleDelete(type, id) {
+    const kind = type === 'income' ? 'income' : 'expense';
     try {
       await client.delete(type === 'income' ? `/income/${id}` : `/expenses/${id}`);
-      emit(type === 'income' ? 'income' : 'expense', 'delete', { _id: id });
+      emit(kind, 'delete', { _id: id });
       toast.success(t(type === 'income' ? 'toast.incomeDeleted' : 'toast.expenseDeleted'));
-      load();
     } catch (err) {
-      toast.error(t('toast.deleteFailed'));
+      // No response means the offline queue has it and it WILL be sent.
+      if (err.queued) {
+        emit(kind, 'delete', { _id: id });
+        toast.success(t('toast.offline'));
+      } else {
+        toast.error(t('toast.deleteFailed'));
+      }
     }
   }
 
@@ -263,15 +195,7 @@ export default function FinancesScreen({ navigation, embedded = false }) {
   const shownMonth = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
   const isCurrentMonth = monthOffset === 0;
 
-  const showSkeleton = useDeferredSkeleton(!loaded);
-
-  if (!loaded) {
-    return (
-      <Screen title={t('nav.finances')} showBack={false} showPrivacyToggle bare={embedded}>
-        {loadFailed ? <LoadFailed onRetry={load} /> : showSkeleton ? <FinancesSkeleton /> : <View />}
-      </Screen>
-    );
-  }
+  const showSkeleton = useDeferredSkeleton(!loaded && !loadFailed);
 
   return (
     <Screen title={t('nav.finances')} showBack={false} showPrivacyToggle bare={embedded}>
@@ -284,6 +208,19 @@ export default function FinancesScreen({ navigation, embedded = false }) {
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
+        {/* Mounted for as long as the screen is — see useContentFade. The
+            loading and failed states live inside it, never instead of it. */}
+        <Animated.View style={{ opacity: fade }}>
+        {!loaded ? (
+          loadFailed ? (
+            <LoadFailed onRetry={reload} />
+          ) : showSkeleton ? (
+            <View style={{ margin: -16 }}>
+              <FinancesSkeleton />
+            </View>
+          ) : null
+        ) : (
+        <>
         {/* Mine, theirs, both. Alone there is only one answer, so the row
             would be three ways of saying the same thing. */}
         {!isSolo && (
@@ -346,7 +283,7 @@ export default function FinancesScreen({ navigation, embedded = false }) {
               </View>
             )}
 
-            <Animated.View style={{ opacity: fade }}>
+            <View>
               {/* One figure, and then what it is against — the same shape as
                   Home, because the two screens answer halves of one question
                   and ought to look like they know that. */}
@@ -420,7 +357,7 @@ export default function FinancesScreen({ navigation, embedded = false }) {
                   <Money value={all.netSavings} currency={currency} style={styles.totalsValue} />
                 </View>
               </View>
-            </Animated.View>
+            </View>
           </>
         )}
 
@@ -437,22 +374,26 @@ export default function FinancesScreen({ navigation, embedded = false }) {
 
         <View onLayout={(e) => { sectionY.current = e.nativeEvent.layout.y; }}>
           <TransactionsSection
-            expenses={allExpenses}
-            income={allIncome}
-            monthFrom={monthRange(monthOffset).from}
-            monthTo={monthRange(monthOffset).to}
+            expenses={lists.expenses}
+            income={lists.income}
+            monthFrom={from}
+            monthTo={to}
             monthLabel={formatMonthYear(shownMonth, language)}
             ownerName={activeName}
             currency={currency}
-            onEditExpense={(e) =>
-              navigation.navigate('ExpenseForm', { date: localDateString(new Date(e.date)), expense: e })
-            }
+            // The day the record belongs to, as the server stored it — not
+            // that instant read through the phone's clock, which west of
+            // Greenwich lands on the day before.
+            onEditExpense={(e) => navigation.navigate('ExpenseForm', { date: dayOf(e), expense: e })}
             onEditIncome={(e) => navigation.navigate('IncomeForm', { entry: e })}
             onDeleted={handleDelete}
             onSearchFocus={() => scrollRef.current?.scrollTo({ y: sectionY.current - 8, animated: true })}
           />
         </View>
         <Text style={styles.hint}>{t('expenseStats.hint')}</Text>
+        </>
+        )}
+        </Animated.View>
       </ScrollView>
     </Screen>
   );

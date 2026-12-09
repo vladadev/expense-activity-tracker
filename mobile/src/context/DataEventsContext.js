@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 
 // A small bus for "something was just written".
 //
@@ -37,7 +37,8 @@ export function DataEventsProvider({ children }) {
     return () => listeners.current.delete(fn);
   }, []);
 
-  return <DataEventsContext.Provider value={{ emit, subscribe }}>{children}</DataEventsContext.Provider>;
+  const value = useMemo(() => ({ emit, subscribe }), [emit, subscribe]);
+  return <DataEventsContext.Provider value={value}>{children}</DataEventsContext.Provider>;
 }
 
 export function useDataEvents() {

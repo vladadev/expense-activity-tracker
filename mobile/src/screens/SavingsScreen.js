@@ -1,88 +1,98 @@
-import React, { useMemo, useCallback, useState  } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, RefreshControl } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 import client from '../api/client';
-import { cachedGet } from '../api/cachedGet';
+import { cachedGet, peekCache } from '../api/cachedGet';
+import { dropMemory } from '../api/memoryCache';
+import useHistory from '../api/useHistory';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
+import { useHouseholds } from '../context/HouseholdContext';
 import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
-import { useOnQueueFlushed } from '../context/OfflineQueueContext';
+import LoadFailed from '../components/LoadFailed';
 import { useToast } from '../components/Toast';
 import { useDataEvents } from '../context/DataEventsContext';
 import PersonTag from '../components/PersonTag';
 import Money from '../components/AmountText';
 import ListSkeleton from '../components/ListSkeleton';
 import { useDeferredSkeleton } from '../components/Skeleton';
-import { useOnDataEvent, applyDataEvent } from '../context/DataEventsContext';
 import { usePersonColor } from '../context/PersonColorsContext';
+import { savingsBalances } from '../utils/money';
 
+const KINDS = ['savings'];
+
+// Balances and entries both come from the one savings list Money has already
+// read, so this screen opens on its figures. It used to read a server summary
+// of that same list as well, and show a skeleton — or, with no connection and
+// nothing cached, a skeleton forever, since a failed read had nowhere to go.
 export default function SavingsScreen({ navigation }) {
   const personColor = usePersonColor();
-  const { t, formatAmount, currency: defaultCurrency } = useSettings();
+  const { t, currency: defaultCurrency } = useSettings();
   const { theme } = useTheme();
+  const { activeId } = useHouseholds();
   const toast = useToast();
   const { emit } = useDataEvents();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const [summary, setSummary] = useState({ personal: {}, together: {} });
-  const [entries, setEntries] = useState([]);
-  const [users, setUsers] = useState([]);
+  const { lists, failed, staleAt, reload } = useHistory(KINDS);
+  const entries = lists.savings;
+  const [users, setUsers] = useState(() => peekCache('/auth/users')?.users || null);
   const [refreshing, setRefreshing] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  // Set when the screen is showing its last good copy instead of live data.
-  const [staleAt, setStaleAt] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [summaryRes, entriesRes, usersRes] = await Promise.all([
-        cachedGet('/savings/summary'),
-        cachedGet('/savings'),
-        cachedGet('/auth/users'),
-      ]);
-      setSummary(summaryRes.data);
-      setStaleAt(summaryRes.stale ? summaryRes.at : null);
-      setEntries(entriesRes.data.entries);
-      setUsers(usersRes.data.users);
-      setLoaded(true);
-    } catch (err) {
-      console.log('Failed to load savings:', err.message);
+  useEffect(() => {
+    let cancelled = false;
+    cachedGet('/auth/users')
+      .then((res) => {
+        if (!cancelled) setUsers(res.data.users || []);
+      })
+      .catch(() => {
+        // Without the member list the cards fall back to the people who
+        // appear in the entries; nothing else depends on it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeId]);
+
+  const summary = useMemo(() => savingsBalances(entries), [entries]);
+  // Everyone in the household, and anyone who appears in the entries without
+  // being in the list (someone who has left keeps their history).
+  const people = useMemo(() => {
+    const known = (users || []).map((u) => ({ key: u._id, name: u.name }));
+    const names = new Set(known.map((p) => p.name));
+    for (const name of Object.keys(summary.personal)) {
+      if (!names.has(name) && name !== 'Unknown') known.push({ key: `name:${name}`, name });
     }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
-
-  // Queued writes reached the server; take the authoritative version.
-  useOnQueueFlushed(() => load());
-
-  // The entry appears at once; the balances come from the server, so the
-  // refetch behind it is what makes those right.
-  useOnDataEvent((event) => {
-    if (event.kind !== 'savings') return;
-    setEntries((prev) => applyDataEvent(prev, event));
-    load();
-  });
+    return known;
+  }, [users, summary]);
 
   async function onRefresh() {
     setRefreshing(true);
-    await load();
+    dropMemory();
+    await reload();
     setRefreshing(false);
   }
 
-  async function handleDelete(id) {
+  function handleDelete(id) {
     Alert.alert(t('common.delete'), t('savings.deleteConfirm'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
-          await client.delete(`/savings/${id}`);
-          emit('savings', 'delete', { _id: id });
-          toast.success(t('toast.savingsDeleted'));
-          load();
+          // A delete with no answer used to throw out of this handler and
+          // leave the row standing with no word about why.
+          try {
+            await client.delete(`/savings/${id}`);
+            emit('savings', 'delete', { _id: id });
+            toast.success(t('toast.savingsDeleted'));
+          } catch (err) {
+            if (err.queued) {
+              emit('savings', 'delete', { _id: id });
+              toast.success(t('toast.offline'));
+            } else {
+              toast.error(t('toast.deleteFailed'));
+            }
+          }
         },
       },
     ]);
@@ -93,12 +103,13 @@ export default function SavingsScreen({ navigation }) {
   // an empty card is not the same as a hidden one.
   const togetherCurrencies = Object.keys(summary.together);
 
-  const showSkeleton = useDeferredSkeleton(!loaded);
+  const loadFailed = !entries && !!failed.savings;
+  const showSkeleton = useDeferredSkeleton(!entries && !loadFailed);
 
-  if (!loaded) {
+  if (!entries) {
     return (
       <Screen title={t('nav.savings')} showPrivacyToggle>
-        {showSkeleton ? <ListSkeleton cards={2} rows={3} /> : <View />}
+        {loadFailed ? <LoadFailed onRetry={reload} /> : showSkeleton ? <ListSkeleton cards={2} rows={3} /> : <View />}
       </Screen>
     );
   }
@@ -111,11 +122,11 @@ export default function SavingsScreen({ navigation }) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <Text style={styles.sectionTitle}>{t('savings.personal')}</Text>
-        {users.map((u) => {
+        {people.map((u) => {
           const balances = summary.personal[u.name] || {};
           const currenciesForUser = Object.keys(balances);
           return (
-            <View key={u._id} style={[styles.card, { borderLeftWidth: 4, borderLeftColor: personColor(u.name) }]}>
+            <View key={u.key} style={[styles.card, { borderLeftWidth: 4, borderLeftColor: personColor(u.name) }]}>
               <PersonTag name={u.name} />
               {currenciesForUser.length === 0 ? (
                 <Money value={0} currency={defaultCurrency} style={styles.balance} />
@@ -143,7 +154,8 @@ export default function SavingsScreen({ navigation }) {
           <Text style={styles.addButtonText}>{t('savings.addEntry')}</Text>
         </TouchableOpacity>
 
-        <Text style={styles.sectionTitle}>{t('expenseStats.allExpenses') /* reuse "all X" phrasing */}</Text>
+        {/* It said "All expenses" over a list of deposits and withdrawals. */}
+        <Text style={styles.sectionTitle}>{t('savings.allEntries')}</Text>
         {entries.map((e) => (
           <TouchableOpacity
             key={e._id}

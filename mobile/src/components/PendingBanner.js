@@ -5,7 +5,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useOfflineQueue } from '../context/OfflineQueueContext';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
-import { useToast } from './Toast';
+import { useToastVisible } from './Toast';
 import DuoLoader from './duo/DuoLoader';
 
 // Visible only while something is waiting to be sent. Standing state rather
@@ -22,7 +22,7 @@ export default function PendingBanner() {
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { count, flush, discardAll } = useOfflineQueue();
   const keyboardHeight = useKeyboardHeight();
-  const { visible: toastVisible } = useToast();
+  const toastVisible = useToastVisible();
   const [trying, setTrying] = useState(false);
   // Animated rather than jumped: the banner slides down into the space the
   // toast leaves instead of teleporting.

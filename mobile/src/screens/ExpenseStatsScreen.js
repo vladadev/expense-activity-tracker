@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import client from '../api/client';
 import { cachedGet } from '../api/cachedGet';
+import { peekHistory } from '../api/history';
+import { dayOf } from '../utils/money';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useHouseholds } from '../context/HouseholdContext';
@@ -31,6 +33,21 @@ function rank(currency) {
   return i === -1 ? CURRENCY_ORDER.length : i;
 }
 
+// In the order they were entered. Ids are issued in time order, so they sort
+// the same way whichever list the day came from.
+function byEntryOrder(list) {
+  return [...list].sort((a, b) => String(a._id).localeCompare(String(b._id)));
+}
+
+// The day out of the expense history Money and Analysis keep in memory, so a
+// bar tapped in Analysis opens its day at once. Null when the history is not
+// in memory or does not reach that far; the screen then waits for its read.
+function seedDay(date) {
+  if (Number(date.slice(0, 4)) > new Date().getFullYear()) return null;
+  const all = peekHistory('expenses');
+  return all ? byEntryOrder(all.filter((e) => dayOf(e) === date)) : null;
+}
+
 // Where one day's money went.
 //
 // Drawn as the month's Analysis is drawn, because it is the same question at
@@ -50,9 +67,15 @@ export default function ExpenseStatsScreen({ route, navigation }) {
   const toast = useToast();
   const { emit } = useDataEvents();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const [expenses, setExpenses] = useState(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [staleAt, setStaleAt] = useState(null);
+  // The day's expenses, carrying the day they belong to. Picking another day
+  // from the date row used to leave the previous day's list and totals on
+  // screen under the new date until the request came back.
+  const [data, setData] = useState(() => ({ date, expenses: seedDay(date) }));
+  const [outcome, setOutcome] = useState(null);
+  const seeded = useMemo(() => seedDay(date), [date]);
+  const expenses = data.date === date ? data.expenses : seeded;
+  const loadFailed = outcome?.date === date && outcome.failed;
+  const staleAt = outcome?.date === date ? outcome.staleAt : null;
   const [showDatePicker, setShowDatePicker] = useState(false);
   // typeFilter: 'all' | 'personal' | 'together'; personFilter: 'all' | owner name.
   // personFilter can arrive preselected from the Analysis person chips.
@@ -63,12 +86,13 @@ export default function ExpenseStatsScreen({ route, navigation }) {
   const load = useCallback(async () => {
     try {
       const res = await cachedGet(`/stats/${date}`);
-      setExpenses(res.data.expenses || []);
-      setStaleAt(res.stale ? res.at || null : null);
-      setLoadFailed(false);
+      // An answer for a day that is no longer on screen is simply kept under
+      // its own date, where nothing reads it.
+      setData({ date, expenses: byEntryOrder(res.data.expenses || []) });
+      setOutcome({ date, failed: false, staleAt: res.stale ? res.at || null : null });
     } catch (err) {
       console.log('Failed to load expense stats:', err.message);
-      setLoadFailed(true);
+      setOutcome({ date, failed: true, staleAt: null });
     }
   }, [date]);
 
@@ -81,11 +105,13 @@ export default function ExpenseStatsScreen({ route, navigation }) {
   // Only records belonging to the day being shown.
   useOnDataEvent((event) => {
     if (event.kind !== 'expense') return;
-    setExpenses((prev) =>
-      applyDataEvent(prev || [], event, {
-        belongs: (r) => String(r.date).slice(0, 10) === date,
-      })
-    );
+    setData((prev) => {
+      const base = prev.date === date ? prev.expenses : seedDay(date);
+      return {
+        date,
+        expenses: applyDataEvent(base || [], event, { belongs: (r) => String(r.date).slice(0, 10) === date }),
+      };
+    });
   });
 
   function animateContent() {
