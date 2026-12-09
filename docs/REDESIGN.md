@@ -593,6 +593,47 @@ None of this blocks the redesign, and all of it blocks shipping.
 - Whether screens you push into get the pond too — settled as no. See "Then
   the screens behind the tabs".
 
+**From the first walk through the app in the emulator, 9 December 2026** —
+seen, not yet decided, his call:
+
+- The inactive label of the switch on the water sits over the sun and is hard
+  to read: "Analiza", "Lista", "To-Do", "Noć".
+- Choosing a day folds the month to its week, which moves the layout under the
+  finger. Intended in the code; worth deciding on purpose.
+- Neither form says which day it is adding to. Adding from the calendar for
+  6 December gives no sign of the date anywhere on the form, and the canvas
+  does not draw one either.
+- "76% less than last month" compares nine days of December with the whole of
+  November, so the start of every month looks like a saving.
+- A list's card counts its subfolders ("54 stavke · 51 kupljeno") and the list
+  itself does not ("39 od 41 kupljeno").
+- Settings, and the Personal/Together switch in the expense form, are still in
+  the old style; both are already on the list above.
+
+## Fixed after that walk, 9 December 2026
+
+Found by tapping through the design build in the emulator (see `SETUP.md`,
+section 10), fixed the same night:
+
+- Home's "Add expense" opened the form inside the calendar's stack. When the
+  calendar had not been opened yet, the form became its only screen — no back
+  arrow, and the Calendar tab showed the form from then on. It opens over Home
+  now, in Home's own stack.
+- The week row came out in English (Mon, Tue): it read the calendar's language
+  before it was set.
+- The calendar legend called the plans dot "Lista"; it says "Planovi".
+- A fresh install of the design build started on the old blue theme. It starts
+  on the pond by day.
+- Numbers followed the phone's language instead of the app's ("49,720" on a
+  phone set to English). They are formatted by hand now, like the dates —
+  `src/i18n/numberFormat.js`.
+- Category colours went by rank in each view, so one category changed colour
+  between screens, and the largest was always the first person's blue. They
+  follow the household's category list now and never use the people's blue
+  or pink — `src/utils/categoryColor.js`.
+- Counts take Serbian plurals: "1 stavka", "3 stavke", "5 stavki"; also "još
+  1 dan". A translation opts in with `_one` / `_few` keys — `src/i18n/plural.js`.
+
 ## Rules this redesign is held to
 
 - Character everywhere there are no numbers; where an amount is on screen, it
