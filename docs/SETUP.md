@@ -160,6 +160,45 @@ reinstalling, build a new APK:
 npx eas-cli build --profile design --platform android
 ```
 
+EAS deletes a build's APK after a while: the October build was still listed in
+December but its download answered `NoSuchKey`. Keep the last APK somewhere,
+or expect to build a new one.
+
+## 10. The emulator (optional, desktop only)
+
+An emulator is an Android phone running in a window on this computer. It lets
+both of us see a change without picking up the phone, and lets Claude take
+screenshots and tap through the app itself. The phone stays the final check:
+fonts, speed and the keyboard can differ.
+
+1. Install **Android Studio** from developer.android.com with the standard
+   options. On first start it downloads the SDK to
+   `%LOCALAPPDATA%\Android\Sdk` and creates a virtual phone,
+   `Medium_Phone_API_37.0` (Android 17, with the Play Store).
+2. Windows must have its hypervisor on (it was, on the desktop). Check with
+   `emulator -accel-check`; it should say WHPX is usable.
+3. Start it:
+
+   ```
+   & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Medium_Phone_API_37.0
+   ```
+
+   The very first start on the desktop crashed and the second one ran; if the
+   window disappears, start it again before digging.
+4. Install the design APK (the same file the phone has) and sign in as
+   yourself:
+
+   ```
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r pond-test.apk
+   ```
+
+It then polls the `design` channel like the phone does, so every
+`npm run ota:design` reaches it too — open the app twice, as on the phone.
+
+`adb` (Android Debug Bridge) is the command line link to the emulator. Claude
+uses `adb exec-out screencap -p` for screenshots and `adb shell input tap x y`
+to press things. Installed APKs and the sign-in survive closing the emulator.
+
 ---
 
 ## What is deliberately not here
