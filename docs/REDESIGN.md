@@ -694,6 +694,11 @@ same lists.
   on screen, and the chosen day's months are read too, so browsing ahead no
   longer empties the panel under the grid. "Nothing planned" waits until the
   day has actually been read.
+- The chosen day in the calendar hid its dots. In the month grid the library
+  draws a 32pt circle sized for its own font; Outfit is taller, so the dots
+  hung off the circle's edge, green on green. The circle is 38pt now, as the
+  canvas already drew it, and the dots on it are white. The folded week row hid
+  them under the chosen day on purpose; it shows them now (update `01a25908`).
 - Every toast re-rendered every screen in the app twice, once as it came and
   once as it went — right when a form has just closed. The settings,
   categories and data-event providers did the same on any change of theirs.

@@ -72,13 +72,14 @@ export default function WeekRow({ selected, today, marks, headings, onPick }) {
                 {Number(iso.slice(8, 10))}
               </Text>
             </View>
-            {/* The dots carry the same meaning here as in the grid, and are
-                hidden under the chosen day because its fill already says it. */}
+            {/* The dots carry the same meaning here as in the grid. They used
+                to be hidden under the chosen day, but its fill says which day
+                it is, not what is in it — and that is the day you are looking
+                at, so it is the one that most needs them. */}
             <View style={styles.dots}>
-              {!chosen &&
-                dots.slice(0, 3).map((dot, n) => (
-                  <View key={`${dot.color}-${n}`} style={[styles.dot, { backgroundColor: dot.color }]} />
-                ))}
+              {dots.slice(0, 3).map((dot, n) => (
+                <View key={`${dot.color}-${n}`} style={[styles.dot, { backgroundColor: dot.color }]} />
+              ))}
             </View>
           </Pressable>
         );

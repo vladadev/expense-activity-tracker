@@ -181,14 +181,16 @@ export default function CalendarScreen({ navigation }) {
     const day = e.date.slice(0, 10);
     if (!marks[day]) marks[day] = { dots: [] };
     if (!marks[day].dots.some((d) => d.key === 'expense')) {
-      marks[day].dots.push({ key: 'expense', color: theme.primary });
+      // White on the chosen day: it sits inside a circle of the same green,
+      // where a green dot simply disappeared.
+      marks[day].dots.push({ key: 'expense', color: theme.primary, selectedDotColor: '#fff' });
     }
   }
   for (const e of events) {
     const day = e.date.slice(0, 10);
     if (!marks[day]) marks[day] = { dots: [] };
     if (!marks[day].dots.some((d) => d.key === 'event')) {
-      marks[day].dots.push({ key: 'event', color: ACTIVITY_COLOR });
+      marks[day].dots.push({ key: 'event', color: ACTIVITY_COLOR, selectedDotColor: ACTIVITY_COLOR });
     }
   }
   marks[selected] = {
@@ -310,6 +312,16 @@ export default function CalendarScreen({ navigation }) {
                 textMonthFontSize: 18,
                 textDayHeaderFontFamily: font.bodySemiBold,
                 textDayHeaderFontSize: 12,
+                // The library's day is a 32pt circle sized for its own font.
+                // Outfit at 17 is taller, so the dots under the figure hung
+                // off the bottom of the circle — on the chosen day half of
+                // each dot was outside it and the rest was green on green.
+                // A larger circle holds the figure and the dots together.
+                'stylesheet.day.basic': {
+                  base: { width: 38, height: 38, alignItems: 'center' },
+                  selected: { backgroundColor: theme.primary, borderRadius: 19 },
+                  today: { borderRadius: 19 },
+                },
               }}
               style={styles.calendar}
             />
