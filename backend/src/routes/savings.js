@@ -2,6 +2,7 @@ const express = require('express');
 const Savings = require('../models/Savings');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const { withDefaults } = require('../utils/plain');
 const { CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
 
@@ -23,13 +24,13 @@ router.get('/', async (req, res) => {
       query.date.$lt = end;
     }
   }
-  const entries = await Savings.find(query).populate('owner', 'name').sort({ date: -1 });
+  const entries = withDefaults(Savings, await Savings.find(query).populate('owner', 'name').sort({ date: -1 }).lean());
   res.json({ entries });
 });
 
 // GET /api/savings/summary — running balance per type/owner/currency.
 router.get('/summary', async (req, res) => {
-  const entries = await Savings.find({ household: req.householdId }).populate('owner', 'name');
+  const entries = withDefaults(Savings, await Savings.find({ household: req.householdId }).populate('owner', 'name').lean());
 
   const personal = {}; // { [ownerName]: { [currency]: balance } }
   const together = {}; // { [currency]: balance }

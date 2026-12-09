@@ -2,6 +2,7 @@ const express = require('express');
 const Income = require('../models/Income');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const { withDefaults } = require('../utils/plain');
 const { CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
 
@@ -23,7 +24,7 @@ router.get('/', async (req, res) => {
       query.date.$lt = end;
     }
   }
-  const entries = await Income.find(query).populate('owner', 'name').sort({ date: -1 });
+  const entries = withDefaults(Income, await Income.find(query).populate('owner', 'name').sort({ date: -1 }).lean());
   res.json({ entries });
 });
 

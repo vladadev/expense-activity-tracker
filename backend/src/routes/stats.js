@@ -2,6 +2,7 @@ const express = require('express');
 const Expense = require('../models/Expense');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const { withDefaults } = require('../utils/plain');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -29,7 +30,10 @@ router.get('/:date', async (req, res) => {
   const end = new Date(req.params.date);
   end.setDate(end.getDate() + 1);
 
-  const expenses = await Expense.find({ household: req.householdId, date: { $gte: start, $lt: end } }).populate('owner', 'name');
+  const expenses = withDefaults(
+    Expense,
+    await Expense.find({ household: req.householdId, date: { $gte: start, $lt: end } }).populate('owner', 'name').lean()
+  );
 
   const byCurrency = {};
 
@@ -61,6 +65,9 @@ router.get('/range/:from/:to', async (req, res) => {
   const end = new Date(req.params.to);
   end.setDate(end.getDate() + 1);
 
+  // Not lean, unlike the routes around it: this one selects a few fields, and
+  // putting defaults back on a lean read would add the ones it left out. It
+  // reads one month and only older app builds still call it.
   const expenses = await Expense.find({ household: req.householdId, date: { $gte: start, $lt: end } })
     .select('date amount currency type category owner')
     .populate('owner', 'name');

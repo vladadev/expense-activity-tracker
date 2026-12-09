@@ -208,6 +208,42 @@ describe('leaving one of several households', () => {
     assert.equal(blocked.status, 403);
   });
 
+  // The server remembers who may act where for a minute. This is the case
+  // that must never be served from that memory: the answer was "yes" a moment
+  // ago, from the same server, for the same person and household.
+  test('leaving revokes at once, even right after access was remembered', async () => {
+    const { owner, joiner, shared, name } = await sharedHousehold('LeaveCached');
+
+    for (let i = 0; i < 3; i += 1) {
+      const allowed = await call('/api/expenses', {}, as(joiner.token, shared));
+      assert.equal(allowed.status, 200);
+    }
+
+    const left = await call('/api/households/leave', { method: 'POST', body: { confirmName: name } }, as(joiner.token, shared));
+    assert.equal(left.status, 200);
+
+    const blocked = await call('/api/expenses', {}, as(joiner.token, shared));
+    assert.equal(blocked.status, 403);
+    // And the one who stayed is not caught up in it.
+    const stayed = await call('/api/expenses', {}, as(owner.token, shared));
+    assert.equal(stayed.status, 200);
+  });
+
+  test('joining grants at once, even right after a refusal', async () => {
+    const owner = await createUser('JoinCachedOwner');
+    const joiner = await createUser('JoinCachedJoiner');
+    const ownersHome = (await myHouseholds(owner.token))[0].id;
+
+    const refused = await call('/api/expenses', {}, as(joiner.token, ownersHome));
+    assert.equal(refused.status, 403);
+
+    const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
+    await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, joiner.token);
+
+    const allowed = await call('/api/expenses', {}, as(joiner.token, ownersHome));
+    assert.equal(allowed.status, 200);
+  });
+
   test('what they wrote stays with the household they left', async () => {
     const { owner, joiner, shared, name } = await sharedHousehold('LeaveHistory');
 

@@ -3,6 +3,7 @@ const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const { withDefaults } = require('../utils/plain');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -25,11 +26,13 @@ router.get('/', async (req, res) => {
     user: { $ne: req.userId },
   })
     .sort({ createdAt: -1 })
-    .limit(limit);
+    .limit(limit)
+    .lean();
+  withDefaults(AuditLog, logs);
 
   const seenAt = me?.notificationsSeenAt;
   const notifications = logs.map((log) => ({
-    ...log.toObject(),
+    ...log,
     read: seenAt ? log.createdAt <= seenAt : false,
   }));
 

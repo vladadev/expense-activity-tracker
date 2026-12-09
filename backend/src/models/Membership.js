@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { forgetOnWrite } = require('../utils/authCache');
 
 // Who belongs to which household.
 //
@@ -36,5 +37,9 @@ membershipSchema.index(
 // The two lookups that happen on nearly every request.
 membershipSchema.index({ user: 1, status: 1, joinedAt: 1 });
 membershipSchema.index({ household: 1, status: 1, joinedAt: 1 });
+
+// Who may act in which household is remembered between requests; any change
+// to a membership has to empty that at once, or leaving would not revoke.
+forgetOnWrite(membershipSchema);
 
 module.exports = mongoose.model('Membership', membershipSchema);

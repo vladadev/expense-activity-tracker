@@ -3,6 +3,7 @@ const Event = require('../models/Event');
 const Category = require('../models/Category');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const { withDefaults } = require('../utils/plain');
 const { logAction } = require('../utils/audit');
 
 const router = express.Router();
@@ -31,7 +32,10 @@ router.get('/', async (req, res) => {
 
   // All-day entries (startTime null) sort above timed ones within the same
   // day, ordered by their manual `order`; timed entries follow by clock time.
-  const events = await Event.find(query).populate('owner', 'name').sort({ date: 1, startTime: 1, order: 1 });
+  const events = withDefaults(
+    Event,
+    await Event.find(query).populate('owner', 'name').sort({ date: 1, startTime: 1, order: 1 }).lean()
+  );
   res.json({ events });
 });
 

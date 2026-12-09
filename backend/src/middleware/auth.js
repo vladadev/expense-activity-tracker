@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { verifyToken } = require('../utils/jwt');
 const User = require('../models/User');
 const Membership = require('../models/Membership');
+const authCache = require('../utils/authCache');
 
 // Resolves the caller AND the household whose data they're allowed to touch.
 //
@@ -35,7 +36,12 @@ async function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 
-  const user = await User.findById(payload.sub).select('name household');
+  // Both lookups go through authCache: a screen opening sends three or four
+  // requests at once and they all ask the same two questions. Any write to a
+  // user or a membership empties it, so this is never older than the data.
+  const user = await authCache.remember(`user:${payload.sub}`, () =>
+    User.findById(payload.sub).select('name household').lean()
+  );
   if (!user) {
     return res.status(401).json({ error: 'Account no longer exists' });
   }
@@ -49,17 +55,22 @@ async function requireAuth(req, res, next) {
     if (!mongoose.Types.ObjectId.isValid(requested)) {
       return res.status(400).json({ error: 'Invalid household id' });
     }
-    const membership = await Membership.findOne({
-      user: user._id,
-      household: requested,
-      status: 'active',
+    const householdId = await authCache.remember(`member:${user._id}:${requested}`, async () => {
+      const membership = await Membership.findOne({
+        user: user._id,
+        household: requested,
+        status: 'active',
+      })
+        .select('household')
+        .lean();
+      return membership ? membership.household : null;
     });
     // 403 rather than 404: saying "not found" for a household that exists but
     // belongs to someone else tells the caller it exists.
-    if (!membership) {
+    if (!householdId) {
       return res.status(403).json({ error: 'You are not a member of that household', code: 'NOT_A_MEMBER' });
     }
-    req.householdId = membership.household;
+    req.householdId = householdId;
     return next();
   }
 
@@ -70,10 +81,20 @@ async function requireAuth(req, res, next) {
   // a household moved you into it, and an app that does not send the header
   // still expects that: landing it in the household it started with would make
   // joining look like it had silently failed.
-  const first = await Membership.findOne({ user: user._id, status: 'active' }).sort({ joinedAt: -1 });
   // The legacy field is the last resort, for an account whose memberships have
-  // not been migrated yet.
-  req.householdId = first ? first.household : user.household || null;
+  // not been migrated yet. "None at all" is kept too: it is a real answer,
+  // and creating or joining a household is a membership write that clears it.
+  req.householdId = await authCache.remember(
+    `default:${user._id}`,
+    async () => {
+      const first = await Membership.findOne({ user: user._id, status: 'active' })
+        .sort({ joinedAt: -1 })
+        .select('household')
+        .lean();
+      return first ? first.household : user.household || null;
+    },
+    { keepEmpty: true }
+  );
   next();
 }
 

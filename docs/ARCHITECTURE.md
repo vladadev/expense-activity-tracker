@@ -109,6 +109,20 @@ JWT and scopes its query to it. It is the security boundary that matters most,
 and it lives inside each route rather than as a box of its own — which is
 exactly why the backend tests spend most of their effort on it.
 
+**Who may act where is remembered for a minute** (`utils/authCache.js`). The
+user and membership lookups in `middleware/auth.js` used to run on every
+request; the answers are now kept in the server's memory, and any write to a
+user or a membership empties all of them through hooks on those two models —
+so leaving a household still revokes on the very next request, and a test
+proves it. That holds within one process. Render runs one; scaled to several,
+a change would reach the other instances up to a minute late.
+
+**List routes read plain objects** (`.lean()` with `utils/plain.js`), not
+Mongoose documents — measured on 2,000 expenses at about 33 ms of building
+and serialising as documents against about 1 ms lean. `withDefaults`
+puts back the schema defaults a document would have filled in for records saved
+before a field existed. Not used where a route selects only some fields.
+
 **Screens are grouped, not listed.** There are 22 of them under
 `mobile/src/screens`. A diagram carrying all 22 is a picture nobody reads; the
 code is the inventory, this is the shape.

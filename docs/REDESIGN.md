@@ -703,18 +703,33 @@ Verified in the emulator, design update `01a258d0`: all three scenarios from
 his report draw immediately, as do month switching on Sada, Ušteđevina, the day
 screen from a bar, and the calendar three months away. 230 tests pass.
 
-**Proposed, not done — the backend, needs his yes before a push** (a push to
-`backend/` is live on Render within a minute):
+**The backend, same day, with his yes** (both live on Render with the push):
 
-- The server sits in the US; each request from Belgrade spends 260–650 ms
-  before the first byte. Moving Render and the Atlas database to Frankfurt
-  would save roughly 150 ms on every request the app makes. Render cannot move
-  a service in place, so it means a new service and a switch-over.
-- Every request looks the user and the household up in the database, one after
-  the other, before doing any work — two round trips to Atlas each time.
-  Caching that for a minute would cut them.
-- The list routes return full Mongoose documents; `.lean()` returns plain data
-  and is several times faster to build for a list of a few thousand records.
+- [x] Every request looked the user and the household up in the database, one
+      after the other, before doing any work — two round trips to Atlas each
+      time, and a screen opening sends three or four requests at once. The
+      answers are remembered for a minute (`backend/src/utils/authCache.js`),
+      and any write to a user or a membership forgets all of them, so leaving
+      a household still takes access away on the next request. Tested both
+      ways: with the forgetting switched off, the leaving test fails. How many
+      milliseconds it saves depends on how far Render is from Atlas, which was
+      not measured: the only route that touches the database without signing
+      in is the login, and its limit of ten tries in fifteen minutes is shared
+      with his own phone on the same network.
+- [x] The list routes built a full Mongoose document for every record. They
+      read plain objects now (`.lean()`): for 2,000 expenses, about 33 ms of
+      work became about 1 ms on the development machine, and Render's small
+      instance is slower than that machine. A plain object does not get the
+      schema's defaults, so a record saved before `currency` existed would have
+      come back with no currency; `backend/src/utils/plain.js` puts them back
+      with Mongoose's own `applyDefaults`, and a test inserts exactly such a
+      record and fails if they are not.
+
+Still a proposal, his call: the server sits in the US, and each request from
+Belgrade spends 260–650 ms before the first byte. Moving Render and the Atlas
+database to Frankfurt would save roughly 150 ms on every request the app makes.
+Render cannot move a service in place, so it means a new service and a
+switch-over.
 
 ## Rules this redesign is held to
 

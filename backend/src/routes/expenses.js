@@ -3,6 +3,7 @@ const Expense = require('../models/Expense');
 const Category = require('../models/Category');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const { withDefaults } = require('../utils/plain');
 const { EXPENSE_TYPES, CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
 
@@ -32,7 +33,8 @@ router.get('/', async (req, res) => {
     if (to) query.date.$lte = new Date(to);
   }
 
-  const expenses = await Expense.find(query).populate('owner', 'name').sort({ date: -1 });
+  // Lean: Money reads the whole history through this route — see utils/plain.
+  const expenses = withDefaults(Expense, await Expense.find(query).populate('owner', 'name').sort({ date: -1 }).lean());
   res.json({ expenses });
 });
 

@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { forgetOnWrite } = require('../utils/authCache');
 
 const userSchema = new mongoose.Schema(
   {
@@ -15,5 +16,9 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// The signed-in user's name and legacy household are remembered between
+// requests; a rename or a deleted account must not outlive the write.
+forgetOnWrite(userSchema);
 
 module.exports = mongoose.model('User', userSchema);
