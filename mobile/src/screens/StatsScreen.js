@@ -19,10 +19,11 @@ import StatsSkeleton from '../components/StatsSkeleton';
 import { useDeferredSkeleton } from '../components/Skeleton';
 import { formatMonthYear } from '../i18n/dateFormat';
 import { usePersonColor } from '../context/PersonColorsContext';
+import { useCategories } from '../context/CategoriesContext';
+import { categoryColor } from '../utils/categoryColor';
 import { space, radius, type, HIT } from '../theme/scale';
 import { queryKeyFor } from './statsQuery';
 
-const CATEGORY_COLORS = ['#3B82F6', '#F59E0B', '#10B981', '#EF4444', '#8B5CF6', '#EC4899', '#6B7280'];
 const CURRENCY_ORDER = ['RSD', 'EUR', 'USD'];
 
 // Shared empties: a fresh {} every render makes every memo below it miss.
@@ -163,6 +164,7 @@ function seedFor(key, dataType, periodMode, monthOffset, yearOffset) {
 export default function StatsScreen({ navigation, embedded = false }) {
   const { isSolo } = useHouseholds();
   const personColor = usePersonColor();
+  const { expenseCategories } = useCategories();
   const { t, language, formatAmount } = useSettings();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -531,7 +533,7 @@ export default function StatsScreen({ navigation, embedded = false }) {
       const source = typeFilter !== 'all' && typeCategories ? typeCategories : summary.byCategory;
       categories = Object.entries(source)
         .sort((x, y) => y[1] - x[1])
-        .map(([name, amount], i) => ({ name, amount, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }));
+        .map(([name, amount]) => ({ name, amount, color: categoryColor(name, expenseCategories) }));
     }
 
     if (!isSolo && dataType !== 'income' && summary.personalTotal + summary.togetherTotal > 0) {

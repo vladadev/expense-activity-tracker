@@ -60,7 +60,7 @@ function greetingKey(hour) {
 }
 
 export default function HomeScreen({ navigation }) {
-  const { t } = useSettings();
+  const { t, formatPlain } = useSettings();
   const { theme } = useTheme();
   const { user } = useAuth();
   const { activeId } = useHouseholds();
@@ -214,14 +214,14 @@ export default function HomeScreen({ navigation }) {
               </View>
               <Money value={spent} currency={currency} style={styles.hero} />
               <Text style={styles.sublabel}>
-                {t('home.spentOf')} <Text style={styles.strong}>{earned.toLocaleString('sr-RS')}</Text>
+                {t('home.spentOf')} <Text style={styles.strong}>{formatPlain(earned)}</Text>
               </Text>
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${Math.round(ratio * 100)}%` }]} />
               </View>
               <Text style={[styles.sublabel, { marginTop: space.sm }]}>
                 {remaining >= 0 ? t('home.remaining') : t('home.over')}{' '}
-                <Text style={styles.strong}>{Math.abs(remaining).toLocaleString('sr-RS')}</Text>
+                <Text style={styles.strong}>{formatPlain(Math.abs(remaining))}</Text>
               </Text>
             </View>
           )}
@@ -265,7 +265,11 @@ export default function HomeScreen({ navigation }) {
 
           <Pressable
             style={styles.add}
-            onPress={() => navigation.navigate('Calendar', { screen: 'ExpenseForm', params: { date: todayKey } })}
+            // Opened over Home, in Home's own stack. Reaching into the calendar's
+            // stack instead made the form the only screen in it when the calendar
+            // had not been opened yet: no back arrow, and the Calendar tab showed
+            // the form from then on.
+            onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
           >
             <Text style={styles.addText}>{t('nav.addExpense')}</Text>
           </Pressable>

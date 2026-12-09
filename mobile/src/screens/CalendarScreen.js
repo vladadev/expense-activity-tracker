@@ -62,8 +62,11 @@ export default function CalendarScreen({ navigation }) {
   const [monthOpen, setMonthOpen] = useState(true);
   // The locale's short day names start on Sunday; the grid starts on Monday,
   // so the row has to be turned by one or the letters sit over the wrong days.
+  // Read from the language itself, not from LocaleConfig.defaultLocale: that
+  // global is set by applyCalendarLocale below, after this first runs, so the
+  // first render of the week row came out in English.
   const weekHeadings = useMemo(() => {
-    const names = LocaleConfig.locales[LocaleConfig.defaultLocale]?.dayNamesShort ||
+    const names = (language === 'sr' && LocaleConfig.locales.sr?.dayNamesShort) ||
       LocaleConfig.locales['']?.dayNamesShort || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     return [...names.slice(1), names[0]];
   }, [language]);
@@ -279,7 +282,7 @@ export default function CalendarScreen({ navigation }) {
               </View>
               <View style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: ACTIVITY_COLOR }]} />
-                <Text style={styles.legendText}>{t('agenda.listView')}</Text>
+                <Text style={styles.legendText}>{t('dayDetail.plans')}</Text>
               </View>
             </View>
           </View>

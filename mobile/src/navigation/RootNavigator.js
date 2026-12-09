@@ -60,6 +60,8 @@ function HomeStack() {
   return (
     <Stack.Navigator screenOptions={NO_HEADER}>
       <Stack.Screen name="HomeMain" component={HomeScreen} />
+      <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} />
+      <Stack.Screen name="ManageCategories" component={ManageCategoriesScreen} />
     </Stack.Navigator>
   );
 }

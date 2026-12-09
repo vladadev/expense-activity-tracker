@@ -19,10 +19,11 @@ import { useOnDataEvent, applyDataEvent } from '../context/DataEventsContext';
 import CategoryBars from '../components/stats/CategoryBars';
 import Money from '../components/AmountText';
 import { usePersonColor } from '../context/PersonColorsContext';
+import { useCategories } from '../context/CategoriesContext';
+import { categoryColor } from '../utils/categoryColor';
 import { formatLongDate } from '../i18n/dateFormat';
 import { space, radius, type, font, HIT } from '../theme/scale';
 
-const CATEGORY_COLORS = ['#3B82F6', '#F59E0B', '#10B981', '#EF4444', '#8B5CF6', '#EC4899', '#6B7280'];
 const CURRENCY_ORDER = ['RSD', 'EUR', 'USD'];
 
 function rank(currency) {
@@ -41,6 +42,7 @@ function rank(currency) {
 // what it holds, so the switch is also the split.
 export default function ExpenseStatsScreen({ route, navigation }) {
   const personColor = usePersonColor();
+  const { expenseCategories } = useCategories();
   const { isSolo } = useHouseholds();
   const { date } = route.params;
   const { t, language } = useSettings();
@@ -252,7 +254,7 @@ export default function ExpenseStatsScreen({ route, navigation }) {
           // was decoration above a legend that was already doing the work.
           const categories = Object.entries(byCategory)
             .sort((a, b) => b[1] - a[1])
-            .map(([name, amount], i) => ({ name, amount, color: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }));
+            .map(([name, amount]) => ({ name, amount, color: categoryColor(name, expenseCategories) }));
 
           return (
             <View key={currency} style={ci > 0 && styles.nextCurrency}>

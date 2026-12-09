@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { translations } from '../i18n/translations';
+import { formatNumber } from '../i18n/numberFormat';
+import { pluralForm } from '../i18n/plural';
 import { useAuth } from './AuthContext';
 
 const LANGUAGE_KEY_PREFIX = 'app_language_';
@@ -86,7 +88,14 @@ export function SettingsProvider({ children }) {
 
   const t = useCallback(
     (key, params) => {
-      let str = translations[language]?.[key] ?? translations[DEFAULT_LANGUAGE][key] ?? key;
+      // A `count` picks the plural variant (key_one, key_few) when the
+      // language has one; the plain key is the remaining form.
+      let lookup = key;
+      if (params && typeof params.count === 'number') {
+        const form = pluralForm(params.count, language);
+        if (form !== 'other' && translations[language]?.[`${key}_${form}`] != null) lookup = `${key}_${form}`;
+      }
+      let str = translations[language]?.[lookup] ?? translations[DEFAULT_LANGUAGE][key] ?? key;
       if (params) {
         for (const [k, v] of Object.entries(params)) {
           str = str.replace(`{${k}}`, v);
@@ -97,21 +106,25 @@ export function SettingsProvider({ children }) {
     [language]
   );
 
-  const formatAmount = useCallback((amount, currencyCode) => {
-    const code = currencyCode || DEFAULT_CURRENCY;
-    const symbol = CURRENCY_SYMBOLS[code] || code;
-    const formatted = Number(amount).toLocaleString(undefined, {
-      minimumFractionDigits: code === 'RSD' ? 0 : 2,
-      maximumFractionDigits: code === 'RSD' ? 0 : 2,
-    });
-    return code === 'RSD' ? `${formatted} ${symbol}` : `${symbol}${formatted}`;
-  }, []);
+  const formatAmount = useCallback(
+    (amount, currencyCode) => {
+      const code = currencyCode || DEFAULT_CURRENCY;
+      const symbol = CURRENCY_SYMBOLS[code] || code;
+      const formatted = formatNumber(amount, language, code === 'RSD' ? 0 : 2);
+      return code === 'RSD' ? `${formatted} ${symbol}` : `${symbol}${formatted}`;
+    },
+    [language]
+  );
+
+  // A bare number in the app's language, for figures written without a
+  // currency beside them ("of income 260.000").
+  const formatPlain = useCallback((value) => formatNumber(Math.round(value), language), [language]);
 
   if (!loaded) return null;
 
   return (
     <SettingsContext.Provider
-      value={{ language, setLanguage, currency, setCurrency, t, formatAmount, hideAmounts, toggleHideAmounts }}
+      value={{ language, setLanguage, currency, setCurrency, t, formatAmount, formatPlain, hideAmounts, toggleHideAmounts }}
     >
       {children}
     </SettingsContext.Provider>

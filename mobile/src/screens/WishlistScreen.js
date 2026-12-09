@@ -619,7 +619,7 @@ export default function WishlistScreen({ navigation }) {
                     <Text style={styles.folderName} numberOfLines={1}>{item.name}</Text>
                     <>
                         <Text style={styles.folderSummary} numberOfLines={1}>
-                          {t(summaryKey, { total, purchased })}
+                          {t(summaryKey, { total, purchased, count: total })}
                           {subCount > 0 ? ` · ${subCount} 📁` : ''}
                         </Text>
                         <View style={styles.progressTrack}>

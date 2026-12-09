@@ -1,6 +1,8 @@
 // Each palette is a flat set of color tokens used across every screen.
 // Add a new theme by adding an entry here — nothing else needs to change
 // structurally since screens only ever reference these token names.
+import { IS_DESIGN } from './variant';
+
 export const PALETTES = {
   light: {
     label: 'Light',
@@ -117,4 +119,7 @@ export const PALETTES = {
   },
 };
 
-export const DEFAULT_THEME = 'light';
+// The design build starts on the pond by day. Starting it on the old blue
+// meant anyone installing Pond (test) fresh saw the redesign in the colours it
+// is replacing, with neither Day nor Night marked in Settings.
+export const DEFAULT_THEME = IS_DESIGN ? 'pondLight' : 'light';

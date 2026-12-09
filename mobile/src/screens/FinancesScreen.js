@@ -90,7 +90,7 @@ function buildBuckets(incomeList, savingsList, statsByCurrency) {
 // screen above it. See MoneyScreen.
 export default function FinancesScreen({ navigation, embedded = false }) {
   const personColor = usePersonColor();
-  const { t, language, formatAmount } = useSettings();
+  const { t, language, formatAmount, formatPlain } = useSettings();
   const { theme } = useTheme();
   const toast = useToast();
   const { emit } = useDataEvents();
@@ -370,7 +370,7 @@ export default function FinancesScreen({ navigation, embedded = false }) {
                 </View>
                 <Text style={[styles.sublabel, { marginTop: space.sm }]}>
                   {t('home.spentOf')}{' '}
-                  <Text style={styles.strong}>{Math.round(month.income).toLocaleString('sr-RS')}</Text>
+                  <Text style={styles.strong}>{formatPlain(month.income)}</Text>
                 </Text>
               </View>
 
