@@ -5,7 +5,7 @@
 // "49,720" where Serbian writes "49.720". The separators are the language's,
 // so they are decided here, the same way dateFormat.js decides the dates.
 
-const SEPARATORS = {
+export const SEPARATORS = {
   sr: { group: '.', decimal: ',' },
   en: { group: ',', decimal: '.' },
 };

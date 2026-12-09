@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { useSettings } from '../../context/SettingsContext';
 import FormError from '../FormError';
-import { space, radius, type, tabular, HIT } from '../../theme/scale';
+import { space, radius, type, tabular, HIT, font } from '../../theme/scale';
+import { amountDisplay, cleanAmount } from '../../utils/amountInput';
 
 // The figure the screen exists for, at the size it deserves.
 //
@@ -12,6 +14,18 @@ import { space, radius, type, tabular, HIT } from '../../theme/scale';
 // not. It is the one amount on the screen, so it is drawn like the one amount
 // on the screen, and the currency stands beside it rather than taking a row
 // and a set of pills of its own.
+//
+// What you see is drawn, not typed into. The figure, the decimals still to
+// come and the currency are one piece of text, so they share one baseline:
+// as a TextInput beside a Text they could not — Android gives an input no
+// baseline, so the empty field's "0" sat at the top of the row, above the
+// currency, out of line with everything else. The keyboard goes to an input
+// kept out of sight under the figure; tapping the figure brings it back.
+//
+// It reads like a till: "1.569" then a faded ",00", so the amount always looks
+// like money, and typing a comma or a point moves into the decimals.
+
+const CARET_BLINK_MS = 530;
 
 export default function AmountField({
   label,
@@ -21,32 +35,85 @@ export default function AmountField({
   currency,
   currencies,
   onPickCurrency,
-  placeholder = '0',
 }) {
   const { theme } = useTheme();
+  const { language } = useSettings();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const input = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const [caretOn, setCaretOn] = useState(true);
+
+  const { typed, ghost } = amountDisplay(value, language);
+  const raw = cleanAmount(value);
+
+  // Blinks only while it is the field being typed into.
+  useEffect(() => {
+    if (!focused) return undefined;
+    setCaretOn(true);
+    const id = setInterval(() => setCaretOn((on) => !on), CARET_BLINK_MS);
+    return () => clearInterval(id);
+  }, [focused, raw]);
+
+  // Smaller as it grows, so a long amount stays on one line beside its
+  // currency instead of wrapping under it.
+  const length = typed.length + ghost.length;
+  const size = length <= 8 ? 40 : length <= 11 ? 32 : 26;
+
+  function focus() {
+    const field = input.current;
+    if (!field) return;
+    // An input that still has focus after the keyboard was put away with the
+    // back button does not bring it back on focus(); blur first.
+    if (field.isFocused()) {
+      field.blur();
+      setTimeout(() => field.focus(), 60);
+    } else {
+      field.focus();
+    }
+  }
 
   return (
     <View style={styles.wrap}>
       <View style={styles.card}>
         <Text style={styles.label}>{label}</Text>
 
-        <View style={styles.row}>
-          <TextInput
-            style={styles.input}
-            value={value}
-            onChangeText={onChangeText}
-            keyboardType="decimal-pad"
-            placeholder={placeholder}
-            placeholderTextColor={theme.border}
-            // The one field on the screen you certainly came to fill.
-            autoFocus
-            accessibilityLabel={label}
-          />
-          <Text style={styles.currency}>{currency}</Text>
-        </View>
+        <Pressable
+          onPress={focus}
+          style={styles.figureRow}
+          accessibilityRole="none"
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Text style={[styles.figure, { fontSize: size, lineHeight: size + 6 }]} numberOfLines={1}>
+            <Text style={styles.typed}>{typed}</Text>
+            {/* Only while typing; otherwise the figure and its decimals close
+                up. Between blinks it takes the card's own colour, not
+                'transparent': inside a Text, Android reads a transparent
+                colour as no colour at all and the caret took the figure's. */}
+            {focused && <Text style={[styles.caret, { color: caretOn ? theme.primary : theme.surface }]}>|</Text>}
+            <Text style={styles.ghost}>{ghost}</Text>
+            <Text style={styles.currency}>{`  ${currency}`}</Text>
+          </Text>
+        </Pressable>
 
-        <View style={[styles.rule, { backgroundColor: error ? theme.danger : theme.primary }]} />
+        <TextInput
+          ref={input}
+          style={styles.hiddenInput}
+          value={raw}
+          onChangeText={(text) => onChangeText(cleanAmount(text))}
+          // Always at the end: the field is never edited in the middle, and an
+          // amount opened for editing must take new digits after the old ones.
+          selection={{ start: raw.length, end: raw.length }}
+          keyboardType="decimal-pad"
+          // The one field on the screen you certainly came to fill.
+          autoFocus
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          caretHidden
+          contextMenuHidden
+          accessibilityLabel={`${label}, ${currency}`}
+        />
+
+        <View style={[styles.rule, { backgroundColor: error ? theme.danger : focused ? theme.primary : theme.border }]} />
 
         {/* The other currencies, only when there are others. A row of pills
             offering one choice is a row that asks a question with no answer. */}
@@ -88,18 +155,18 @@ function createStyles(theme) {
       alignItems: 'center',
     },
     label: { ...type.label, color: theme.textSecondary, marginBottom: space.sm + 2 },
-    row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: space.sm },
-    input: {
-      minWidth: 140,
-      maxWidth: 200,
-      textAlign: 'right',
-      padding: 0,
-      ...type.hero,
-      ...tabular,
-      color: theme.text,
-    },
-    currency: { ...type.amountMedium, fontSize: 19, color: theme.textSecondary },
-    rule: { height: 2, borderRadius: 1, width: 200, marginTop: space.sm + 6 },
+    // Tall enough to tap without aiming, and the figure centred in it.
+    figureRow: { alignSelf: 'stretch', minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+    figure: { ...type.hero, ...tabular, textAlign: 'center', color: theme.text, includeFontPadding: false },
+    typed: { color: theme.text },
+    // The text face's regular weight: a hairline, not the display face's bar.
+    caret: { fontFamily: font.body },
+    ghost: { color: theme.isDark ? 'rgba(255,255,255,0.22)' : 'rgba(20,32,28,0.22)' },
+    currency: { fontFamily: font.display, fontSize: 19, color: theme.textSecondary },
+    // Out of sight but focusable: Android will not open the keyboard for an
+    // input that is not laid out at all.
+    hiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0, left: 0, top: 0 },
+    rule: { height: 2, borderRadius: 1, width: 220, marginTop: space.sm + 2 },
     currencyRow: { flexDirection: 'row', gap: space.sm - 2, marginTop: space.md },
     currencyPill: {
       minHeight: HIT - 12,

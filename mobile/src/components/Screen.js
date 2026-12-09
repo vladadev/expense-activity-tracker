@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, useWindowDimensions, Platform, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,7 +11,7 @@ import HouseholdChip from './HouseholdChip';
 import PondHorizon from './pond/PondHorizon';
 import { ON_WATER, ON_WATER_DIM, useStatusBarOnWater } from './pond/onWater';
 import { IS_DESIGN } from '../theme/variant';
-import useKeyboardHeight from '../utils/useKeyboardHeight';
+import { useKeyboardTop } from '../utils/useKeyboardHeight';
 import { space, type, HIT } from '../theme/scale';
 
 // Replaces React Navigation's native stack header everywhere in the app.
@@ -87,7 +87,26 @@ export default function Screen({
   const { t, hideAmounts, toggleHideAmounts } = useSettings();
   const navigation = useNavigation();
   const displayBack = showBack !== undefined ? showBack : navigation.canGoBack();
-  const keyboardHeight = useKeyboardHeight();
+  // Room is made for what the keyboard actually covers of THIS screen: from
+  // its top edge down to where the screen ends. Padding by the keyboard's
+  // whole height lifted every form inside a tab by the tab bar and the
+  // navigation bar as well, and left that much empty space between the
+  // form's buttons and the keys.
+  const root = useRef(null);
+  const keyboardTop = useKeyboardTop();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    if (keyboardTop == null) {
+      setKeyboardHeight(0);
+      return;
+    }
+    // The two are measured from different tops: the keyboard from the top of
+    // the screen, measureInWindow from below the status bar (it puts this
+    // screen's top, which is the top of the screen, at -24). Without the
+    // status bar added back, the form's buttons ended up resting on the keys.
+    const offset = Platform.OS === 'android' ? StatusBar.currentHeight || 0 : 0;
+    root.current?.measureInWindow((x, y, w, h) => setKeyboardHeight(Math.max(0, y + h + offset - keyboardTop)));
+  }, [keyboardTop]);
   const { width } = useWindowDimensions();
 
   // Both the gear and the pond belong to the redesign, so the app in daily use
@@ -105,7 +124,7 @@ export default function Screen({
   const calm = IS_DESIGN && !onWater;
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: theme.background }}>
       {/* Outside the SafeAreaView on purpose: the water has to run up under
           the status bar, and the safe area is the padding that keeps the title
           out of it. */}

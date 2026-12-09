@@ -25,3 +25,23 @@ export default function useKeyboardHeight() {
   }, []);
   return height;
 }
+
+// Where the top of the keyboard is, in window coordinates, or null when it is
+// closed. A screen compares this with where its own bottom edge is, because
+// the keyboard's height alone says nothing about how much of a particular
+// screen it covers: inside a tab, the screen ends above the tab bar and the
+// navigation bar, and padding by the full height left that much empty space
+// between a form and the keys.
+export function useKeyboardTop() {
+  const [top, setTop] = useState(null);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => setTop(e.endCoordinates.screenY));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setTop(null));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+  return top;
+}

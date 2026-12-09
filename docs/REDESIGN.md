@@ -736,6 +736,34 @@ database to Frankfurt would save roughly 150 ms on every request the app makes.
 Render cannot move a service in place, so it means a new service and a
 switch-over.
 
+## The amount field and the keyboard, 9 December 2026
+
+His report: on "Add expense" the empty field's 0 sat too high, out of line with
+the currency and the rest of the form; amounts had no thousands or decimals;
+and on every form the keyboard left an empty band between the buttons and the
+keys. Update `01a25920`, checked in the emulator on the expense, income and
+change-password forms.
+
+- **The figure is drawn, not typed into.** Android gives a TextInput no
+  baseline, so the field could not line up with the currency beside it. The
+  figure, the decimals still to come and the currency are now one piece of
+  text on one baseline, with a blinking caret; the keyboard goes to an input
+  kept out of sight, and tapping the figure brings it back.
+- **It reads like a till:** an empty field shows a faded "0,00"; typing 1569
+  shows "1.569" and a faded ",00"; a comma or a point moves into the decimals.
+  Separators follow the app's language, like every other amount in it — so
+  "1.569,00" in Serbian and "1,569.00" in English. `src/utils/amountInput.js`,
+  with tests; the canvas's "Add expense" artboard draws it the same way.
+- **Decimals typed with a comma were being lost.** The decimal pad offers both
+  ',' and '.', and parseFloat("1569,50") is 1569. Every amount, the wish-list
+  price included, now goes through `cleanAmount`, which takes either.
+- **The empty band above the keyboard was the tab bar.** A screen made room for
+  the keyboard's whole height, but a screen inside a tab ends where the tab bar
+  starts, so every form was lifted by the tab bar as well. `Screen` now measures
+  how much of itself the keyboard actually covers. The keyboard reports its
+  position from the top of the screen and `measureInWindow` from below the
+  status bar, which is added back — found by logging both on the emulator.
+
 ## Rules this redesign is held to
 
 - Character everywhere there are no numbers; where an amount is on screen, it

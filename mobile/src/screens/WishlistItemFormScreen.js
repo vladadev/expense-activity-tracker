@@ -9,6 +9,7 @@ import { useTheme } from '../context/ThemeContext';
 import { formatShortDateTime } from '../i18n/dateFormat';
 import FormScreen from '../components/form/FormScreen';
 import Field from '../components/form/Field';
+import { cleanAmount } from '../utils/amountInput';
 import TextField from '../components/form/TextField';
 import ChipGroup from '../components/form/ChipGroup';
 import SwitchRow from '../components/form/SwitchRow';
@@ -103,7 +104,8 @@ export default function WishlistItemFormScreen({ route, navigation }) {
             placeholder="0"
             keyboardType="decimal-pad"
             value={price}
-            onChangeText={setPrice}
+            // A comma typed as the decimal point was dropped by parseFloat.
+            onChangeText={(text) => setPrice(cleanAmount(text))}
           />
 
           {/* Only once there is a price: a currency chosen for nothing is a
