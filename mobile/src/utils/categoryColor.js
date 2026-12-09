@@ -15,10 +15,11 @@ export const CATEGORY_PALETTE = [
   '#EF4444', // red
   '#8B5CF6', // violet
   '#06B6D4', // cyan
-  '#F97316', // orange
+  // Brown rather than orange, and no ochre: both sat beside amber, and on the
+  // emulator "Gifts" and "Fuel" read as one colour.
+  '#92400E', // brown
   '#65A30D', // lime
   '#0D9488', // teal
-  '#A16207', // ochre
   '#64748B', // slate
 ];
 
