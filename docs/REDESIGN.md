@@ -608,8 +608,11 @@ seen, not yet decided, his call:
   The halo darkens only the pixels around each letter, so the scene is
   untouched everywhere else. The theme picker in Settings ("Noć") keeps its own
   veil; it was already darker.
-- At night the chosen half of a switch is a dark pill on a dark veil, so which
-  half is chosen reads weakly. Not changed; his call.
+- ~~At night the chosen half of a switch is a dark pill on a dark veil.~~
+  Decided 10 December from three options drawn on the canvas ("Prekidač noću
+  — tri predloga"): by night the chosen half wears a green edge on a green
+  wash, the same mark as the chips under it ("Zajedno"), so the screen has one
+  sign for "chosen". By day it stays the light pill. Update `01a2618c`.
 - Choosing a day folds the month to its week, which moves the layout under the
   finger. Intended in the code; worth deciding on purpose.
 - Neither form says which day it is adding to. Adding from the calendar for

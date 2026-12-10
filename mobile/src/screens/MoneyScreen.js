@@ -97,8 +97,13 @@ function createStyles(theme) {
       justifyContent: 'center',
       borderRadius: radius.control,
     },
-    segmentActive: { backgroundColor: theme.isDark ? theme.surface : ON_WATER },
+    // By night the chosen half is marked the way the chips under it are — a
+    // green edge on a green wash — rather than a dark pill on a dark veil,
+    // which hid which half was chosen. By day it stays the light pill.
+    segmentActive: theme.isDark
+      ? { backgroundColor: 'rgba(61, 190, 155, 0.18)', borderWidth: 1.5, borderColor: theme.primary }
+      : { backgroundColor: ON_WATER },
     segmentText: { ...type.bodyStrong, fontSize: 14, ...WATER_LABEL },
-    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F', textShadowRadius: 0, textShadowColor: 'transparent' },
+    segmentTextActive: { color: theme.isDark ? theme.primary : '#07382F', textShadowRadius: 0, textShadowColor: 'transparent' },
   });
 }
