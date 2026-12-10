@@ -19,7 +19,7 @@ import AgendaScreen from './AgendaScreen';
 import { usePersonColor } from '../context/PersonColorsContext';
 import WeekRow from '../components/WeekRow';
 import { space, radius, type, font, tabular, HIT } from '../theme/scale';
-import { ON_WATER, ON_WATER_DIM } from '../components/pond/onWater';
+import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
 
 const ACTIVITY_COLOR = '#F59E0B';
 
@@ -473,7 +473,7 @@ function createStyles(theme) {
       padding: 4,
       // Dark veil, light hairline — a light film goes nearly white where the
       // sun passes behind it and takes the inactive label with it.
-      backgroundColor: theme.isDark ? 'rgba(4, 15, 20, 0.5)' : 'rgba(7, 56, 47, 0.42)',
+      backgroundColor: waterVeil(theme.isDark),
       borderWidth: 1,
       borderColor: 'rgba(244, 242, 236, 0.18)',
     },
@@ -487,8 +487,8 @@ function createStyles(theme) {
       borderRadius: radius.control,
     },
     segmentActive: { backgroundColor: theme.isDark ? theme.surface : ON_WATER },
-    segmentText: { ...type.bodyStrong, fontSize: 14, color: ON_WATER_DIM },
-    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F' },
+    segmentText: { ...type.bodyStrong, fontSize: 14, ...WATER_LABEL },
+    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F', textShadowRadius: 0, textShadowColor: 'transparent' },
 
     calendarCard: {
       backgroundColor: theme.surface,

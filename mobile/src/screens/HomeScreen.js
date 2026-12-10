@@ -11,7 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useHouseholds } from '../context/HouseholdContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import PondScene from '../components/pond/PondScene';
-import { ON_WATER, ON_WATER_DIM, useStatusBarOnWater } from '../components/pond/onWater';
+import { ON_WATER, ON_WATER_HALO, useStatusBarOnWater } from '../components/pond/onWater';
 import Frog from '../components/pond/Frog';
 import { SCENE, LEAF_VIEWBOX } from '../components/pond/geometry';
 import { FOOT_LINE } from '../components/pond/frogShapes';
@@ -297,10 +297,10 @@ function createStyles(theme) {
     screen: { flex: 1, backgroundColor: theme.background },
     topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md },
     greeting: { paddingHorizontal: space.md, paddingTop: space.sm },
-    hello: { ...type.title, fontSize: 25, lineHeight: 30, color: ON_WATER, maxWidth: 230 },
+    hello: { ...type.title, fontSize: 25, lineHeight: 30, color: ON_WATER, maxWidth: 230, ...ON_WATER_HALO },
     // Held to the same width as the greeting above it, so a long line of
     // plans cannot run under the frog's corner.
-    sub: { ...type.secondary, color: ON_WATER_DIM, marginTop: 5, maxWidth: 230 },
+    sub: { ...type.secondary, color: ON_WATER, opacity: 0.9, marginTop: 5, maxWidth: 230, ...ON_WATER_HALO },
     body: { paddingHorizontal: space.md, gap: space.md },
     card: {
       padding: space.lg - 4,

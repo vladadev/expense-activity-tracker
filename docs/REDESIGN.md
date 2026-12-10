@@ -597,8 +597,19 @@ None of this blocks the redesign, and all of it blocks shipping.
 **From the first walk through the app in the emulator, 9 December 2026** —
 seen, not yet decided, his call:
 
-- The inactive label of the switch on the water sits over the sun and is hard
-  to read: "Analiza", "Lista", "To-Do", "Noć".
+- ~~The inactive label of the switch on the water sits over the sun and is
+  hard to read.~~ Fixed 10 December (update `01a2617f`), together with the
+  Home greeting, which went missing where it crossed the snow on the peaks.
+  The veil under the switches on Money, the calendar and the lists is darker
+  (0.66 by day, 0.72 by night, from 0.42 and 0.5); the label of the other half
+  is full strength instead of dimmed; and type that sits straight on the scene
+  — the greeting, its line under it, those labels — wears a soft dark halo
+  (`ON_WATER_HALO`, `waterVeil`, `WATER_LABEL` in `components/pond/onWater.js`).
+  The halo darkens only the pixels around each letter, so the scene is
+  untouched everywhere else. The theme picker in Settings ("Noć") keeps its own
+  veil; it was already darker.
+- At night the chosen half of a switch is a dark pill on a dark veil, so which
+  half is chosen reads weakly. Not changed; his call.
 - Choosing a day folds the month to its week, which moves the layout under the
   finger. Intended in the code; worth deciding on purpose.
 - Neither form says which day it is adding to. Adding from the calendar for

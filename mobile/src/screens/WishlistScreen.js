@@ -17,7 +17,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useCategories } from '../context/CategoriesContext';
 import { useWishlistItems } from '../context/WishlistItemsContext';
 import { useTheme } from '../context/ThemeContext';
-import { ON_WATER, ON_WATER_DIM } from '../components/pond/onWater';
+import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
 import { space, radius, type, HIT } from '../theme/scale';
 import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
@@ -676,7 +676,7 @@ function createStyles(theme) {
       flexDirection: 'row',
       borderRadius: radius.control + 4,
       padding: 4,
-      backgroundColor: theme.isDark ? 'rgba(4, 15, 20, 0.5)' : 'rgba(7, 56, 47, 0.42)',
+      backgroundColor: waterVeil(theme.isDark),
       borderWidth: 1,
       borderColor: 'rgba(244, 242, 236, 0.18)',
     },
@@ -688,8 +688,8 @@ function createStyles(theme) {
       borderRadius: radius.control,
     },
     segmentActive: { backgroundColor: theme.isDark ? theme.surface : ON_WATER },
-    segmentText: { ...type.bodyStrong, fontSize: 14, color: ON_WATER_DIM },
-    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F' },
+    segmentText: { ...type.bodyStrong, fontSize: 14, ...WATER_LABEL },
+    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F', textShadowRadius: 0, textShadowColor: 'transparent' },
 
     addSection: { padding: space.md },
     viewToggleRow: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm + 4 },

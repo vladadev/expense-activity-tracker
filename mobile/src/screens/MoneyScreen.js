@@ -5,7 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import Screen from '../components/Screen';
 import FinancesScreen from './FinancesScreen';
 import StatsScreen from './StatsScreen';
-import { ON_WATER, ON_WATER_DIM } from '../components/pond/onWater';
+import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
 import { space, radius, type } from '../theme/scale';
 
 // Money, with two faces.
@@ -82,7 +82,7 @@ function createStyles(theme) {
       // light film goes nearly white where it does, and the inactive label —
       // itself nearly white — vanishes into it. Dark keeps both labels legible
       // whatever the strip is doing behind them.
-      backgroundColor: theme.isDark ? 'rgba(4, 15, 20, 0.5)' : 'rgba(7, 56, 47, 0.42)',
+      backgroundColor: waterVeil(theme.isDark),
       borderWidth: 1,
       borderColor: 'rgba(244, 242, 236, 0.18)',
     },
@@ -98,7 +98,7 @@ function createStyles(theme) {
       borderRadius: radius.control,
     },
     segmentActive: { backgroundColor: theme.isDark ? theme.surface : ON_WATER },
-    segmentText: { ...type.bodyStrong, fontSize: 14, color: ON_WATER_DIM },
-    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F' },
+    segmentText: { ...type.bodyStrong, fontSize: 14, ...WATER_LABEL },
+    segmentTextActive: { color: theme.isDark ? theme.text : '#07382F', textShadowRadius: 0, textShadowColor: 'transparent' },
   });
 }
