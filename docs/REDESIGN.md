@@ -808,9 +808,9 @@ What the proposal changes, and why:
   ticked off where they stand — it replaces the "Svi zadaci / Po folderu"
   toggle.
 
-Open until he decides: whether a list ever needs to be shared out of the
-household; and whether price-from-the-last-number misfires often enough on
-names like "Tiganj 28" to want a currency word ("3200 din") instead.
+Open until he decides: whether price-from-the-last-number misfires often
+enough on names like "Tiganj 28" to want a currency word ("3200 din")
+instead.
 
 ## The expense form as a receipt, 10 December 2026
 
