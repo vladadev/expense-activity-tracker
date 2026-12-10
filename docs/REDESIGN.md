@@ -613,8 +613,9 @@ seen, not yet decided, his call:
   — tri predloga"): by night the chosen half wears a green edge on a green
   wash, the same mark as the chips under it ("Zajedno"), so the screen has one
   sign for "chosen". By day it stays the light pill. Update `01a2618c`.
-- Choosing a day folds the month to its week, which moves the layout under the
-  finger. Intended in the code; worth deciding on purpose.
+- ~~Choosing a day folds the month to its week, which moves the layout under
+  the finger.~~ Decided 10 December: it folds. The week stays, and the day's
+  entries get the room the month gave up.
 - Neither form says which day it is adding to. Adding from the calendar for
   6 December gives no sign of the date anywhere on the form, and the canvas
   does not draw one either.
