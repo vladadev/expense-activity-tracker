@@ -530,7 +530,9 @@ feel like the calendar, not like a different app.
       copy rather than live figures.
 - [ ] **From Money**: savings, and the transactions list that sits under the
       figures.
-- [ ] **From Lists**: a folder and its items.
+- [ ] **From Lists**: a folder and its items. Superseded by the rethink
+      proposed 11 December ("Lists rethought" below): no folder screen,
+      a list with sections, and an item sheet instead of the item form.
 - [ ] **From the gear**: settings, the household, the activity log.
 - [ ] **Reached from anywhere**: notifications.
 - [ ] **Before the app**: the login screen, which is the first thing anyone
@@ -626,7 +628,9 @@ seen, not yet decided, his call:
   compares with the whole one before. The shorter month stops at its last day
   (31 March against 1–28 February). `comparableRange` in `utils/money.js`.
 - A list's card counts its subfolders ("54 stavke · 51 kupljeno") and the list
-  itself does not ("39 od 41 kupljeno").
+  itself does not ("39 od 41 kupljeno"). Folded into the Lists rethink
+  (11 December): with subfolders as sections inside the list, the home row
+  and the list header count the same items by construction.
 - Settings is still in the old style; it is on the list above. (The
   Personal/Together switch went with the receipt form, 10 December.)
 - ~~Neither form says which day it is adding to.~~ The two forms were the
@@ -760,6 +764,53 @@ Belgrade spends 260–650 ms before the first byte. Moving Render and the Atlas
 database to Frankfurt would save roughly 150 ms on every request the app makes.
 Render cannot move a service in place, so it means a new service and a
 switch-over.
+
+## Lists rethought — proposal, 11 December 2026
+
+His report: nobody feels like adding to a list, because it looks like too much
+work; and the subfolders are the worst of it — they blend into the screen, it
+is not clear when you are inside one or what is in it. Both halves, wish list
+and To-Do. Drawn on the canvas as "Liste — novi predlog, dodir po dodir" and
+"Liste — namirnice, To-Do i uređivanje": an overview board and nine screens,
+each with every tap numbered on the phone and explained beside it. **Not
+built; waiting for his decision.**
+
+What the proposal changes, and why:
+
+- **Adding without going in.** A quick-add bar sits at the bottom of the Lists
+  home and of every list: a chip naming where the item goes ("Namirnice ▾"),
+  the field, a send button. Enter adds and keeps the keyboard up for the next
+  one. Today adding to a subfolder takes five taps and a whole-screen form;
+  the bar takes two or three. The folder-name field leaves the top of the
+  screen, because a list is made rarely and an item added daily; "Nova lista"
+  is a sheet.
+- **Subfolders become sections.** Headings inside the one list, each with its
+  count and its sum, collapsible; no screen inside a screen. The server
+  already allows only two levels (`routes/categories.js`: "Folders can only
+  nest two levels deep"), so a child category simply renders as a section:
+  existing subfolders turn into sections of the same name with everything in
+  them, and no data or server change is needed. Items sitting directly in the
+  root show as "bez odeljka".
+- **Details only when needed.** Tapping an item opens a sheet — name edited in
+  place, price, link, note, reminder, where it is — instead of the full item
+  form. No Save button; deleting one item is undone from the toast rather
+  than confirmed. Deleting a whole list is the one thing that asks, and says
+  how much it removes.
+- **Typing does the work.** A trailing number becomes the price, shown as a
+  chip that can be dismissed; a pasted link goes to the link field. For
+  groceries, suggestions from what this list has had before ("Mleveno meso
+  6×"), skipping what is already on it.
+- **A list says something before it is opened.** Each list is one row with its
+  own icon and colour, the first items in it, how many are waiting, what they
+  cost, and a ring round the icon that fills as things are bought.
+- **To-Do on the same pattern**, square boxes and due times instead of
+  prices. "Uskoro" at the top gathers tasks with a reminder from every list,
+  ticked off where they stand — it replaces the "Svi zadaci / Po folderu"
+  toggle.
+
+Open until he decides: whether a list ever needs to be shared out of the
+household; and whether price-from-the-last-number misfires often enough on
+names like "Tiganj 28" to want a currency word ("3200 din") instead.
 
 ## The expense form as a receipt, 10 December 2026
 
