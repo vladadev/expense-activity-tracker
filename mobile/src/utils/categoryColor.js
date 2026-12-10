@@ -42,3 +42,26 @@ export function categoryColor(name, categories = []) {
   if (position !== -1) return CATEGORY_PALETTE[position % CATEGORY_PALETTE.length];
   return CATEGORY_PALETTE[hashIndex(key)];
 }
+
+// The same colour in the three strengths a picker needs: `base` fills a chosen
+// tile, `ink` draws on the pale `tint` of one that is not chosen. On a light
+// page the ink is a darker shade, because amber and lime on their own tints are
+// too faint to read; at night the tint is the colour itself, dimmed, and the
+// ink is a lighter shade of it.
+const SHADES = {
+  '#F59E0B': { ink: '#B45309', tint: '#FEF3C7', night: '#FBBF24' },
+  '#10B981': { ink: '#047857', tint: '#D1FAE5', night: '#34D399' },
+  '#EF4444': { ink: '#B91C1C', tint: '#FEE2E2', night: '#F87171' },
+  '#8B5CF6': { ink: '#6D28D9', tint: '#EDE9FE', night: '#A78BFA' },
+  '#06B6D4': { ink: '#0E7490', tint: '#CFFAFE', night: '#22D3EE' },
+  '#92400E': { ink: '#92400E', tint: '#F5E6D8', night: '#E0A872' },
+  '#65A30D': { ink: '#4D7C0F', tint: '#ECFCCB', night: '#A3E635' },
+  '#0D9488': { ink: '#0F766E', tint: '#CCFBF1', night: '#2DD4BF' },
+  '#64748B': { ink: '#475569', tint: '#E2E8F0', night: '#94A3B8' },
+};
+
+export function categoryShades(name, categories = [], isDark = false) {
+  const base = categoryColor(name, categories);
+  const shade = SHADES[base] || { ink: base, tint: `${base}22`, night: base };
+  return isDark ? { base, ink: shade.night, tint: `${base}33` } : { base, ink: shade.ink, tint: shade.tint };
+}

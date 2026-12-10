@@ -71,3 +71,25 @@ export function formatShortDateTime(date, language) {
   }
   return `${month} ${date.getDate()}, ${hours}:${minutes}`;
 }
+
+// The month's name alone, as it appears inside a sentence: "decembar", "December".
+export function monthName(monthIndex, language) {
+  return MONTH_NAMES[language]?.[monthIndex] ?? MONTH_NAMES.en[monthIndex];
+}
+
+// The line a receipt prints under its title: "sre 09.12.2026. · 05:42" (sr),
+// "Wed Dec 9, 2026 · 05:42" (en). The time only when it is being written now
+// for today, which is the only case in which the time means anything.
+export function formatReceiptStamp(dateString, language, now = null) {
+  const d = new Date(dateString + 'T00:00:00');
+  const day = DAY_SHORT[language]?.[d.getDay()] ?? DAY_SHORT.en[d.getDay()];
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const date =
+    language === 'sr'
+      ? `${day} ${dd}.${mm}.${d.getFullYear()}.`
+      : `${day} ${MONTH_NAMES.en[d.getMonth()].slice(0, 3)} ${d.getDate()}, ${d.getFullYear()}`;
+  if (!now) return date;
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return today === dateString ? `${date} · ${formatTime(now)}` : date;
+}

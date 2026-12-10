@@ -37,6 +37,10 @@ export const font = {
   body: 'IBMPlexSans_400Regular',
   bodyMedium: 'IBMPlexSans_500Medium',
   bodySemiBold: 'IBMPlexSans_600SemiBold',
+  // The receipt's own voice: the printed lines of the paper the expense form
+  // is drawn as. Same family as the body, so it reads as the same app.
+  mono: 'IBMPlexMono_400Regular',
+  monoMedium: 'IBMPlexMono_500Medium',
 };
 
 export const tabular = { fontVariant: ['tabular-nums'] };

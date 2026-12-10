@@ -736,6 +736,38 @@ database to Frankfurt would save roughly 150 ms on every request the app makes.
 Render cannot move a service in place, so it means a new service and a
 switch-over.
 
+## The expense form as a receipt, 10 December 2026
+
+His report: the category pills under the amount were a heap, and "Vrsta" was a
+plain segment with its label hard against the left. Three directions were drawn
+on the canvas ("Kategorija i vrsta — tri predloga", then "Dorađeno"), and he
+chose **A as a receipt**. Built in Pond (test) only, behind `IS_DESIGN`; the
+app in daily use keeps the pills. Update `01a25e82`, checked in the emulator by
+night and by day. He may still ask for changes once he has used it.
+
+- **The form is a till slip** (`components/receipt/Receipt.js`): torn along the
+  top, a printed heading with the day (and the time, for one being written
+  today), dashed rules and a perforation with a notch out of each side. The
+  printed lines are IBM Plex Mono — a new font package, JavaScript and font
+  files only, so it travels over the air.
+- **Two rows, always** (`CategoryGrid`): seven categories ordered by how often
+  the household used them in the last 90 days, and "Još N" opening the rest in
+  a sheet (`CategorySheet`): alphabetical, searchable, with the letters down
+  the side. One picked there takes the seventh place, so the choice is never
+  hidden. A new expense starts on the most used category. The form stays the
+  same height with 10 categories or 40.
+- **What it does to the month**: one printed line under the grid, "GORIVO ·
+  DECEMBAR …… 8.200 → 9.769", in the form's currency, leaving out the expense
+  being edited. Read from the expense history the phone already holds (the
+  list Money reads), so the server is asked nothing new.
+- **Icons from the name** (`utils/categoryIcon.js`): categories are free text,
+  so the drawing is guessed from words in the name, Serbian or English; a name
+  with no match wears its initials. The colours are the ones the charts already
+  give each category (`categoryShades`). With many categories the nine colours
+  repeat, so the icons carry most of the difference.
+- **Whose**: the people's own circles and a switch — on is shared — instead of a
+  labelled segment. Still hidden for a household of one.
+
 ## The amount field and the keyboard, 9 December 2026
 
 His report: on "Add expense" the empty field's 0 sat too high, out of line with

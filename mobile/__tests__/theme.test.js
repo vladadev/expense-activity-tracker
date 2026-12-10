@@ -86,6 +86,8 @@ describe('scale', () => {
     'IBMPlexSans_400Regular',
     'IBMPlexSans_500Medium',
     'IBMPlexSans_600SemiBold',
+    'IBMPlexMono_400Regular',
+    'IBMPlexMono_500Medium',
   ];
 
   it('every font named is one the app loads', () => {

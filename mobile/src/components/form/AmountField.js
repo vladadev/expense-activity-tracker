@@ -35,6 +35,12 @@ export default function AmountField({
   currency,
   currencies,
   onPickCurrency,
+  // Inside something that is already the card — the receipt — the field
+  // draws no card of its own, and its label is printed rather than written.
+  plain = false,
+  labelStyle,
+  // What the field sits on, for the caret between blinks; the card by default.
+  surface,
 }) {
   const { theme } = useTheme();
   const { language } = useSettings();
@@ -73,9 +79,9 @@ export default function AmountField({
   }
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.card}>
-        <Text style={styles.label}>{label}</Text>
+    <View style={plain ? styles.plainWrap : styles.wrap}>
+      <View style={plain ? styles.plainCard : styles.card}>
+        <Text style={[styles.label, labelStyle]}>{label}</Text>
 
         <Pressable
           onPress={focus}
@@ -89,7 +95,7 @@ export default function AmountField({
                 up. Between blinks it takes the card's own colour, not
                 'transparent': inside a Text, Android reads a transparent
                 colour as no colour at all and the caret took the figure's. */}
-            {focused && <Text style={[styles.caret, { color: caretOn ? theme.primary : theme.surface }]}>|</Text>}
+            {focused && <Text style={[styles.caret, { color: caretOn ? theme.primary : surface || theme.surface }]}>|</Text>}
             <Text style={styles.ghost}>{ghost}</Text>
             <Text style={styles.currency}>{`  ${currency}`}</Text>
           </Text>
@@ -145,6 +151,8 @@ export default function AmountField({
 function createStyles(theme) {
   return StyleSheet.create({
     wrap: { marginBottom: space.md + 2 },
+    plainWrap: { paddingHorizontal: space.md, paddingBottom: space.md },
+    plainCard: { alignItems: 'center' },
     card: {
       paddingVertical: space.lg,
       paddingHorizontal: space.md + 4,
