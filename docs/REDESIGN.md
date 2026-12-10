@@ -628,8 +628,12 @@ seen, not yet decided, his call:
   itself does not ("39 od 41 kupljeno").
 - Settings is still in the old style; it is on the list above. (The
   Personal/Together switch went with the receipt form, 10 December.)
-- The expense form now prints its day at the top of the receipt; the income
-  and savings forms still do not say which day they add to.
+- ~~Neither form says which day it is adding to.~~ The two forms were the
+  expense form and the plan form, both opened from a chosen day. The expense
+  form prints its day at the top of the receipt (10 December); the plan form
+  now opens on a quiet pill with the day, "Nedelja, 6. decembar 2026."
+  (update `01a261f9`). The income and savings forms were never part of this:
+  they have their own date field, where the day is chosen.
 
 ## Fixed after that walk, 9 December 2026
 

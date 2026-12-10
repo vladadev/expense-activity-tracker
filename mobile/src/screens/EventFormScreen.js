@@ -8,7 +8,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useCategories } from '../context/CategoriesContext';
 import { useTheme } from '../context/ThemeContext';
 import { useDataEvents } from '../context/DataEventsContext';
-import { formatShortDateTime } from '../i18n/dateFormat';
+import { formatShortDateTime, formatLongDate } from '../i18n/dateFormat';
 import Screen from '../components/Screen';
 import { SkeletonBlock } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -132,6 +132,14 @@ export default function EventFormScreen({ route, navigation }) {
       saveLabel={isEditing ? t('eventForm.saveChanges') : t('eventForm.add')}
       savingLabel={t('eventForm.saving')}
     >
+      {/* Which day this plan is for. The form is opened from a chosen day in
+          the calendar, the agenda or a day's detail, and used to say nothing
+          about it: adding from 6 December gave no sign of the date anywhere. */}
+      <View style={styles.dayRow} accessibilityRole="text">
+        <Ionicons name="calendar-outline" size={16} color={theme.primary} />
+        <Text style={styles.dayText}>{formatLongDate(date, language)}</Text>
+      </View>
+
       <TextField
         ref={titleRef}
         label={t('eventForm.titleLabel')}
@@ -275,6 +283,18 @@ export default function EventFormScreen({ route, navigation }) {
 
 function createStyles(theme) {
   return StyleSheet.create({
+    dayRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: space.sm - 2,
+      paddingHorizontal: space.sm + 4,
+      paddingVertical: space.xs + 2,
+      marginBottom: space.md,
+      borderRadius: radius.pill,
+      backgroundColor: theme.primaryLight,
+    },
+    dayText: { ...type.bodyStrong, fontSize: 14, color: theme.isDark ? theme.text : theme.primary },
     timeRow: { flexDirection: 'row', gap: space.sm },
     timeOption: {
       flex: 1,
