@@ -608,8 +608,10 @@ seen, not yet decided, his call:
   November, so the start of every month looks like a saving.
 - A list's card counts its subfolders ("54 stavke · 51 kupljeno") and the list
   itself does not ("39 od 41 kupljeno").
-- Settings, and the Personal/Together switch in the expense form, are still in
-  the old style; both are already on the list above.
+- Settings is still in the old style; it is on the list above. (The
+  Personal/Together switch went with the receipt form, 10 December.)
+- The expense form now prints its day at the top of the receipt; the income
+  and savings forms still do not say which day they add to.
 
 ## Fixed after that walk, 9 December 2026
 
