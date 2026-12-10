@@ -15,7 +15,7 @@ import PeriodHeadline from '../components/stats/PeriodHeadline';
 import Money from '../components/AmountText';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import useContentFade from '../components/useContentFade';
-import { formatMonthYear } from '../i18n/dateFormat';
+import { formatMonthYear, monthNameAfterDay } from '../i18n/dateFormat';
 import { usePersonColor } from '../context/PersonColorsContext';
 import { useCategories } from '../context/CategoriesContext';
 import { categoryColor } from '../utils/categoryColor';
@@ -23,6 +23,7 @@ import {
   localDateString,
   monthRange,
   yearRange,
+  comparableRange,
   inRange,
   signedAmount,
   totalsByCurrency,
@@ -141,7 +142,7 @@ export default function StatsScreen({ navigation, embedded = false }) {
   const loadFailed = !source && !!failed[dataType];
 
   const { from, to } = periodMode === 'month' ? monthRange(monthOffset) : yearRange(yearOffset);
-  const back = periodMode === 'month' ? monthRange(monthOffset - 1) : yearRange(yearOffset - 1);
+  const back = comparableRange(periodMode, periodMode === 'month' ? monthOffset : yearOffset);
 
   // This period's records. Null only while the list itself is unknown, which
   // is the one state that earns a skeleton.
@@ -264,7 +265,15 @@ export default function StatsScreen({ navigation, embedded = false }) {
   // placeholders on its way to the figures.
   const showSkeleton = useDeferredSkeleton(!periodList && !loadFailed);
 
-  const prevLabel = t(periodMode === 'month' ? 'stats.vsPrevMonth' : 'stats.vsPrevYear');
+  // Says up to when, while the period is still running: "manje nego od 1. do
+  // 10. novembra" rather than "than last month", which it is not.
+  const backEnd = new Date(`${back.to}T00:00:00`);
+  const prevLabel = back.partial
+    ? t(periodMode === 'month' ? 'stats.vsPrevMonthSoFar' : 'stats.vsPrevYearSoFar', {
+        day: backEnd.getDate(),
+        month: monthNameAfterDay(backEnd.getMonth(), language),
+      })
+    : t(periodMode === 'month' ? 'stats.vsPrevMonth' : 'stats.vsPrevYear');
   const chartWidth = Dimensions.get('window').width - 64;
 
   let headlineTotal = 0;

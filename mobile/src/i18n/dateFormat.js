@@ -93,3 +93,11 @@ export function formatReceiptStamp(dateString, language, now = null) {
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   return today === dateString ? `${date} · ${formatTime(now)}` : date;
 }
+
+// The month as it reads after a day: "do 10. novembra", "November 10". Serbian
+// takes the genitive there, which the plain names above do not carry.
+const MONTH_GENITIVE_SR = ['januara', 'februara', 'marta', 'aprila', 'maja', 'juna', 'jula', 'avgusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
+
+export function monthNameAfterDay(monthIndex, language) {
+  return language === 'sr' ? MONTH_GENITIVE_SR[monthIndex] : MONTH_NAMES.en[monthIndex];
+}

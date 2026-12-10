@@ -604,8 +604,12 @@ seen, not yet decided, his call:
 - Neither form says which day it is adding to. Adding from the calendar for
   6 December gives no sign of the date anywhere on the form, and the canvas
   does not draw one either.
-- "76% less than last month" compares nine days of December with the whole of
-  November, so the start of every month looks like a saving.
+- ~~"76% less than last month" compares nine days of December with the whole
+  of November.~~ Fixed 10 December (update `01a26177`): a month or year still
+  running is set against the one before up to the same day, and the sentence
+  says so — "58% više nego od 1. do 10. novembra". A finished period still
+  compares with the whole one before. The shorter month stops at its last day
+  (31 March against 1–28 February). `comparableRange` in `utils/money.js`.
 - A list's card counts its subfolders ("54 stavke · 51 kupljeno") and the list
   itself does not ("39 od 41 kupljeno").
 - Settings is still in the old style; it is on the list above. (The

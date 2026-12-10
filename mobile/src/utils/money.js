@@ -33,6 +33,29 @@ export function yearRange(offset = 0, now = new Date()) {
   return { from: `${year}-01-01`, to: `${year}-12-31` };
 }
 
+// The stretch of the period before that is fair to set beside this one.
+//
+// A finished period is compared with the whole one before it. One still
+// running is compared with the one before up to the same day: on 10 December,
+// with 1–10 November rather than all of November. Set against a whole month,
+// every month opened looking like a saving ("76% less than last month" on the
+// 9th), and the figure was true of nothing.
+//
+// `partial` says whether the stretch stops short of the period's end, so the
+// sentence can say up to when.
+export function comparableRange(mode, offset = 0, now = new Date()) {
+  const prev = mode === 'month' ? monthRange(offset - 1, now) : yearRange(offset - 1, now);
+  if (offset !== 0) return { ...prev, partial: false };
+  let year = now.getFullYear();
+  let month = now.getMonth() - (mode === 'month' ? 1 : 0);
+  if (mode === 'year') year -= 1;
+  // The same day, or the last one the shorter month has: 31 March sets
+  // against 28 February, 29 February against 28 February the year before.
+  const day = Math.min(now.getDate(), new Date(year, month + 1, 0).getDate());
+  const to = localDateString(new Date(year, month, day));
+  return { from: prev.from, to, partial: to < prev.to };
+}
+
 // The day a record belongs to.
 export function dayOf(record) {
   return String(record?.date || '').slice(0, 10);

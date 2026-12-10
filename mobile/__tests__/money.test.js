@@ -154,3 +154,33 @@ describe('leadingCurrency', () => {
     expect(leadingCurrency([[], null], 'RSD')).toBe('RSD');
   });
 });
+
+describe('comparableRange', () => {
+  const { comparableRange } = require('../src/utils/money');
+  const on = (y, m, d) => new Date(y, m - 1, d, 12);
+
+  it('sets a running month against the same days of the one before', () => {
+    expect(comparableRange('month', 0, on(2026, 12, 10))).toEqual({ from: '2026-11-01', to: '2026-11-10', partial: true });
+  });
+
+  it('stops at the end of a shorter month', () => {
+    expect(comparableRange('month', 0, on(2026, 3, 31))).toEqual({ from: '2026-02-01', to: '2026-02-28', partial: false });
+  });
+
+  it('sets a January against December of the year before', () => {
+    expect(comparableRange('month', 0, on(2027, 1, 5)).to).toBe('2026-12-05');
+  });
+
+  it('compares a finished month with the whole one before', () => {
+    expect(comparableRange('month', -1, on(2026, 12, 10))).toEqual({ from: '2026-10-01', to: '2026-10-31', partial: false });
+  });
+
+  it('sets a running year against last year up to the same date', () => {
+    expect(comparableRange('year', 0, on(2026, 12, 10))).toEqual({ from: '2025-01-01', to: '2025-12-10', partial: true });
+    expect(comparableRange('year', 0, on(2028, 2, 29)).to).toBe('2027-02-28');
+  });
+
+  it('compares a finished year with the whole one before', () => {
+    expect(comparableRange('year', -1, on(2026, 12, 10))).toEqual({ from: '2024-01-01', to: '2024-12-31', partial: false });
+  });
+});
