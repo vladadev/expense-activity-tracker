@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import { notifyError, notifySuccess } from '../utils/haptics';
@@ -29,6 +30,9 @@ const DURATION = { success: 2200, error: 4000, undo: 5000 };
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
+  // Extra height a screen asks for while it is in front, so a toast clears
+  // something that sits at the bottom of it (the Lists quick-add bar).
+  const [lift, setLift] = useState(0);
   const anim = useRef(new Animated.Value(0)).current;
   const countdown = useRef(new Animated.Value(1)).current;
   const hideTimer = useRef(null);
@@ -78,6 +82,9 @@ export function ToastProvider({ children }) {
       error: (message, onRetry) => show({ kind: 'error', message, actionLabel: 'retry', onAction: onRetry }),
       // `onUndo` runs if the user taps; nothing happens otherwise.
       undo: (message, onUndo) => show({ kind: 'undo', message, actionLabel: 'undo', onAction: onUndo }),
+      // Says where something went and offers to go there.
+      added: (message, onOpen) => show({ kind: 'success', message, actionLabel: 'open', onAction: onOpen }),
+      setLift,
       dismiss,
     }),
     [show, dismiss]
@@ -89,7 +96,7 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={api}>
       <ToastVisibleContext.Provider value={toast != null}>
         {children}
-        <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} />
+        <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} lift={lift} />
       </ToastVisibleContext.Provider>
     </ToastContext.Provider>
   );
@@ -102,9 +109,10 @@ export function useToastVisible() {
 const LABELS = {
   retry: { en: 'Retry', sr: 'Pokušaj' },
   undo: { en: 'Undo', sr: 'Vrati' },
+  open: { en: 'Open', sr: 'Otvori' },
 };
 
-function ToastView({ toast, anim, countdown, onDismiss }) {
+function ToastView({ toast, anim, countdown, onDismiss, lift }) {
   const { theme } = useTheme();
   const keyboardHeight = useKeyboardHeight();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -121,7 +129,7 @@ function ToastView({ toast, anim, countdown, onDismiss }) {
       style={[
         styles.wrap,
         {
-          bottom: 78 + keyboardHeight,
+          bottom: 78 + keyboardHeight + lift,
           opacity: anim,
           transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }],
         },
@@ -159,6 +167,17 @@ function ToastView({ toast, anim, countdown, onDismiss }) {
         />
       </View>
     </Animated.View>
+  );
+}
+
+// While the calling screen is in front, toasts sit `px` higher.
+export function useToastLift(px) {
+  const { setLift } = useToast();
+  useFocusEffect(
+    useCallback(() => {
+      setLift(px);
+      return () => setLift(0);
+    }, [setLift, px])
   );
 }
 

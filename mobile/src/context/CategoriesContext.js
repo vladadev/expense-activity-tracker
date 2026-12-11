@@ -69,13 +69,14 @@ export function CategoriesProvider({ children }) {
   // Optimistic like the rest: the folder appears on the tap, and the caller
   // gets the placeholder id back so it can highlight the new row immediately
   // rather than waiting for the server to name it.
-  const addCategory = useCallback(async (scope, name, parent) => {
+  // `extras` carries a list's look ({ icon, color }) in the redesigned Lists.
+  const addCategory = useCallback(async (scope, name, parent, extras = {}) => {
     const previous = byScopeRef.current[scope];
     const tempId = `temp-cat-${++tempSeq}`;
-    const optimistic = { _id: tempId, name, scope, parent: parent || null, order: 9999, pending: true };
+    const optimistic = { _id: tempId, name, scope, parent: parent || null, order: 9999, pending: true, ...extras };
     patchScope(scope, (list) => [...list, optimistic]);
     try {
-      const res = await client.post('/categories', { scope, name, parent: parent || undefined });
+      const res = await client.post('/categories', { scope, name, parent: parent || undefined, ...extras });
       patchScope(scope, (list) => list.map((c) => (c._id === tempId ? res.data.category : c)));
       return res.data.category;
     } catch (err) {
@@ -90,6 +91,21 @@ export function CategoriesProvider({ children }) {
   const renameCategory = useCallback(async (id, scope, name) => {
     const res = await client.put(`/categories/${id}`, { name });
     patchScope(scope, (list) => list.map((c) => (c._id === id ? res.data.category : c)));
+  }, [patchScope]);
+
+  // Any of name, icon, color, sortBy — the redesigned Lists change a list's
+  // look and order through this. Applied at once, put back if refused.
+  const updateCategory = useCallback(async (id, scope, patch) => {
+    const previous = byScopeRef.current[scope];
+    patchScope(scope, (list) => list.map((c) => (c._id === id ? { ...c, ...patch } : c)));
+    try {
+      const res = await client.put(`/categories/${id}`, patch);
+      patchScope(scope, (list) => list.map((c) => (c._id === id ? res.data.category : c)));
+      return res.data.category;
+    } catch (err) {
+      if (!err.queued) patchScope(scope, () => previous);
+      throw err;
+    }
   }, [patchScope]);
 
   // parent: a folder id, or null to move back out to the root. Sent even when
@@ -169,11 +185,12 @@ export function CategoriesProvider({ children }) {
       refresh,
       addCategory,
       renameCategory,
+      updateCategory,
       moveCategory,
       deleteCategory,
       reorderCategories,
     }),
-    [byScope, loading, refresh, addCategory, renameCategory, moveCategory, deleteCategory, reorderCategories]
+    [byScope, loading, refresh, addCategory, renameCategory, updateCategory, moveCategory, deleteCategory, reorderCategories]
   );
 
   return <CategoriesContext.Provider value={value}>{children}</CategoriesContext.Provider>;
