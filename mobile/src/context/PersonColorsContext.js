@@ -21,16 +21,21 @@ export function PersonColorsProvider({ children }) {
   // is refetched whenever the household being looked at changes.
   const { activeId } = useHouseholds();
   const [order, setOrder] = useState([]);
+  // The members themselves, so an id on a record (who bought it) can be named.
+  const [people, setPeople] = useState([]);
 
   useEffect(() => {
     if (!user) {
       setOrder([]);
+      setPeople([]);
       return undefined;
     }
     let cancelled = false;
     cachedGet('/auth/users')
       .then((res) => {
-        if (!cancelled) setOrder(toColorOrder(res.data.users));
+        if (cancelled) return;
+        setOrder(toColorOrder(res.data.users));
+        setPeople(Array.isArray(res.data.users) ? res.data.users : []);
       })
       .catch(() => {
         // No list means colours fall back to the hash. Worth nothing more
@@ -41,7 +46,7 @@ export function PersonColorsProvider({ children }) {
     };
   }, [user, activeId]);
 
-  const value = useMemo(() => ({ order }), [order]);
+  const value = useMemo(() => ({ order, people }), [order, people]);
   return <PersonColorsContext.Provider value={value}>{children}</PersonColorsContext.Provider>;
 }
 
@@ -51,4 +56,21 @@ export function usePersonColor() {
   const ctx = useContext(PersonColorsContext);
   const order = ctx?.order;
   return useCallback((name) => colorFor(name, order), [order]);
+}
+
+// A person reference as records carry it — populated ({ _id, name }) or a bare
+// id — turned into a name, or '' when the person is not known here.
+export function usePersonName() {
+  const ctx = useContext(PersonColorsContext);
+  const people = ctx?.people;
+  return useCallback(
+    (ref) => {
+      if (!ref) return '';
+      if (typeof ref === 'object' && ref.name) return ref.name;
+      const id = String(typeof ref === 'object' ? ref._id ?? ref.id : ref);
+      const found = (people || []).find((p) => String(p._id ?? p.id) === id);
+      return found?.name || '';
+    },
+    [people]
+  );
 }

@@ -82,6 +82,8 @@ export default function Screen({
   showSettings,
   horizon = false,
   bare = false,
+  // Extra buttons at the right end of the header, before the bell.
+  headerRight = null,
 }) {
   const { theme } = useTheme();
   const { t, hideAmounts, toggleHideAmounts } = useSettings();
@@ -196,6 +198,7 @@ export default function Screen({
                 />
               </TouchableOpacity>
             )}
+            {headerRight}
             {showBell && <NotificationBell color={onWater ? ink : undefined} />}
             {displaySettings && <ProfileButton onWater={onWater} />}
           </View>

@@ -61,7 +61,11 @@ const SHADES = {
 };
 
 export function categoryShades(name, categories = [], isDark = false) {
-  const base = categoryColor(name, categories);
+  return shadesFor(categoryColor(name, categories), isDark);
+}
+
+// The same three strengths for a colour already chosen — a list's own.
+export function shadesFor(base, isDark = false) {
   const shade = SHADES[base] || { ink: base, tint: `${base}22`, night: base };
   return isDark ? { base, ink: shade.night, tint: `${base}33` } : { base, ink: shade.ink, tint: shade.tint };
 }

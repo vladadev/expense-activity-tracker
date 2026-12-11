@@ -40,6 +40,7 @@ import FinancesScreen from '../screens/FinancesScreen';
 import MoneyScreen from '../screens/MoneyScreen';
 import IncomeFormScreen from '../screens/IncomeFormScreen';
 import WishlistScreen from '../screens/WishlistScreen';
+import ListsScreen from '../screens/ListsScreen';
 import WishlistFolderScreen from '../screens/WishlistFolderScreen';
 import WishlistItemFormScreen from '../screens/WishlistItemFormScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
@@ -114,7 +115,9 @@ function FinancesStack() {
 function WishlistStack() {
   return (
     <Stack.Navigator screenOptions={NO_HEADER}>
-      <Stack.Screen name="WishlistHome" component={WishlistScreen} />
+      {/* The redesign rebuilds Lists as its own screens; the real app keeps
+          the folder screens until the redesign moves across. */}
+      <Stack.Screen name="WishlistHome" component={IS_DESIGN ? ListsScreen : WishlistScreen} />
       <Stack.Screen name="WishlistFolder" component={WishlistFolderScreen} />
       <Stack.Screen name="WishlistItemForm" component={WishlistItemFormScreen} />
     </Stack.Navigator>
