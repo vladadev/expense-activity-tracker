@@ -11,6 +11,8 @@ import {
   soonTasks,
   resolveTarget,
   targetLabel,
+  targetOf,
+  pickTarget,
 } from '../src/utils/listModel';
 import { listColor, listGlyph } from '../src/utils/listLook';
 import { CATEGORY_PALETTE } from '../src/utils/categoryColor';
@@ -218,5 +220,43 @@ describe('listLook', () => {
     expect(listGlyph({ name: 'Bilo šta', icon: 'gift' }).icon).toBe('gift');
     expect(listGlyph(namirnice).icon).toBe('basket');
     expect(listGlyph({ name: 'Trafika' })).toEqual({ icon: null, letters: 'T' });
+  });
+});
+
+describe('targetOf', () => {
+  it('describes a list on its own', () => {
+    expect(targetOf(stan)).toEqual({ listId: 'stan', sectionId: null, listName: 'Za stan', sectionName: null });
+  });
+
+  it('describes a section of a list', () => {
+    expect(targetOf(stan, kuhinja)).toEqual({ listId: 'stan', sectionId: 'kuh', listName: 'Za stan', sectionName: 'Kuhinja' });
+  });
+});
+
+describe('pickTarget', () => {
+  const categories = [stan, kuhinja, kupatilo, namirnice, prazna];
+  const lists = [stan, namirnice, prazna];
+
+  it('keeps the saved target while it still exists', () => {
+    const saved = targetOf(stan, kupatilo);
+    expect(pickTarget(categories, lists, saved)).toEqual(saved);
+  });
+
+  it('falls back to the first list when the saved one is gone', () => {
+    const saved = { listId: 'gone', sectionId: null, listName: 'Stara', sectionName: null };
+    expect(pickTarget(categories, lists, saved)).toEqual(targetOf(stan));
+  });
+
+  it('falls back to the first list when nothing was saved', () => {
+    expect(pickTarget(categories, lists, null)).toEqual(targetOf(stan));
+  });
+
+  it('keeps the list when only its section is gone', () => {
+    const saved = { listId: 'stan', sectionId: 'gone', listName: 'Za stan', sectionName: 'Terasa' };
+    expect(pickTarget(categories, lists, saved)).toEqual(targetOf(stan));
+  });
+
+  it('has no target when there are no lists', () => {
+    expect(pickTarget([], [], null)).toBeNull();
   });
 });

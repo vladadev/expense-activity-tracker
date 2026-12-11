@@ -12,11 +12,15 @@ import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import Money from '../components/AmountText';
-import { useToast } from '../components/Toast';
+import { useToast, useToastLift } from '../components/Toast';
 import { Glyph } from '../components/category/CategoryTile';
 import ListRow from '../components/lists/ListRow';
 import SoonList from '../components/lists/SoonList';
-import { listSummary, homeGroups, soonTasks, sumOf } from '../utils/listModel';
+import QuickAddBar from '../components/lists/QuickAddBar';
+import TargetSheet from '../components/lists/TargetSheet';
+import { useHouseholds } from '../context/HouseholdContext';
+import useLastTarget from '../utils/useLastTarget';
+import { listSummary, homeGroups, soonTasks, sumOf, pickTarget, resolveTarget } from '../utils/listModel';
 
 // The Lists tab in the redesign: every list as one row that says what is in
 // it, "Uskoro" on top of To-Do, and — from the next step on — a bar at the
@@ -32,6 +36,11 @@ export default function ListsScreen({ navigation }) {
   const { items, loaded, refresh: refreshItems, togglePurchased, staleAt } = useWishlistItems();
   const [scope, setScope] = useState('wishlist');
   const [showFinished, setShowFinished] = useState(false);
+  const [pickingTarget, setPickingTarget] = useState(false);
+  const { activeId } = useHouseholds();
+  const [savedTarget, setSavedTarget] = useLastTarget(activeId, scope);
+  // The toast rises above the bar, so "Dodato u …" never covers what you type.
+  useToastLift(68);
 
   useFocusEffect(
     useCallback(() => {
@@ -63,6 +72,16 @@ export default function ListsScreen({ navigation }) {
   const dueToday = soon.filter((s) => s.urgent).length;
 
   const showSkeleton = useDeferredSkeleton(!loaded && lists.length === 0);
+  const target = pickTarget(categories, active.length ? active : lists, savedTarget);
+
+  function openTarget(where) {
+    const resolved = resolveTarget(categories, where);
+    if (resolved) navigation.navigate('WishlistFolder', { folder: resolved.list, sectionId: resolved.section?._id ?? null });
+  }
+
+  function newList() {
+    // The sheet for a new list arrives with the list menus.
+  }
 
   function openList(list) {
     navigation.navigate('WishlistFolder', { folder: list });
@@ -169,7 +188,7 @@ export default function ListsScreen({ navigation }) {
           <View style={styles.footRow}>
             <Pressable
               style={({ pressed }) => [styles.newList, pressed && { opacity: 0.7 }]}
-              onPress={() => {}}
+              onPress={newList}
               accessibilityRole="button"
             >
               <Glyph name="plus" size={18} color={theme.primary} strokeWidth={2.2} />
@@ -189,7 +208,22 @@ export default function ListsScreen({ navigation }) {
           </View>
           {showFinished && finished.length > 0 && <View style={[styles.card, { marginTop: 10 }]}>{rowsOf(finished)}</View>}
         </ScrollView>
+        <QuickAddBar
+          scope={scope}
+          target={target}
+          onPickTarget={() => setPickingTarget(true)}
+          onOpen={openTarget}
+          onNewList={newList}
+        />
       </View>
+      <TargetSheet
+        visible={pickingTarget}
+        scope={scope}
+        value={target}
+        onPick={setSavedTarget}
+        onNewList={newList}
+        onClose={() => setPickingTarget(false)}
+      />
     </Screen>
   );
 

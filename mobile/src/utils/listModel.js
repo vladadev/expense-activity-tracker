@@ -136,3 +136,22 @@ export function targetLabel(categories, target) {
   if (!resolved) return [target?.listName, target?.sectionName].filter(Boolean).join(' · ');
   return resolved.section ? `${resolved.list.name} · ${resolved.section.name}` : resolved.list.name;
 }
+
+// The Target a list (and maybe one of its sections) is, as the bar and the
+// picker pass it around and the phone remembers it.
+export function targetOf(list, section = null) {
+  return {
+    listId: list._id,
+    sectionId: section ? section._id : null,
+    listName: list.name,
+    sectionName: section ? section.name : null,
+  };
+}
+
+// Where the bar adds to: what was chosen last while it still exists — a list
+// whose section went keeps the list — otherwise the first list.
+export function pickTarget(categories, lists, saved) {
+  const resolved = resolveTarget(categories, saved);
+  if (resolved) return targetOf(resolved.list, resolved.section);
+  return lists.length ? targetOf(lists[0]) : null;
+}
