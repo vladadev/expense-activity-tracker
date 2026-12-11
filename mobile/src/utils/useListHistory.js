@@ -33,7 +33,7 @@ export default function useListHistory(householdId, listId) {
       .catch(() => null)
       .then((raw) => {
         if (!alive) return;
-        let stored = null;
+        let stored;
         try {
           stored = raw ? JSON.parse(raw) : null;
         } catch {
