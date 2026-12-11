@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cachedGet } from '../api/cachedGet';
 import { dropMemory } from '../api/memoryCache';
@@ -318,16 +319,32 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          <Pressable
-            style={styles.add}
-            // Opened over Home, in Home's own stack. Reaching into the calendar's
-            // stack instead made the form the only screen in it when the calendar
-            // had not been opened yet: no back arrow, and the Calendar tab showed
-            // the form from then on.
-            onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
-          >
-            <Text style={styles.addText}>{t('nav.addExpense')}</Text>
-          </Pressable>
+          {/* Two ways in: an expense, the commonest entry, keeps the wider
+              button; a plan sits beside it, so it no longer has to be found in
+              the calendar. Both open in Home's own stack. Reaching into the
+              calendar's stack instead made the form the only screen in it when
+              the calendar had not been opened yet: no back arrow, and the
+              Calendar tab showed the form from then on. */}
+          <View style={styles.addRow}>
+            <Pressable
+              style={[styles.add, { flex: 1.6 }]}
+              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
+              accessibilityRole="button"
+              accessibilityLabel={t('nav.addExpense')}
+            >
+              <Ionicons name="add" size={22} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
+              <Text style={styles.addText}>{t('home.addExpenseShort')}</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.add, styles.addPlan]}
+              onPress={() => navigation.navigate('EventForm', { date: todayKey })}
+              accessibilityRole="button"
+              accessibilityLabel={t('nav.activityPlan')}
+            >
+              <Ionicons name="calendar-outline" size={19} color={theme.primary} />
+              <Text style={[styles.addText, { color: theme.primary }]}>{t('home.addPlan')}</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
     </View>
@@ -388,12 +405,21 @@ function createStyles(theme) {
       backgroundColor: theme.border,
     },
     tomorrowText: { ...type.secondary, flex: 1, color: theme.text },
+    addRow: { flexDirection: 'row', gap: space.sm + 2 },
     add: {
       height: 54,
       borderRadius: radius.card,
       backgroundColor: theme.primary,
+      flexDirection: 'row',
+      gap: space.sm,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    addPlan: {
+      flex: 1,
+      backgroundColor: theme.primaryLight,
+      borderWidth: 1.5,
+      borderColor: theme.primary,
     },
     addText: { ...type.section, fontSize: 16, color: theme.isDark ? '#06201A' : '#FFFFFF' },
   });

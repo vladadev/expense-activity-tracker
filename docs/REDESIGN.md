@@ -101,15 +101,15 @@ have meant drawing it twice.
 
 ## Next, in this order
 
-- [ ] **Add a plan without the calendar** (asked 11 December 2026). Today a
-      plan can only be added from Kalendar (the button under the grid, or the
-      day screen). Drawn on the canvas, row "Plan — dodavanje bez kalendara":
-      A two buttons on Home (Trošak, Plan), B one "Dodaj" button opening a
-      choice of Trošak / Plan / Prihod, C a quiet "Dodaj plan za danas" row at
-      the end of today's plans; and a "Nov plan" button over the agenda list.
-      The plan form fixes its day to the one it was opened for, so from Home it
-      would need a way to change the day (the date pill becoming a picker).
-      Waiting for his choice; nothing built.
+- [x] **Add a plan without the calendar** (11 December 2026). He chose A
+      and the agenda button. Home has "+ Trošak" (wider, filled) and "Plan"
+      (outlined) side by side; the agenda list has a "Nov plan" button bottom
+      right, hidden while a plan is being dragged. Both open the plan form on
+      today. The form's date pill now opens a day picker (also when editing),
+      and a reminder not yet switched on follows the new day. EventForm is
+      registered in Home's stack too. Update `01a26417`, checked on the
+      emulator in Test domacinstvo: a plan added from Home for 15 December
+      landed on the 15th, then deleted. B and C stay on the canvas, unchosen.
 
 - [x] **Home month card: you and the household** (11 December 2026). He
       chose B and asked for the other person under you: the household total

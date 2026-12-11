@@ -327,7 +327,8 @@ export default function AgendaScreen({ navigation }) {
         keyExtractor={(item) => item._id}
         stickySectionHeadersEnabled
         scrollEnabled={!activeId}
-        contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.md }}
+        // Room under the last plan for the button that floats over the list.
+        contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: 84 }}
         ListEmptyComponent={listEmpty}
         renderSectionHeader={({ section }) => {
           const relative = dayLabel(section.day);
@@ -344,6 +345,19 @@ export default function AgendaScreen({ navigation }) {
         }}
         renderItem={renderItem}
       />
+      {/* The list had no way to add a plan: only the calendar did. It opens on
+          today, and the form lets you change the day. */}
+      {!activeId && (
+        <Pressable
+          style={styles.newPlan}
+          onPress={() => navigation.navigate('EventForm', { date: localDayString(new Date()) })}
+          accessibilityRole="button"
+          accessibilityLabel={t('agenda.newPlan')}
+        >
+          <Ionicons name="add" size={20} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
+          <Text style={styles.newPlanText}>{t('agenda.newPlan')}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -351,6 +365,25 @@ export default function AgendaScreen({ navigation }) {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background },
+    newPlan: {
+      position: 'absolute',
+      right: space.md,
+      bottom: space.md,
+      height: 50,
+      paddingLeft: space.md,
+      paddingRight: space.md + 4,
+      borderRadius: 25,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.xs + 2,
+      backgroundColor: theme.primary,
+      shadowColor: '#07382F',
+      shadowOpacity: 0.28,
+      shadowRadius: 22,
+      shadowOffset: { width: 0, height: 8 },
+      elevation: 6,
+    },
+    newPlanText: { ...type.section, fontSize: 15, color: theme.isDark ? '#06201A' : '#FFFFFF' },
     // Sits directly under the Calendar/List switch on the water.
     filterRow: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xs },
     segment: {

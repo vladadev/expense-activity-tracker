@@ -21,7 +21,12 @@ import useFormSubmit from '../components/form/useFormSubmit';
 import { space, radius, type, HIT } from '../theme/scale';
 
 export default function EventFormScreen({ route, navigation }) {
-  const { date, eventId } = route.params;
+  const { eventId } = route.params;
+  // The day starts as the one the form was opened for and can be changed by
+  // tapping it: from Home and the agenda list there is no chosen day, so the
+  // form opens on today and a plan for Friday has to be possible.
+  const [date, setDate] = useState(route.params.date);
+  const [showDayPicker, setShowDayPicker] = useState(false);
   const { t, language } = useSettings();
   const { eventCategories } = useCategories();
   const { theme } = useTheme();
@@ -54,6 +59,7 @@ export default function EventFormScreen({ route, navigation }) {
       setType(e.type);
       setNotes(e.notes || '');
       setStartTime(e.startTime || null);
+      if (e.date) setDate(String(e.date).slice(0, 10));
       setReminderEnabled(e.reminderEnabled);
       if (e.reminderAt) setReminderAt(new Date(e.reminderAt));
       setLoading(false);
@@ -135,10 +141,33 @@ export default function EventFormScreen({ route, navigation }) {
       {/* Which day this plan is for. The form is opened from a chosen day in
           the calendar, the agenda or a day's detail, and used to say nothing
           about it: adding from 6 December gave no sign of the date anywhere. */}
-      <View style={styles.dayRow} accessibilityRole="text">
+      <Pressable
+        style={styles.dayRow}
+        onPress={() => setShowDayPicker(true)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`${formatLongDate(date, language)}, ${t('eventForm.changeDay')}`}
+      >
         <Ionicons name="calendar-outline" size={16} color={theme.primary} />
         <Text style={styles.dayText}>{formatLongDate(date, language)}</Text>
-      </View>
+        <Ionicons name="chevron-down" size={14} color={theme.primary} />
+      </Pressable>
+      {showDayPicker && (
+        <DateTimePicker
+          value={new Date(date + 'T12:00:00')}
+          mode="date"
+          display="default"
+          onChange={(event, picked) => {
+            setShowDayPicker(false);
+            if (event.type === 'dismissed' || !picked) return;
+            const next = `${picked.getFullYear()}-${String(picked.getMonth() + 1).padStart(2, '0')}-${String(picked.getDate()).padStart(2, '0')}`;
+            setDate(next);
+            // A reminder not yet turned on follows the day, so switching it on
+            // does not offer the morning of the day the form was opened on.
+            if (!reminderEnabled) setReminderAt(new Date(next + 'T09:00:00'));
+          }}
+        />
+      )}
 
       <TextField
         ref={titleRef}
