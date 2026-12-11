@@ -47,7 +47,7 @@ export default function ListsScreen({ navigation }) {
   // about fifty points to that. With the keyboard up the tab bar is hidden and
   // the usual place already clears the bar.
   const keyboardUp = useKeyboardHeight() > 0;
-  useToastLift(keyboardUp ? 0 : 120);
+  useToastLift(keyboardUp ? 14 : 120);
 
   useFocusEffect(
     useCallback(() => {

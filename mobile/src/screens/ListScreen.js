@@ -17,6 +17,7 @@ import ItemRow from '../components/lists/ItemRow';
 import SectionHeader from '../components/lists/SectionHeader';
 import QuickAddBar from '../components/lists/QuickAddBar';
 import TargetSheet from '../components/lists/TargetSheet';
+import ItemSheet from '../components/lists/ItemSheet';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import { findCategory, sectionsOf, boughtOf, listSummary, targetOf, resolveTarget } from '../utils/listModel';
 
@@ -68,11 +69,12 @@ export default function ListScreen({ navigation, route }) {
   const [fresh, setFresh] = useState(() => new Set());
   const [sectionTarget, setSectionTarget] = useState(route.params?.sectionId ?? null);
   const [pickingTarget, setPickingTarget] = useState(false);
+  const [openItem, setOpenItem] = useState(null);
   const timers = useRef({});
   const pendingDelete = useRef(null);
 
   const keyboardUp = useKeyboardHeight() > 0;
-  useToastLift(keyboardUp ? 0 : 120);
+  useToastLift(keyboardUp ? 14 : 120);
 
   useFocusEffect(
     useCallback(() => {
@@ -208,7 +210,7 @@ export default function ListScreen({ navigation, route }) {
         ticked={!!ticking[item._id]}
         last={i === itemsHere.length - 1}
         onToggle={() => tick(item)}
-        onPress={() => {}}
+        onPress={() => setOpenItem(item)}
       />
     ));
   }
@@ -304,7 +306,7 @@ export default function ListScreen({ navigation, route }) {
                         bought
                         last={i === bought.length - 1}
                         onToggle={() => untick(item)}
-                        onPress={() => {}}
+                        onPress={() => setOpenItem(item)}
                       />
                     ))}
                   </View>
@@ -327,6 +329,7 @@ export default function ListScreen({ navigation, route }) {
         onPick={(picked) => setSectionTarget(picked.sectionId)}
         onClose={() => setPickingTarget(false)}
       />
+      <ItemSheet item={openItem} scope={scope} visible={!!openItem} onClose={() => setOpenItem(null)} />
     </Screen>
   );
 }
