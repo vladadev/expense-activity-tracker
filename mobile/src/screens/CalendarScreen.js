@@ -90,9 +90,9 @@ export default function CalendarScreen({ navigation }) {
   // 'calendar' | 'list' — the month grid, or the agenda of every activity.
   const [view, setView] = useState('calendar');
   const today = todayString();
-  // The month grid takes half the screen whether you are reading the month or
-  // reading one day, and it is one day almost every time. Choosing a day
-  // folds it to that day's week; the handle under it opens the month again.
+  // The month stays open when a day is chosen (he asked for that on 11
+  // December 2026: folding under the finger moved the screen). The handle
+  // under the grid folds it to the chosen day's week by hand, and opens it.
   const [monthOpen, setMonthOpen] = useState(true);
   // The locale's short day names start on Sunday; the grid starts on Monday,
   // so the row has to be turned by one or the letters sit over the wrong days.
@@ -284,7 +284,6 @@ export default function CalendarScreen({ navigation }) {
               markingType="multi-dot"
               onDayPress={(day) => {
                 setSelected(day.dateString);
-                setMonthOpen(false);
               }}
               enableSwipeMonths
               // Monday. The grid defaulted to Sunday, which is wrong for every

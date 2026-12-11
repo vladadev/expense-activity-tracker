@@ -145,8 +145,8 @@ have meant drawing it twice.
 
       **The month folds to a week.** The grid took half the screen whether you
       were reading the month or reading one day, and it is one day almost every
-      time. Choosing a day folds it to that day's week; a handle under it opens
-      the month again.
+      time. The handle under it folds it to the chosen day's week and opens it
+      again. Choosing a day no longer folds it (changed 11 December, below).
 
       **The day shows three entries and says how many more.** It used to hold a
       scrolling box, which showed two of six — and a box that scrolls inside a
@@ -627,8 +627,12 @@ seen, not yet decided, his call:
   wash, the same mark as the chips under it ("Zajedno"), so the screen has one
   sign for "chosen". By day it stays the light pill. Update `01a2618c`.
 - ~~Choosing a day folds the month to its week, which moves the layout under
-  the finger.~~ Decided 10 December: it folds. The week stays, and the day's
-  entries get the room the month gave up.
+  the finger.~~ Decided 10 December: it folds. **Reversed 11 December:** the
+  month stays open when a day is chosen; folding is by the handle only. Found
+  at the same time: in the folded week the chosen day became a square after
+  picking another day (Android dropped the corner radius when the fill was
+  added to a view that had none). The circle is now redrawn when it changes;
+  checked on the emulator, update `01a26402`.
 - Neither form says which day it is adding to. Adding from the calendar for
   6 December gives no sign of the date anywhere on the form, and the canvas
   does not draw one either.

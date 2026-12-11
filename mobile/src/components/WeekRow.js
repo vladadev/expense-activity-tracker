@@ -61,7 +61,11 @@ export default function WeekRow({ selected, today, marks, headings, onPick }) {
         return (
           <Pressable key={iso} style={styles.cell} onPress={() => onPick(iso)} accessibilityRole="button">
             <Text style={styles.heading}>{headings[i]}</Text>
-            <View style={[styles.number, chosen && { backgroundColor: theme.primary }]}>
+            {/* Keyed on being chosen so the circle is drawn fresh. On Android a
+                background added later to a view that had none was painted
+                without its corner radius — the chosen day came out a square
+                once you picked a day inside the folded week. */}
+            <View key={chosen ? 'on' : 'off'} style={[styles.number, chosen && { backgroundColor: theme.primary }]}>
               <Text
                 style={[
                   styles.numberText,
