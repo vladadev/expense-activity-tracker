@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSettings } from '../context/SettingsContext';
 import { useCategories } from '../context/CategoriesContext';
@@ -18,8 +18,12 @@ import SectionHeader from '../components/lists/SectionHeader';
 import QuickAddBar from '../components/lists/QuickAddBar';
 import TargetSheet from '../components/lists/TargetSheet';
 import ItemSheet from '../components/lists/ItemSheet';
+import ActionSheet from '../components/lists/ActionSheet';
+import NameSheet from '../components/lists/NameSheet';
+import NewListSheet from '../components/lists/NewListSheet';
+import { deleteSectionKeepingItems } from '../utils/listActions';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
-import { findCategory, sectionsOf, boughtOf, listSummary, targetOf, resolveTarget } from '../utils/listModel';
+import { findCategory, sectionsOf, boughtOf, listSummary, targetOf, resolveTarget, childrenOf, subtreeIds } from '../utils/listModel';
 
 // How long a ticked thing stays where it was, struck through, before it moves
 // to "Kupljeno" — long enough to take a slip back, short enough not to wait on.
@@ -33,18 +37,76 @@ function createStyles(theme) {
   const quiet = theme.isDark ? '#6F8078' : '#8D948E';
   return StyleSheet.create({
     content: { paddingHorizontal: space.md, paddingBottom: space.lg },
-    hero: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 4, paddingTop: 2, paddingBottom: 14 },
+    hero: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      paddingHorizontal: 4,
+      paddingTop: 2,
+      paddingBottom: 14,
+    },
     heroText: { flex: 1, minWidth: 0 },
-    name: { fontFamily: font.display, fontSize: 27, lineHeight: 33, color: theme.text },
-    summary: { fontFamily: font.body, fontSize: 13, color: theme.textSecondary, marginTop: 2, ...tabular },
-    card: { backgroundColor: theme.surface, borderRadius: 18, overflow: 'hidden' },
-    emptySection: { fontFamily: font.body, fontSize: 13.5, color: quiet, paddingHorizontal: 16, paddingVertical: 14 },
-    empty: { fontFamily: font.body, fontSize: 14.5, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.xl, paddingHorizontal: space.lg },
-    boughtToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: HIT, paddingHorizontal: 6, marginTop: 14 },
+    name: {
+      fontFamily: font.display,
+      fontSize: 27,
+      lineHeight: 33,
+      color: theme.text,
+    },
+    summary: {
+      fontFamily: font.body,
+      fontSize: 13,
+      color: theme.textSecondary,
+      marginTop: 2,
+      ...tabular,
+    },
+    card: {
+      backgroundColor: theme.surface,
+      borderRadius: 18,
+      overflow: 'hidden',
+    },
+    emptySection: {
+      fontFamily: font.body,
+      fontSize: 13.5,
+      color: quiet,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+    },
+    empty: {
+      fontFamily: font.body,
+      fontSize: 14.5,
+      color: theme.textSecondary,
+      textAlign: 'center',
+      paddingVertical: space.xl,
+      paddingHorizontal: space.lg,
+    },
+    boughtToggle: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      minHeight: HIT,
+      paddingHorizontal: 6,
+      marginTop: 14,
+    },
     boughtText: { fontFamily: font.bodySemiBold, fontSize: 13.5, color: quiet },
-    clear: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: HIT, marginTop: 10 },
-    clearText: { fontFamily: font.bodySemiBold, fontSize: 14, color: theme.danger },
-    more: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
+    clear: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      minHeight: HIT,
+      marginTop: 10,
+    },
+    clearText: {
+      fontFamily: font.bodySemiBold,
+      fontSize: 14,
+      color: theme.danger,
+    },
+    more: {
+      width: HIT,
+      height: HIT,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
   });
 }
 
@@ -53,13 +115,27 @@ export default function ListScreen({ navigation, route }) {
   const { theme } = useTheme();
   const toast = useToast();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { wishlistCategories, todoCategories, loaded: categoriesLoaded, refresh: refreshCategories } = useCategories();
-  const { items, loaded, refresh: refreshItems, togglePurchased, deleteItem, staleAt } = useWishlistItems();
+  const {
+    wishlistCategories,
+    todoCategories,
+    loaded: categoriesLoaded,
+    refresh: refreshCategories,
+    addCategory,
+    renameCategory,
+    updateCategory,
+    reorderCategories,
+    deleteCategory,
+  } = useCategories();
+  const { items, loaded, refresh: refreshItems, togglePurchased, deleteItem, updateItem, dropItemsIn, staleAt } = useWishlistItems();
 
   const asked = route.params?.folder;
   const scope = asked?.scope === 'todo' || todoCategories.some((c) => String(c._id) === String(asked?._id)) ? 'todo' : 'wishlist';
   const categories = scope === 'todo' ? todoCategories : wishlistCategories;
-  const list = findCategory(categories, { id: asked?._id, name: asked?.name, parent: null });
+  const list = findCategory(categories, {
+    id: asked?._id,
+    name: asked?.name,
+    parent: null,
+  });
   const lists = useMemo(() => categories.filter((c) => !c.parent).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [categories]);
 
   const [collapsed, setCollapsed] = useState({});
@@ -70,6 +146,12 @@ export default function ListScreen({ navigation, route }) {
   const [sectionTarget, setSectionTarget] = useState(route.params?.sectionId ?? null);
   const [pickingTarget, setPickingTarget] = useState(false);
   const [openItem, setOpenItem] = useState(null);
+  const [menu, setMenu] = useState(false);
+  // { kind: 'renameList' | 'addSection' | 'renameSection', section? }
+  const [naming, setNaming] = useState(null);
+  const [restyling, setRestyling] = useState(false);
+  const [sectionMenu, setSectionMenu] = useState(null);
+  const deleting = useRef(false);
   const timers = useRef({});
   const pendingDelete = useRef(null);
 
@@ -79,7 +161,7 @@ export default function ListScreen({ navigation, route }) {
   useFocusEffect(
     useCallback(() => {
       refreshItems();
-    }, [refreshItems])
+    }, [refreshItems]),
   );
   useOnQueueFlushed(() => {
     refreshItems();
@@ -88,7 +170,7 @@ export default function ListScreen({ navigation, route }) {
 
   // The list was deleted (here or on the other phone): nothing to show.
   useEffect(() => {
-    if (categoriesLoaded && !list) navigation.goBack();
+    if (categoriesLoaded && !list && !deleting.current) navigation.goBack();
   }, [categoriesLoaded, list, navigation]);
 
   const visible = useMemo(() => items.filter((i) => !hidden.has(i._id)), [items, hidden]);
@@ -133,7 +215,7 @@ export default function ListScreen({ navigation, route }) {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [],
   );
 
   if (!list) return <Screen title="" showBack showBell={false} />;
@@ -194,10 +276,95 @@ export default function ListScreen({ navigation, route }) {
     const resolved = resolveTarget(categories, where);
     if (!resolved) return;
     if (String(resolved.list._id) !== String(list._id)) {
-      navigation.push('WishlistFolder', { folder: resolved.list, sectionId: resolved.section?._id ?? null });
+      navigation.push('WishlistFolder', {
+        folder: resolved.list,
+        sectionId: resolved.section?._id ?? null,
+      });
       return;
     }
     if (resolved.section) setCollapsed((prev) => ({ ...prev, [resolved.section._id]: false }));
+  }
+
+  const failed = (err) => {
+    if (!err?.queued) toast.error(t('toast.saveFailed'));
+  };
+
+  function pickFromMenu(key) {
+    if (key === 'addSection') setNaming({ kind: 'addSection' });
+    else if (key === 'rename') setNaming({ kind: 'renameList' });
+    else if (key === 'look') setRestyling(true);
+    else if (key === 'sort')
+      updateCategory(list._id, scope, {
+        sortBy: sortBy === 'price' ? 'manual' : 'price',
+      }).catch(failed);
+    else if (key === 'clearBought') {
+      setShowBought(true);
+      clearBought();
+    } else if (key === 'delete') confirmDeleteList();
+  }
+
+  function confirmDeleteList() {
+    const inside = items.filter((i) => subtreeIds(categories, list._id).includes(String(i.category))).length;
+    const sectionCount = childrenOf(categories, list._id).length;
+    const body =
+      inside === 0
+        ? t('lists.deleteListEmpty')
+        : sectionCount > 0
+          ? t('lists.deleteListBodySections', {
+              count: inside,
+              sections: sectionCount,
+            })
+          : t('lists.deleteListBody', { count: inside });
+    Alert.alert(t('lists.deleteListTitle', { name: list.name }), body, [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => {
+          deleting.current = true;
+          const ids = subtreeIds(categories, list._id);
+          navigation.goBack();
+          deleteCategory(list._id, scope)
+            .then(() => dropItemsIn(ids))
+            .catch((err) => {
+              if (err?.queued) dropItemsIn(ids);
+              else toast.error(t('toast.saveFailed'));
+            });
+        },
+      },
+    ]);
+  }
+
+  function saveName(name) {
+    if (naming?.kind === 'renameList') renameCategory(list._id, scope, name).catch(failed);
+    else if (naming?.kind === 'addSection') addCategory(scope, name, list._id).catch(failed);
+    else if (naming?.kind === 'renameSection') renameCategory(naming.section._id, scope, name).catch(failed);
+  }
+
+  function pickFromSectionMenu(key) {
+    const section = sectionMenu;
+    if (!section) return;
+    const siblings = childrenOf(categories, list._id);
+    const at = siblings.findIndex((c) => String(c._id) === String(section._id));
+    if (key === 'rename') setNaming({ kind: 'renameSection', section });
+    else if (key === 'up' || key === 'down') {
+      const to = key === 'up' ? at - 1 : at + 1;
+      if (at < 0 || to < 0 || to >= siblings.length) return;
+      const ids = siblings.map((c) => c._id);
+      [ids[at], ids[to]] = [ids[to], ids[at]];
+      reorderCategories(scope, ids).catch(failed);
+    } else if (key === 'delete') {
+      deleteSectionKeepingItems({
+        section,
+        list,
+        items,
+        updateItem,
+        deleteCategory,
+        scope,
+      })
+        .then(() => toast.success(t('lists.sectionDeleted', { name: section.name })))
+        .catch(failed);
+    }
   }
 
   function rows(itemsHere) {
@@ -222,7 +389,11 @@ export default function ListScreen({ navigation, route }) {
   const summaryLine = [
     t('lists.waitingCount', { count: summary.open }),
     scope !== 'todo' && summary.sum ? 'SUM' : null,
-    summary.done > 0 ? t(scope === 'todo' ? 'lists.doneCount' : 'lists.boughtCount', { count: summary.done }) : null,
+    summary.done > 0
+      ? t(scope === 'todo' ? 'lists.doneCount' : 'lists.boughtCount', {
+          count: summary.done,
+        })
+      : null,
   ].filter(Boolean);
 
   return (
@@ -231,7 +402,7 @@ export default function ListScreen({ navigation, route }) {
       showBack
       showBell={false}
       headerRight={
-        <Pressable style={styles.more} onPress={() => {}} accessibilityRole="button" accessibilityLabel={t('lists.listMenu')}>
+        <Pressable style={styles.more} onPress={() => setMenu(true)} accessibilityRole="button" accessibilityLabel={t('lists.listMenu')}>
           <Glyph name="dots" size={22} color={theme.text} />
         </Pressable>
       }
@@ -249,7 +420,11 @@ export default function ListScreen({ navigation, route }) {
                 {summaryLine.map((part, i) => (
                   <Text key={part}>
                     {i > 0 ? ' · ' : ''}
-                    {part === 'SUM' ? <Money value={summary.sum.amount} currency={summary.sum.currency} prefix="≈ " style={styles.summary} /> : part}
+                    {part === 'SUM' ? (
+                      <Money value={summary.sum.amount} currency={summary.sum.currency} prefix="≈ " style={styles.summary} />
+                    ) : (
+                      part
+                    )}
                   </Text>
                 ))}
               </Text>
@@ -258,7 +433,9 @@ export default function ListScreen({ navigation, route }) {
 
           {root.open.length > 0 && <View style={styles.card}>{rows(root.open)}</View>}
           {nothingOpen && parts.length === 0 && loaded && (
-            <Text style={styles.empty}>{t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')}</Text>
+            <Text style={styles.empty}>
+              {t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')}
+            </Text>
           )}
 
           {parts.map((section) => {
@@ -270,7 +447,7 @@ export default function ListScreen({ navigation, route }) {
                   collapsed={folded}
                   scope={scope}
                   onPress={() => setCollapsed((prev) => ({ ...prev, [section.id]: !folded }))}
-                  onLongPress={() => {}}
+                  onLongPress={() => setSectionMenu(categories.find((c) => String(c._id) === section.id) || null)}
                 />
                 {!folded &&
                   (section.open.length > 0 ? (
@@ -292,7 +469,9 @@ export default function ListScreen({ navigation, route }) {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showBought }}
               >
-                <Text style={styles.boughtText}>{t(scope === 'todo' ? 'lists.doneSection' : 'lists.boughtSection', { count: bought.length })}</Text>
+                <Text style={styles.boughtText}>
+                  {t(scope === 'todo' ? 'lists.doneSection' : 'lists.boughtSection', { count: bought.length })}
+                </Text>
                 <Glyph name={showBought ? 'down' : 'chev'} size={15} color={theme.textSecondary} strokeWidth={2.2} />
               </Pressable>
               {showBought && (
@@ -330,6 +509,77 @@ export default function ListScreen({ navigation, route }) {
         onClose={() => setPickingTarget(false)}
       />
       <ItemSheet item={openItem} scope={scope} visible={!!openItem} onClose={() => setOpenItem(null)} />
+      <ActionSheet
+        visible={menu}
+        title={list.name}
+        actions={[
+          { key: 'addSection', icon: 'layers', label: t('lists.addSection') },
+          { key: 'rename', icon: 'pencil', label: t('lists.renameList') },
+          { key: 'look', icon: 'swatch', label: t('lists.iconAndColor') },
+          ...(scope !== 'todo'
+            ? [
+                {
+                  key: 'sort',
+                  icon: 'sort',
+                  label: t('lists.sortOrder'),
+                  detail: t(sortBy === 'price' ? 'lists.sortPrice' : 'lists.sortManual'),
+                },
+              ]
+            : []),
+          ...(bought.length > 0
+            ? [
+                {
+                  key: 'clearBought',
+                  icon: 'check',
+                  label: t(scope === 'todo' ? 'lists.clearDone' : 'lists.clearBought'),
+                  detail: String(bought.length),
+                },
+              ]
+            : []),
+          {
+            key: 'delete',
+            icon: 'trash',
+            label: t('lists.deleteList'),
+            destructive: true,
+          },
+        ]}
+        onPick={pickFromMenu}
+        onClose={() => setMenu(false)}
+      />
+      <ActionSheet
+        visible={!!sectionMenu}
+        title={sectionMenu?.name}
+        actions={[
+          { key: 'rename', icon: 'pencil', label: t('lists.renameSection') },
+          { key: 'up', icon: 'sort', label: t('lists.moveUp') },
+          { key: 'down', icon: 'sort', label: t('lists.moveDown') },
+          {
+            key: 'delete',
+            icon: 'trash',
+            label: t('lists.deleteSection'),
+            detail: t('lists.itemsStay'),
+            destructive: true,
+          },
+        ]}
+        onPick={pickFromSectionMenu}
+        onClose={() => setSectionMenu(null)}
+      />
+      <NameSheet
+        visible={!!naming}
+        title={t(
+          naming?.kind === 'addSection'
+            ? 'lists.addSection'
+            : naming?.kind === 'renameSection'
+              ? 'lists.renameSection'
+              : 'lists.renameList',
+        )}
+        initial={naming?.kind === 'renameList' ? list.name : naming?.kind === 'renameSection' ? naming.section.name : ''}
+        placeholder={t('lists.sectionPlaceholder')}
+        action={t(naming?.kind === 'addSection' ? 'lists.add' : 'lists.saveLook')}
+        onSave={saveName}
+        onClose={() => setNaming(null)}
+      />
+      <NewListSheet visible={restyling} scope={scope} list={list} onClose={() => setRestyling(false)} />
     </Screen>
   );
 }

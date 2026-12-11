@@ -1,32 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  ScrollView,
-  Switch,
-  Linking,
-  StyleSheet,
-} from "react-native";
-import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
-import { useTheme } from "../../context/ThemeContext";
-import { useSettings } from "../../context/SettingsContext";
-import { useCategories } from "../../context/CategoriesContext";
-import { useWishlistItems } from "../../context/WishlistItemsContext";
-import {
-  usePersonColor,
-  usePersonName,
-} from "../../context/PersonColorsContext";
-import { useToast } from "../Toast";
-import { CURRENCIES } from "../../config/categories";
-import { cleanAmount } from "../../utils/amountInput";
-import { targetLabel, targetOf } from "../../utils/listModel";
-import { Glyph } from "../category/CategoryTile";
-import { font, HIT } from "../../theme/scale";
-import Sheet from "./Sheet";
-import TargetSheet from "./TargetSheet";
-import { whenText } from "./SoonList";
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, TextInput, Pressable, ScrollView, Switch, Linking, StyleSheet } from 'react-native';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { useTheme } from '../../context/ThemeContext';
+import { useSettings } from '../../context/SettingsContext';
+import { useCategories } from '../../context/CategoriesContext';
+import { useWishlistItems } from '../../context/WishlistItemsContext';
+import { usePersonColor, usePersonName } from '../../context/PersonColorsContext';
+import { useToast } from '../Toast';
+import { CURRENCIES } from '../../config/categories';
+import { cleanAmount } from '../../utils/amountInput';
+import { targetLabel, targetOf } from '../../utils/listModel';
+import { Glyph } from '../category/CategoryTile';
+import { font, HIT } from '../../theme/scale';
+import Sheet from './Sheet';
+import TargetSheet from './TargetSheet';
+import { whenText } from './SoonList';
 
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 16 },
@@ -38,8 +26,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   byline: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     paddingHorizontal: 4,
     marginTop: 4,
@@ -49,24 +37,24 @@ const styles = StyleSheet.create({
     width: 20,
     height: 20,
     borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarText: {
     fontFamily: font.bodySemiBold,
     fontSize: 10.5,
-    color: "#FFFFFF",
+    color: '#FFFFFF',
   },
   bylineText: { fontFamily: font.body, fontSize: 13 },
-  card: { borderRadius: 16, overflow: "hidden" },
+  card: { borderRadius: 16, overflow: 'hidden' },
   row: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
     minHeight: HIT + 4,
     paddingHorizontal: 14,
   },
-  label: { width: 64, fontFamily: font.body, fontSize: 13.5 },
+  label: { width: 86, fontFamily: font.body, fontSize: 13.5 },
   input: {
     flex: 1,
     minHeight: HIT,
@@ -78,38 +66,38 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     paddingHorizontal: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   currencyText: { fontFamily: font.bodySemiBold, fontSize: 13 },
   value: { flex: 1, fontFamily: font.body, fontSize: 15 },
-  actions: { flexDirection: "row", gap: 10, marginTop: 16 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 16 },
   done: {
     flex: 1,
     height: HIT + 4,
     borderRadius: 16,
-    flexDirection: "row",
+    flexDirection: 'row',
     gap: 8,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  doneText: { fontFamily: font.bodySemiBold, fontSize: 15.5, color: "#FFFFFF" },
+  doneText: { fontFamily: font.bodySemiBold, fontSize: 15.5, color: '#FFFFFF' },
   bin: {
     width: HIT + 4,
     height: HIT + 4,
     borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
 
 function snapshot(item) {
   return {
-    title: item.title || "",
-    price: item.price != null ? String(item.price) : "",
+    title: item.title || '',
+    price: item.price != null ? String(item.price) : '',
     currency: item.currency || null,
-    link: item.link || "",
-    notes: item.notes || "",
+    link: item.link || '',
+    notes: item.notes || '',
     reminderEnabled: !!item.reminderEnabled,
     reminderAt: item.reminderAt ? new Date(item.reminderAt) : null,
     category: String(item.category),
@@ -129,7 +117,7 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
   const colorOf = usePersonColor();
   const nameOf = usePersonName();
   const toast = useToast();
-  const categories = scope === "todo" ? todoCategories : wishlistCategories;
+  const categories = scope === 'todo' ? todoCategories : wishlistCategories;
 
   const [draft, setDraft] = useState(() => (item ? snapshot(item) : null));
   const [moving, setMoving] = useState(false);
@@ -166,10 +154,7 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
     if (draft.notes !== was.notes) out.notes = draft.notes;
     const at = draft.reminderEnabled ? draft.reminderAt : null;
     const wasAt = was.reminderEnabled ? was.reminderAt : null;
-    if (
-      draft.reminderEnabled !== was.reminderEnabled ||
-      String(at) !== String(wasAt)
-    ) {
+    if (draft.reminderEnabled !== was.reminderEnabled || String(at) !== String(wasAt)) {
       out.reminderEnabled = draft.reminderEnabled;
       out.reminderAt = at ? at.toISOString() : null;
     }
@@ -185,7 +170,7 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
     const patch = { ...changes(), ...extra };
     if (Object.keys(patch).length === 0) return;
     updateItem(item._id, patch).catch((err) => {
-      if (!err?.queued) toast.error(t("toast.saveFailed"));
+      if (!err?.queued) toast.error(t('toast.saveFailed'));
     });
   }
 
@@ -205,12 +190,10 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
     deleteItem(item._id)
       .then((payload) => {
         if (payload)
-          toast.undo(t("lists.deleted", { title: item.title }), () =>
-            addItem(payload).catch(() => toast.error(t("toast.saveFailed"))),
-          );
+          toast.undo(t('lists.deleted', { title: item.title }), () => addItem(payload).catch(() => toast.error(t('toast.saveFailed'))));
       })
       .catch((err) => {
-        if (!err?.queued) toast.error(t("toast.saveFailed"));
+        if (!err?.queued) toast.error(t('toast.saveFailed'));
       });
   }
 
@@ -218,15 +201,15 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
     const start = draft.reminderAt || new Date(Date.now() + 60 * 60 * 1000);
     DateTimePickerAndroid.open({
       value: start,
-      mode: "date",
+      mode: 'date',
       onChange: (event, day) => {
-        if (event.type !== "set" || !day) return;
+        if (event.type !== 'set' || !day) return;
         DateTimePickerAndroid.open({
           value: start,
-          mode: "time",
+          mode: 'time',
           is24Hour: true,
           onChange: (e, time) => {
-            if (e.type !== "set" || !time) return;
+            if (e.type !== 'set' || !time) return;
             const at = new Date(day);
             at.setHours(time.getHours(), time.getMinutes(), 0, 0);
             set({ reminderEnabled: true, reminderAt: at });
@@ -237,25 +220,16 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
   }
 
   const adder = nameOf(item.addedBy);
-  const added = item.createdAt
-    ? whenText(new Date(item.createdAt), new Date(), t, language)
-    : "";
-  const field = theme.isDark ? theme.surface : "#FFFFFF";
+  const added = item.createdAt ? whenText(new Date(item.createdAt), new Date(), t, language) : '';
+  const field = theme.isDark ? '#1C2823' : '#FFFFFF';
   const line = {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.border,
   };
-  const quiet = theme.isDark ? "rgba(237,242,239,0.07)" : "#F1EFE9";
+  const quiet = theme.isDark ? 'rgba(237,242,239,0.07)' : '#F1EFE9';
   const sectionId = categories.find((c) => String(c._id) === draft.category);
-  const parent = sectionId?.parent
-    ? categories.find((c) => String(c._id) === String(sectionId.parent))
-    : sectionId;
-  const where = parent
-    ? targetLabel(
-        categories,
-        targetOf(parent, sectionId?.parent ? sectionId : null),
-      )
-    : "";
+  const parent = sectionId?.parent ? categories.find((c) => String(c._id) === String(sectionId.parent)) : sectionId;
+  const where = parent ? targetLabel(categories, targetOf(parent, sectionId?.parent ? sectionId : null)) : '';
   const shownCurrency = draft.currency || homeCurrency;
 
   return (
@@ -268,43 +242,29 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
         }}
       >
         {(close) => (
-          <ScrollView
-            style={{ flexGrow: 0, flexShrink: 1 }}
-            contentContainerStyle={styles.body}
-            keyboardShouldPersistTaps="handled"
-          >
+          <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <TextInput
               value={draft.title}
               onChangeText={(v) => set({ title: v })}
               multiline
               style={[styles.title, { color: theme.text }]}
-              accessibilityLabel={t("lists.itemName")}
+              accessibilityLabel={t('lists.itemName')}
             />
             {(!!adder || !!added) && (
               <View style={styles.byline}>
                 {!!adder && (
-                  <View
-                    style={[styles.avatar, { backgroundColor: colorOf(adder) }]}
-                  >
-                    <Text style={styles.avatarText}>
-                      {adder.slice(0, 1).toUpperCase()}
-                    </Text>
+                  <View style={[styles.avatar, { backgroundColor: colorOf(adder) }]}>
+                    <Text style={styles.avatarText}>{adder.slice(0, 1).toUpperCase()}</Text>
                   </View>
                 )}
-                <Text
-                  style={[styles.bylineText, { color: theme.textSecondary }]}
-                >
-                  {[adder, added].filter(Boolean).join(" · ")}
-                </Text>
+                <Text style={[styles.bylineText, { color: theme.textSecondary }]}>{[adder, added].filter(Boolean).join(' · ')}</Text>
               </View>
             )}
 
             <View style={[styles.card, { backgroundColor: field }]}>
-              {scope !== "todo" && (
+              {scope !== 'todo' && (
                 <View style={styles.row}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>
-                    {t("lists.price")}
-                  </Text>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>{t('lists.price')}</Text>
                   <TextInput
                     value={draft.price}
                     onChangeText={(v) => set({ price: cleanAmount(v) })}
@@ -312,34 +272,26 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                     placeholder="—"
                     placeholderTextColor={theme.textSecondary}
                     style={[styles.input, { color: theme.text }]}
-                    accessibilityLabel={t("lists.price")}
+                    accessibilityLabel={t('lists.price')}
                   />
                   <Pressable
                     onPress={() =>
                       set({
-                        currency:
-                          CURRENCIES[
-                            (CURRENCIES.indexOf(shownCurrency) + 1) %
-                              CURRENCIES.length
-                          ],
+                        currency: CURRENCIES[(CURRENCIES.indexOf(shownCurrency) + 1) % CURRENCIES.length],
                       })
                     }
                     style={[styles.currency, { backgroundColor: quiet }]}
                     accessibilityRole="button"
-                    accessibilityLabel={t("lists.currency", {
+                    accessibilityLabel={t('lists.currency', {
                       code: shownCurrency,
                     })}
                   >
-                    <Text style={[styles.currencyText, { color: theme.text }]}>
-                      {shownCurrency}
-                    </Text>
+                    <Text style={[styles.currencyText, { color: theme.text }]}>{shownCurrency}</Text>
                   </Pressable>
                 </View>
               )}
-              <View style={[styles.row, scope !== "todo" && line]}>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>
-                  {t("lists.link")}
-                </Text>
+              <View style={[styles.row, scope !== 'todo' && line]}>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>{t('lists.link')}</Text>
                 <TextInput
                   value={draft.link}
                   onChangeText={(v) => set({ link: v })}
@@ -350,38 +302,24 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                   placeholderTextColor={theme.textSecondary}
                   style={[styles.input, { color: theme.text }]}
                   numberOfLines={1}
-                  accessibilityLabel={t("lists.link")}
+                  accessibilityLabel={t('lists.link')}
                 />
                 {!!draft.link.trim() && (
                   <Pressable
                     onPress={() => {
-                      const url = /^https?:\/\//i.test(draft.link.trim())
-                        ? draft.link.trim()
-                        : `https://${draft.link.trim()}`;
+                      const url = /^https?:\/\//i.test(draft.link.trim()) ? draft.link.trim() : `https://${draft.link.trim()}`;
                       Linking.openURL(url).catch(() => {});
                     }}
                     hitSlop={8}
                     accessibilityRole="link"
-                    accessibilityLabel={t("lists.openLink")}
+                    accessibilityLabel={t('lists.openLink')}
                   >
-                    <Glyph
-                      name="arrow"
-                      size={18}
-                      color={theme.primary}
-                      strokeWidth={2.2}
-                    />
+                    <Glyph name="arrow" size={18} color={theme.primary} strokeWidth={2.2} />
                   </Pressable>
                 )}
               </View>
-              <View style={[styles.row, line, { alignItems: "flex-start" }]}>
-                <Text
-                  style={[
-                    styles.label,
-                    { color: theme.textSecondary, paddingTop: 14 },
-                  ]}
-                >
-                  {t("lists.note")}
-                </Text>
+              <View style={[styles.row, line, { alignItems: 'flex-start' }]}>
+                <Text style={[styles.label, { color: theme.textSecondary, paddingTop: 14 }]}>{t('lists.note')}</Text>
                 <TextInput
                   value={draft.notes}
                   onChangeText={(v) => set({ notes: v })}
@@ -389,63 +327,36 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                   placeholder="—"
                   placeholderTextColor={theme.textSecondary}
                   style={[styles.input, { color: theme.text }]}
-                  accessibilityLabel={t("lists.note")}
+                  accessibilityLabel={t('lists.note')}
                 />
               </View>
               <View style={[styles.row, line]}>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>
-                  {t("lists.reminder")}
-                </Text>
-                <Pressable
-                  style={{ flex: 1 }}
-                  onPress={pickReminder}
-                  disabled={!draft.reminderEnabled}
-                  accessibilityRole="button"
-                >
+                <Text style={[styles.label, { color: theme.textSecondary }]}>{t('lists.reminder')}</Text>
+                <Pressable style={{ flex: 1, alignSelf: 'stretch', justifyContent: 'center' }} onPress={pickReminder} disabled={!draft.reminderEnabled} accessibilityRole="button">
                   <Text
                     style={[
                       styles.value,
                       {
-                        color: draft.reminderEnabled
-                          ? theme.text
-                          : theme.textSecondary,
+                        color: draft.reminderEnabled ? theme.text : theme.textSecondary,
                       },
                     ]}
                   >
-                    {draft.reminderEnabled && draft.reminderAt
-                      ? whenText(draft.reminderAt, new Date(), t, language)
-                      : "—"}
+                    {draft.reminderEnabled && draft.reminderAt ? whenText(draft.reminderAt, new Date(), t, language) : '—'}
                   </Text>
                 </Pressable>
                 <Switch
                   value={draft.reminderEnabled}
-                  onValueChange={(on) =>
-                    on ? pickReminder() : set({ reminderEnabled: false })
-                  }
+                  onValueChange={(on) => (on ? pickReminder() : set({ reminderEnabled: false }))}
                   trackColor={{ true: theme.primary }}
-                  accessibilityLabel={t("lists.reminder")}
+                  accessibilityLabel={t('lists.reminder')}
                 />
               </View>
-              <Pressable
-                style={[styles.row, line]}
-                onPress={() => setMoving(true)}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.label, { color: theme.textSecondary }]}>
-                  {t("lists.whereIs")}
-                </Text>
-                <Text
-                  style={[styles.value, { color: theme.text }]}
-                  numberOfLines={1}
-                >
+              <Pressable style={[styles.row, line]} onPress={() => setMoving(true)} accessibilityRole="button">
+                <Text style={[styles.label, { color: theme.textSecondary }]}>{t('lists.whereIs')}</Text>
+                <Text style={[styles.value, { color: theme.text }]} numberOfLines={1}>
                   {where}
                 </Text>
-                <Glyph
-                  name="chev"
-                  size={16}
-                  color={theme.textSecondary}
-                  strokeWidth={2.2}
-                />
+                <Glyph name="chev" size={16} color={theme.textSecondary} strokeWidth={2.2} />
               </Pressable>
             </View>
 
@@ -455,27 +366,16 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                 onPress={() => markDone(close)}
                 accessibilityRole="button"
               >
-                <Glyph
-                  name={item.purchased ? "repeat" : "check"}
-                  size={18}
-                  color="#FFFFFF"
-                  strokeWidth={2.6}
-                />
+                <Glyph name={item.purchased ? 'repeat' : 'check'} size={18} color="#FFFFFF" strokeWidth={2.6} />
                 <Text style={styles.doneText}>
-                  {item.purchased
-                    ? t("lists.putBack")
-                    : t(
-                        scope === "todo"
-                          ? "lists.markDone"
-                          : "lists.markBought",
-                      )}
+                  {item.purchased ? t('lists.putBack') : t(scope === 'todo' ? 'lists.markDone' : 'lists.markBought')}
                 </Text>
               </Pressable>
               <Pressable
                 style={[styles.bin, { backgroundColor: quiet }]}
                 onPress={() => remove(close)}
                 accessibilityRole="button"
-                accessibilityLabel={t("common.delete")}
+                accessibilityLabel={t('common.delete')}
               >
                 <Glyph name="trash" size={20} color={theme.danger} />
               </Pressable>
@@ -483,14 +383,9 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                 style={[styles.bin, { backgroundColor: quiet }]}
                 onPress={() => finish(close)}
                 accessibilityRole="button"
-                accessibilityLabel={t("common.close")}
+                accessibilityLabel={t('common.close')}
               >
-                <Glyph
-                  name="down"
-                  size={20}
-                  color={theme.text}
-                  strokeWidth={2.2}
-                />
+                <Glyph name="down" size={20} color={theme.text} strokeWidth={2.2} />
               </Pressable>
             </View>
           </ScrollView>
@@ -499,12 +394,8 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
       <TargetSheet
         visible={moving}
         scope={scope}
-        value={
-          parent ? targetOf(parent, sectionId?.parent ? sectionId : null) : null
-        }
-        onPick={(picked) =>
-          set({ category: String(picked.sectionId || picked.listId) })
-        }
+        value={parent ? targetOf(parent, sectionId?.parent ? sectionId : null) : null}
+        onPick={(picked) => set({ category: String(picked.sectionId || picked.listId) })}
         onClose={() => setMoving(false)}
       />
     </>
