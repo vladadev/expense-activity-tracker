@@ -58,7 +58,7 @@ function Chip({ text, color, background, onRemove, removeLabel, icon }) {
 
 export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNewList }) {
   const { theme } = useTheme();
-  const { t, language, formatAmount } = useSettings();
+  const { t, language, formatAmount, currency: homeCurrency } = useSettings();
   const { wishlistCategories, todoCategories } = useCategories();
   const { addItem, togglePurchased } = useWishlistItems();
   const { activeId } = useHouseholds();
@@ -76,7 +76,9 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
   const [reminder, setReminder] = useState(null);
   const [choosingTime, setChoosingTime] = useState(false);
 
-  const parsed = parseQuickAdd(text, { prices: scope !== 'todo' && !pricesOff });
+  const read = parseQuickAdd(text, { prices: scope !== 'todo' && !pricesOff });
+  // A number with no currency after it is in the app's own currency.
+  const parsed = read.price != null && !read.currency ? { ...read, currency: homeCurrency } : read;
   const hasText = parsed.title.length > 0;
   const suggestions = focused && resolved ? suggestFor(text, listItems.filter((i) => !i.purchased)) : [];
 

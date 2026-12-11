@@ -21,6 +21,7 @@ import TargetSheet from '../components/lists/TargetSheet';
 import NewListSheet from '../components/lists/NewListSheet';
 import { useHouseholds } from '../context/HouseholdContext';
 import useLastTarget from '../utils/useLastTarget';
+import useKeyboardHeight from '../utils/useKeyboardHeight';
 import { listSummary, homeGroups, soonTasks, sumOf, pickTarget, resolveTarget, targetOf } from '../utils/listModel';
 
 // The Lists tab in the redesign: every list as one row that says what is in
@@ -41,8 +42,12 @@ export default function ListsScreen({ navigation }) {
   const [creating, setCreating] = useState(false);
   const { activeId } = useHouseholds();
   const [savedTarget, setSavedTarget] = useLastTarget(activeId, scope);
-  // The toast rises above the bar, so "Dodato u …" never covers what you type.
-  useToastLift(68);
+  // The toast rises above the bar, so "Dodato u …" never covers what you
+  // type. Its usual place assumes the old, lower tab bar; the pond's wave adds
+  // about fifty points to that. With the keyboard up the tab bar is hidden and
+  // the usual place already clears the bar.
+  const keyboardUp = useKeyboardHeight() > 0;
+  useToastLift(keyboardUp ? 0 : 120);
 
   useFocusEffect(
     useCallback(() => {

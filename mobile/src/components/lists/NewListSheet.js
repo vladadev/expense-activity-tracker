@@ -35,7 +35,9 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 },
   nameInput: { flex: 1, height: 52, borderRadius: 14, paddingHorizontal: 14, fontFamily: font.bodyMedium, fontSize: 16 },
   label: { fontFamily: font.bodySemiBold, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginBottom: 18 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, marginBottom: 18 },
+  // Seven to a row whatever the width, so the fourteen make two even rows.
+  cell: { width: `${100 / 7}%`, alignItems: 'center' },
   iconCell: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   colors: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22 },
   swatch: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
@@ -129,16 +131,17 @@ export default function NewListSheet({ visible, scope, list = null, onDone, onCl
             {LIST_ICONS.map((name_) => {
               const on = shownIcon === name_;
               return (
-                <Pressable
-                  key={name_}
-                  onPress={() => setIcon(name_)}
-                  style={[styles.iconCell, { backgroundColor: on ? tint : quiet }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={name_}
-                >
-                  <Glyph name={name_} size={21} color={on ? ink : theme.textSecondary} />
-                </Pressable>
+                <View key={name_} style={styles.cell}>
+                  <Pressable
+                    onPress={() => setIcon(name_)}
+                    style={[styles.iconCell, { backgroundColor: on ? tint : quiet }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    accessibilityLabel={name_}
+                  >
+                    <Glyph name={name_} size={21} color={on ? ink : theme.textSecondary} />
+                  </Pressable>
+                </View>
               );
             })}
           </View>
