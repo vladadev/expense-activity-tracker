@@ -817,13 +817,11 @@ instead.
 
 ### As built
 
-- **Server, four new fields, held back.** A list keeps `icon`, `color` and
-  `sortBy` (as added, or by price); an item keeps `purchasedBy`. The old app
-  ignores them. The commit (`0f59d30`) is on `main` locally but not pushed,
-  because a push of `backend/` goes live on Render in a minute; until he says
-  yes, a picked icon and colour fall back to the guessed ones after the
-  server answers, "by price" does not stick, and "Kupljeno" rows show the
-  time without a name.
+- **Server, four new fields, live since 11 December 2026.** A list keeps
+  `icon`, `color` and `sortBy` (as added, or by price); an item keeps
+  `purchasedBy`. The old app ignores them. Pushed with his yes ("posalji sve
+  na github/render"), and checked after Render deployed: a picked icon and
+  colour survive a restart, and "Kupljeno" shows the buyer's name.
 - **Without a picked colour**, a list is coloured by how old it is among the
   others, not by where it sits — carrying a list to the top first repainted
   it and every list it passed.
@@ -853,11 +851,20 @@ instead.
   dropping one into a section. It is owed before the redesign replaces the
   real app.
 - **Tested** on the emulator in the "Test domacinstvo" household, never in
-  "Vladimir & Tijana": adding, ticking with the grace, clearing with undo,
-  suggestions, the price chip, item details, sections, deleting a section,
-  carrying lists, a To-Do task with "Večeras 20:00" showing in "Uskoro" and
-  ticked off from there. Not tested there: "Izaberi dan" (the date and time
-  pickers), and anything that needs the new server fields.
+  "Vladimir & Tijana": adding (a price, a link, a price in euros), ticking with
+  the grace, un-ticking from "Kupljeno", clearing with undo, Enter bringing a
+  bought item back, suggestions, the price chip, item details (currency,
+  reminder by "Izaberi dan"), sections (add, rename, collapse, move an item in
+  by "Gde je", add straight into one from the bar, delete keeping the items),
+  icon and colour, "Po ceni", the buyer's name, deleting a whole list, carrying
+  lists, and To-Do tasks by "Večeras", "Sutra 09:00" and "Izaberi dan" showing
+  in "Uskoro" in time order and ticked off from there. Not tested: auto-scroll
+  while carrying a list (too few lists to scroll).
+- **Found on the last walk and fixed:** renaming a section typed after the old
+  name instead of over it (the field focused before the name arrived); the
+  reminder date sat at the top of its row; a list with one price in dinars and
+  one in dollars summed the dollars — a tie now sums the app's own currency;
+  "Obrisati listu?" said "u 1 odeljka" — it no longer counts the sections.
 
 ## The expense form as a receipt, 10 December 2026
 
