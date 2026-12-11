@@ -107,7 +107,8 @@ have meant drawing it twice.
       for whoever is looking ("Ti"), a line for each other member in join
       order, and "Ostaje vam". "Yours" is what you entered, personal and
       shared, as "Moje" in Analiza (`utils/monthByPerson.js`, tested). A
-      household of one keeps the old card. Update `01a263e4`, checked on the
+      household of one keeps the old card — a lone "Ti" line would only
+      repeat the total; he confirmed keeping it that way. Update `01a263e4`, checked on the
       emulator in "Vladimir & Tijana" by reading only; the sums add up.
 
 - [~] **Home.** The pond across the top with sun or moon, two overlapping
