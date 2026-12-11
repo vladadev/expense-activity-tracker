@@ -101,6 +101,15 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [ ] **Home month card: you and the household** (asked 11 December 2026).
+      The card shows only the household. It should also show whoever is
+      looking: their spending, their income, what is left to them. Three
+      ways drawn on the canvas, row "Početna — ti i domaćinstvo": A side by
+      side, B the household first with your share in its bar, C you first
+      with the household as a footer. All three fit with no scrolling. "Yours"
+      means expenses and income you entered, as "Moje" in Analiza. Waiting
+      for his choice; nothing built.
+
 - [~] **Home.** The pond across the top with sun or moon, two overlapping
       ranges behind a far bank, reeds leaning on the wind in the shallows at
       either edge, three layers of water, three different lily pads each
