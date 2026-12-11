@@ -337,6 +337,9 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                     style={[
                       styles.value,
                       {
+                        // Not flex: 1 here — inside this column it stretched
+                        // the text to the row's height and put it at the top.
+                        flex: 0,
                         color: draft.reminderEnabled ? theme.text : theme.textSecondary,
                       },
                     ]}

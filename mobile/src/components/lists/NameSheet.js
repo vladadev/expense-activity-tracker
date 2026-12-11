@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { font, HIT } from '../../theme/scale';
@@ -17,12 +17,15 @@ const styles = StyleSheet.create({
 export default function NameSheet({ visible, title, initial = '', placeholder, action, onSave, onClose }) {
   const { theme } = useTheme();
   const [name, setName] = useState(initial);
+  const [open, setOpen] = useState(visible);
 
-  useEffect(() => {
+  // Set the name while rendering the opening, not in an effect after it: the
+  // field focuses as it mounts, and "select all on focus" found it still
+  // empty, so a rename typed after the old name instead of over it.
+  if (visible !== open) {
+    setOpen(visible);
     if (visible) setName(initial);
-    // Only on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible]);
+  }
 
   const clean = name.trim();
   const ok = clean.length > 0 && clean !== initial.trim();
