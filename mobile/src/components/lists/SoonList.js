@@ -25,6 +25,8 @@ export function whenText(date, now, t, language) {
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const startOfDayAfter = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+  const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date >= startOfYesterday && date < startOfToday) return t('lists.yesterdayAt', { time: formatTime(date) });
   if (date >= startOfToday && date < startOfTomorrow) return t('lists.todayAt', { time: formatTime(date) });
   if (date >= startOfTomorrow && date < startOfDayAfter) return t('lists.tomorrowAt', { time: formatTime(date) });
   return formatShortDateTime(date, language);
