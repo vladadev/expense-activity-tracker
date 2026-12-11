@@ -530,9 +530,10 @@ feel like the calendar, not like a different app.
       copy rather than live figures.
 - [ ] **From Money**: savings, and the transactions list that sits under the
       figures.
-- [ ] **From Lists**: a folder and its items. Superseded by the rethink
-      proposed 11 December ("Lists rethought" below): no folder screen,
-      a list with sections, and an item sheet instead of the item form.
+- [x] **From Lists**: a folder and its items. Replaced by the rethink
+      ("Lists rethought" below), built 11 December: no folder screen, a list
+      with sections, an item sheet instead of the item form. Owed before the
+      move to the real app: carrying an item (reorder, or into a section).
 - [ ] **From the gear**: settings, the household, the activity log.
 - [ ] **Reached from anywhere**: notifications.
 - [ ] **Before the app**: the login screen, which is the first thing anyone
@@ -765,15 +766,17 @@ database to Frankfurt would save roughly 150 ms on every request the app makes.
 Render cannot move a service in place, so it means a new service and a
 switch-over.
 
-## Lists rethought — proposal, 11 December 2026
+## Lists rethought — built, 11 December 2026
 
 His report: nobody feels like adding to a list, because it looks like too much
 work; and the subfolders are the worst of it — they blend into the screen, it
 is not clear when you are inside one or what is in it. Both halves, wish list
 and To-Do. Drawn on the canvas as "Liste — novi predlog, dodir po dodir" and
 "Liste — namirnice, To-Do i uređivanje": an overview board and nine screens,
-each with every tap numbered on the phone and explained beside it. **Not
-built; waiting for his decision.**
+each with every tap numbered on the phone and explained beside it. He said
+"Pravi ga"; built the same day in Pond (test) from
+`docs/superpowers/plans/2026-12-11-lists-rethink.md`. What differs from the
+drawing, and what was decided on the way, is under "As built" below.
 
 What the proposal changes, and why:
 
@@ -811,6 +814,43 @@ What the proposal changes, and why:
 Open until he decides: whether price-from-the-last-number misfires often
 enough on names like "Tiganj 28" to want a currency word ("3200 din")
 instead.
+
+### As built
+
+- **Server, four new fields, held back.** A list keeps `icon`, `color` and
+  `sortBy` (as added, or by price); an item keeps `purchasedBy`. The old app
+  ignores them. The commit (`0f59d30`) is on `main` locally but not pushed,
+  because a push of `backend/` goes live on Render in a minute; until he says
+  yes, a picked icon and colour fall back to the guessed ones after the
+  server answers, "by price" does not stick, and "Kupljeno" rows show the
+  time without a name.
+- **Without a picked colour**, a list is coloured by how old it is among the
+  others, not by where it sits — carrying a list to the top first repainted
+  it and every list it passed.
+- **Typing.** A bare trailing number takes the app's currency from Settings;
+  × on the price chip keeps the number in the name. Suggestions come from
+  what this phone has seen on the list, kept on the phone (a reinstall starts
+  them over); a suggestion that is already bought brings that item back.
+- **Ticking** waits one second before the row moves to "Kupljeno", so a
+  second tap takes it back. "Obriši kupljeno" waits five with "Vrati".
+- **Item details** save the fields that changed in one call when the sheet
+  goes; "Kupljeno" from there sends the tick in the same call. Who added it
+  and who bought it are shown as the name only — Serbian needs a gender for
+  "Kupio/Kupila" and the app does not know it.
+- **Sections** are made from ⋯ → "Dodaj odeljak"; a long press on a section
+  gives rename, move up or down (only where there is room) and delete, which
+  keeps the items on the list. Items move between sections through "Gde je".
+- **Lists on the home** are carried into a new order by a long press, with
+  no handle on the row (board 1 has none).
+- **Not built: carrying an item.** Neither reordering items by hand nor
+  dropping one into a section. It is owed before the redesign replaces the
+  real app.
+- **Tested** on the emulator in the "Test domacinstvo" household, never in
+  "Vladimir & Tijana": adding, ticking with the grace, clearing with undo,
+  suggestions, the price chip, item details, sections, deleting a section,
+  carrying lists, a To-Do task with "Večeras 20:00" showing in "Uskoro" and
+  ticked off from there. Not tested there: "Izaberi dan" (the date and time
+  pickers), and anything that needs the new server fields.
 
 ## The expense form as a receipt, 10 December 2026
 
