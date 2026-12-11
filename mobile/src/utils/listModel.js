@@ -47,11 +47,12 @@ export function sortOpen(items, sortBy) {
 
 // Wish-list prices are estimates in whatever currency the shop used. The sum
 // is of the currency most of them are in; the rest are left out rather than
-// converted at a rate the app does not have.
-export function sumOf(items) {
+// converted at a rate the app does not have. On a tie, or whenever any item is
+// in it, the app's own currency is the one summed.
+export function sumOf(items, preferred) {
   const priced = items.filter((i) => !i.purchased && i.price != null && i.currency);
   if (priced.length === 0) return null;
-  const currency = leadingCurrency([priced]);
+  const currency = leadingCurrency([priced], preferred);
   const amount = priced.filter((i) => i.currency === currency).reduce((total, i) => total + Number(i.price), 0);
   return { amount, currency };
 }
@@ -60,11 +61,11 @@ function itemsIn(categoryId, items) {
   return items.filter((i) => same(i.category, categoryId));
 }
 
-export function sectionsOf(list, categories, items, sortBy = 'manual') {
+export function sectionsOf(list, categories, items, sortBy = 'manual', preferred) {
   const parts = [{ category: list, name: null }, ...childrenOf(categories, list._id).map((c) => ({ category: c, name: c.name }))];
   return parts.map(({ category, name }) => {
     const open = sortOpen(itemsIn(category._id, items).filter((i) => !i.purchased), sortBy);
-    return { id: String(category._id), name, open, count: open.length, sum: sumOf(open) };
+    return { id: String(category._id), name, open, count: open.length, sum: sumOf(open, preferred) };
   });
 }
 
@@ -75,17 +76,17 @@ export function boughtOf(list, categories, items) {
     .sort((a, b) => new Date(b.purchasedAt || 0) - new Date(a.purchasedAt || 0));
 }
 
-export function listSummary(list, categories, items, { previewCount = 3 } = {}) {
+export function listSummary(list, categories, items, { previewCount = 3, preferred } = {}) {
   const ids = new Set(subtreeIds(categories, list._id));
   const all = items.filter((i) => ids.has(String(i.category)));
   const done = all.filter((i) => i.purchased).length;
-  const openInOrder = sectionsOf(list, categories, items).flatMap((s) => s.open);
+  const openInOrder = sectionsOf(list, categories, items, 'manual', preferred).flatMap((s) => s.open);
   const total = all.length;
   return {
     open: openInOrder.length,
     done,
     total,
-    sum: sumOf(openInOrder),
+    sum: sumOf(openInOrder, preferred),
     preview: openInOrder.slice(0, previewCount).map((i) => i.title),
     more: Math.max(0, openInOrder.length - previewCount),
     progress: total ? done / total : 0,

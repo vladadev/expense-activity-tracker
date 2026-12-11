@@ -111,7 +111,7 @@ function createStyles(theme) {
 }
 
 export default function ListScreen({ navigation, route }) {
-  const { t } = useSettings();
+  const { t, currency: homeCurrency } = useSettings();
   const { theme } = useTheme();
   const toast = useToast();
   const { count: queuedWrites } = useOfflineQueue();
@@ -176,9 +176,9 @@ export default function ListScreen({ navigation, route }) {
 
   const visible = useMemo(() => items.filter((i) => !hidden.has(i._id)), [items, hidden]);
   const sortBy = list?.sortBy || 'manual';
-  const sections = useMemo(() => (list ? sectionsOf(list, categories, visible, sortBy) : []), [list, categories, visible, sortBy]);
+  const sections = useMemo(() => (list ? sectionsOf(list, categories, visible, sortBy, homeCurrency) : []), [list, categories, visible, sortBy, homeCurrency]);
   const bought = useMemo(() => (list ? boughtOf(list, categories, visible) : []), [list, categories, visible]);
-  const summary = useMemo(() => (list ? listSummary(list, categories, visible) : null), [list, categories, visible]);
+  const summary = useMemo(() => (list ? listSummary(list, categories, visible, { preferred: homeCurrency }) : null), [list, categories, visible, homeCurrency]);
 
   // Whatever arrives while the list is open glows for a moment, so the eye
   // finds where it went. Everything there on opening is simply there.

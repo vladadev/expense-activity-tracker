@@ -102,6 +102,22 @@ describe('sumOf', () => {
   it('skips bought items', () => {
     expect(sumOf([drzac])).toBeNull();
   });
+
+  it('sums the app’s own currency when it ties with another', () => {
+    const sofa = { _id: 's', title: 'Sofa', price: 30000, currency: 'RSD' };
+    const stolica = { _id: 'c', title: 'Stolica', price: 25, currency: 'USD' };
+    expect(sumOf([stolica, sofa], 'RSD')).toEqual({ amount: 30000, currency: 'RSD' });
+  });
+
+  it('passes the app’s currency down to sections and list summaries', () => {
+    const list = { _id: 'L', name: 'Setnja' };
+    const both = [
+      { _id: 'c', title: 'Stolica', price: 25, currency: 'USD', category: 'L' },
+      { _id: 's', title: 'Sofa', price: 30000, currency: 'RSD', category: 'L' },
+    ];
+    expect(listSummary(list, [list], both, { preferred: 'RSD' }).sum).toEqual({ amount: 30000, currency: 'RSD' });
+    expect(sectionsOf(list, [list], both, 'manual', 'RSD')[0].sum).toEqual({ amount: 30000, currency: 'RSD' });
+  });
 });
 
 describe('listSummary', () => {

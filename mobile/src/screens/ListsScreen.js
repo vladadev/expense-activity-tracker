@@ -31,7 +31,7 @@ import { listSummary, homeGroups, soonTasks, sumOf, pickTarget, resolveTarget, t
 // sections once a list is opened (ListScreen); here they only count.
 
 export default function ListsScreen({ navigation }) {
-  const { t } = useSettings();
+  const { t, currency: homeCurrency } = useSettings();
   const { theme } = useTheme();
   const toast = useToast();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -76,15 +76,15 @@ export default function ListsScreen({ navigation }) {
   });
   const summaries = useMemo(() => {
     const out = {};
-    for (const list of lists) out[list._id] = listSummary(list, categories, items);
+    for (const list of lists) out[list._id] = listSummary(list, categories, items, { preferred: homeCurrency });
     return out;
-  }, [lists, categories, items]);
+  }, [lists, categories, items, homeCurrency]);
 
   const now = new Date();
   const soon = scope === 'todo' ? soonTasks(todoCategories, items, now) : [];
   const ids = new Set(categories.map((c) => String(c._id)));
   const openHere = items.filter((i) => !i.purchased && ids.has(String(i.category)));
-  const total = scope === 'wishlist' ? sumOf(openHere) : null;
+  const total = scope === 'wishlist' ? sumOf(openHere, homeCurrency) : null;
   const dueToday = soon.filter((s) => s.urgent).length;
 
   const showSkeleton = useDeferredSkeleton(!loaded && lists.length === 0);
