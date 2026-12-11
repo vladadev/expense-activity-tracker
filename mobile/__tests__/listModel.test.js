@@ -212,8 +212,15 @@ describe('listLook', () => {
     expect(listColor({ ...namirnice, color: '#8B5CF6' }, [stan, namirnice])).toBe('#8B5CF6');
   });
 
-  it('otherwise colours by position among the lists', () => {
-    expect(listColor(namirnice, [stan, namirnice])).toBe(CATEGORY_PALETTE[1]);
+  it('otherwise colours by the order the lists were made in', () => {
+    // 'nam' sorts before 'stan', as an older ObjectId sorts before a newer one.
+    expect(listColor(namirnice, [stan, namirnice])).toBe(CATEGORY_PALETTE[0]);
+    expect(listColor(stan, [stan, namirnice])).toBe(CATEGORY_PALETTE[1]);
+  });
+
+  it('keeps a list’s colour when the lists are carried into a new order', () => {
+    expect(listColor(stan, [namirnice, stan])).toBe(listColor(stan, [stan, namirnice]));
+    expect(listColor(namirnice, [namirnice, stan])).toBe(listColor(namirnice, [stan, namirnice]));
   });
 
   it('draws a picked icon, a guessed one, or the initials', () => {
