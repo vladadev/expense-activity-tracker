@@ -109,6 +109,14 @@ JWT and scopes its query to it. It is the security boundary that matters most,
 and it lives inside each route rather than as a box of its own — which is
 exactly why the backend tests spend most of their effort on it.
 
+**Reminders are pushed by the server, not the phone** (`utils/reminders.js`).
+Once a minute it finds plans and open tasks whose reminder time has passed and
+sends an Expo push, with sound, to every active member of that household —
+found through memberships, so a second household's reminders arrive too (until
+11 December 2026 only each account's first household counted). Each account
+keeps one push token, from whichever app registered last: the real app or
+Pond (test). A task is never ticked off by its reminder.
+
 **Who may act where is remembered for a minute** (`utils/authCache.js`). The
 user and membership lookups in `middleware/auth.js` used to run on every
 request; the answers are now kept in the server's memory, and any write to a

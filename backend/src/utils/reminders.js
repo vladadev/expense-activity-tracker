@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const Event = require('../models/Event');
 const WishlistItem = require('../models/WishlistItem');
 const User = require('../models/User');
+const Membership = require('../models/Membership');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 // Keep undelivered reminders queued by FCM for up to 4 weeks so a phone that
@@ -24,7 +25,7 @@ async function sendExpoPush(token, title, body) {
 }
 
 // Runs every minute, checks for due reminders that haven't been sent yet.
-async function checkReminders() {
+async function checkReminders({ send = sendExpoPush } = {}) {
   const now = new Date();
   const dueFilter = { reminderEnabled: true, reminderSent: false, reminderAt: { $lte: now } };
   const [dueEvents, dueTasks] = await Promise.all([
@@ -44,16 +45,24 @@ async function checkReminders() {
   // must never cross between them — sending to every registered device would
   // push one couple's plans onto a stranger's phone.
   const householdIds = [...new Set(due.map(({ doc }) => String(doc.household)).filter(Boolean))];
+  //
+  // Members come from memberships, not from the user's own household field:
+  // that field is only the first household an account had, so a task in a
+  // second one (made later, or joined) used to reach nobody.
+  const memberships = await Membership.find({ household: { $in: householdIds }, status: 'active' }).select('user household');
   const users = await User.find({
-    household: { $in: householdIds },
+    _id: { $in: [...new Set(memberships.map((m) => String(m.user)))] },
     expoPushToken: { $nin: [null, ''] },
-  }).select('household expoPushToken');
+  }).select('expoPushToken');
+  const tokenOf = new Map(users.map((u) => [String(u._id), u.expoPushToken]));
 
   const tokensByHousehold = {};
-  for (const u of users) {
-    const key = String(u.household);
+  for (const m of memberships) {
+    const token = tokenOf.get(String(m.user));
+    if (!token) continue;
+    const key = String(m.household);
     if (!tokensByHousehold[key]) tokensByHousehold[key] = [];
-    tokensByHousehold[key].push(u.expoPushToken);
+    if (!tokensByHousehold[key].includes(token)) tokensByHousehold[key].push(token);
   }
 
   for (const { doc, title, body } of due) {
@@ -68,7 +77,7 @@ async function checkReminders() {
     let delivered = 0;
     for (const token of tokens) {
       try {
-        await sendExpoPush(token, title, body);
+        await send(token, title, body);
         delivered++;
       } catch (err) {
         console.error(`Failed to send push for ${doc._id}:`, err.message);
