@@ -19,7 +19,7 @@ const styles = StyleSheet.create({
 // things in it, how many are waiting and — on the wish list — roughly what
 // they cost. The whole row opens the list.
 
-export default function ListRow({ list, lists, summary, scope, onPress, onLongPress, last }) {
+export default function ListRow({ list, lists, summary, scope, onPress, onLongPress, onPressOut, last }) {
   const { theme } = useTheme();
   const { t } = useSettings();
   const preview = summary.preview.join(', ');
@@ -27,6 +27,7 @@ export default function ListRow({ list, lists, summary, scope, onPress, onLongPr
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      onPressOut={onPressOut}
       delayLongPress={300}
       style={({ pressed }) => [
         styles.row,

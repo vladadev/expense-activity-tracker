@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Animated } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSettings } from '../context/SettingsContext';
 import { useCategories } from '../context/CategoriesContext';
@@ -19,6 +19,7 @@ import SoonList from '../components/lists/SoonList';
 import QuickAddBar from '../components/lists/QuickAddBar';
 import TargetSheet from '../components/lists/TargetSheet';
 import NewListSheet from '../components/lists/NewListSheet';
+import useDragReorder from '../components/lists/useDragReorder';
 import { useHouseholds } from '../context/HouseholdContext';
 import useLastTarget from '../utils/useLastTarget';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
@@ -34,7 +35,7 @@ export default function ListsScreen({ navigation }) {
   const { theme } = useTheme();
   const toast = useToast();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { wishlistCategories, todoCategories, refresh: refreshCategories } = useCategories();
+  const { wishlistCategories, todoCategories, refresh: refreshCategories, reorderCategories } = useCategories();
   const { items, loaded, refresh: refreshItems, togglePurchased, staleAt } = useWishlistItems();
   const [scope, setScope] = useState('wishlist');
   const [showFinished, setShowFinished] = useState(false);
@@ -52,7 +53,7 @@ export default function ListsScreen({ navigation }) {
   useFocusEffect(
     useCallback(() => {
       refreshItems();
-    }, [refreshItems])
+    }, [refreshItems]),
   );
   useOnQueueFlushed(() => {
     refreshItems();
@@ -60,11 +61,19 @@ export default function ListsScreen({ navigation }) {
   });
 
   const categories = scope === 'wishlist' ? wishlistCategories : todoCategories;
-  const lists = useMemo(
-    () => categories.filter((c) => !c.parent).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
-    [categories]
-  );
+  const lists = useMemo(() => categories.filter((c) => !c.parent).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)), [categories]);
   const { active, finished } = useMemo(() => homeGroups(lists, categories, items), [lists, categories, items]);
+
+  // Only the lists still in use can be carried; the finished ones follow them
+  // in the order they already had, so every list keeps an order of its own.
+  const drag = useDragReorder({
+    ids: active.map((l) => l._id),
+    onDrop: (ids) =>
+      reorderCategories(scope, [...ids, ...finished.map((l) => l._id)]).catch((err) => {
+        if (!err?.queued) toast.error(t('toast.saveFailed'));
+        throw err;
+      }),
+  });
   const summaries = useMemo(() => {
     const out = {};
     for (const list of lists) out[list._id] = listSummary(list, categories, items);
@@ -105,18 +114,28 @@ export default function ListsScreen({ navigation }) {
     togglePurchased(item).catch(() => toast.error(t('toast.saveFailed')));
   }
 
-  function rowsOf(group) {
-    return group.map((list, i) => (
-      <ListRow
-        key={list._id}
-        list={list}
-        lists={lists}
-        summary={summaries[list._id]}
-        scope={scope}
-        last={i === group.length - 1}
-        onPress={() => openList(list)}
-      />
-    ));
+  function rowsOf(group, { draggable = false } = {}) {
+    return group.map((list, i) => {
+      const row = (
+        <ListRow
+          list={list}
+          lists={lists}
+          summary={summaries[list._id]}
+          scope={scope}
+          last={i === group.length - 1}
+          onPress={() => openList(list)}
+          onLongPress={draggable ? () => drag.pickUp(list._id) : undefined}
+          onPressOut={draggable ? drag.letGo : undefined}
+        />
+      );
+      if (!draggable) return <View key={list._id}>{row}</View>;
+      const { style, ...handlers } = drag.rowProps(list._id);
+      return (
+        <Animated.View key={list._id} {...handlers} style={[style, drag.activeId === list._id && styles.lifted]}>
+          {row}
+        </Animated.View>
+      );
+    });
   }
 
   return (
@@ -149,86 +168,82 @@ export default function ListsScreen({ navigation }) {
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {lists.length > 0 && (
-            <View style={styles.summary}>
-              {scope === 'wishlist' ? (
-                <Text style={styles.summaryText}>
-                  <Text style={styles.summaryCount}>{openHere.length}</Text>
-                  {` ${t('lists.thingsWaiting', { count: openHere.length })}`}
-                  {total && (
-                    <>
-                      {' · '}
-                      <Money value={total.amount} currency={total.currency} prefix="≈ " style={styles.summaryText} />
-                    </>
-                  )}
-                </Text>
-              ) : (
-                <Text style={styles.summaryText}>
-                  <Text style={styles.summaryCount}>{openHere.length}</Text>
-                  {` ${t('lists.tasksWord', { count: openHere.length })}`}
-                  {dueToday > 0 && <Text style={{ color: theme.danger }}>{` · ${t('lists.summaryToday', { count: dueToday })}`}</Text>}
-                </Text>
+        <View style={{ flex: 1 }} {...drag.boxProps}>
+          <ScrollView {...drag.scrollProps} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            {lists.length > 0 && (
+              <View style={styles.summary}>
+                {scope === 'wishlist' ? (
+                  <Text style={styles.summaryText}>
+                    <Text style={styles.summaryCount}>{openHere.length}</Text>
+                    {` ${t('lists.thingsWaiting', { count: openHere.length })}`}
+                    {total && (
+                      <>
+                        {' · '}
+                        <Money value={total.amount} currency={total.currency} prefix="≈ " style={styles.summaryText} />
+                      </>
+                    )}
+                  </Text>
+                ) : (
+                  <Text style={styles.summaryText}>
+                    <Text style={styles.summaryCount}>{openHere.length}</Text>
+                    {` ${t('lists.tasksWord', { count: openHere.length })}`}
+                    {dueToday > 0 && <Text style={{ color: theme.danger }}>{` · ${t('lists.summaryToday', { count: dueToday })}`}</Text>}
+                  </Text>
+                )}
+              </View>
+            )}
+
+            {scope === 'todo' && <SoonList tasks={soon} now={now} onToggle={toggle} onPress={(item) => openListOf(item)} />}
+            {scope === 'todo' && soon.length > 0 && active.length > 0 && (
+              <View style={styles.groupHead}>
+                <Text style={styles.groupHeading}>{t('lists.listsHeading')}</Text>
+                <Text style={styles.groupCount}>{active.length}</Text>
+              </View>
+            )}
+
+            {showSkeleton ? (
+              <View style={styles.card}>
+                {[0, 1, 2, 3].map((i) => (
+                  <View key={i} style={styles.skeletonRow}>
+                    <SkeletonBlock width={42} height={42} radius={21} y={i * 70} />
+                    <View style={{ flex: 1, gap: 8 }}>
+                      <SkeletonBlock width={120} height={14} y={i * 70 + 1} />
+                      <SkeletonBlock width={190} height={11} y={i * 70 + 2} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : lists.length === 0 && loaded ? (
+              <Text style={styles.empty}>{t(scope === 'todo' ? 'lists.noTodoLists' : 'lists.noLists')}</Text>
+            ) : active.length > 0 ? (
+              <View style={[styles.card, drag.activeId && { overflow: 'visible' }]}>{rowsOf(active, { draggable: true })}</View>
+            ) : null}
+
+            <View style={styles.footRow}>
+              <Pressable
+                style={({ pressed }) => [styles.newList, pressed && { opacity: 0.7 }]}
+                onPress={newList}
+                accessibilityRole="button"
+              >
+                <Glyph name="plus" size={18} color={theme.primary} strokeWidth={2.2} />
+                <Text style={styles.newListText}>{t('lists.newList')}</Text>
+              </Pressable>
+              {finished.length > 0 && (
+                <Pressable
+                  style={({ pressed }) => [styles.finished, pressed && { opacity: 0.7 }]}
+                  onPress={() => setShowFinished((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showFinished }}
+                >
+                  <Text style={styles.finishedText}>{t('lists.finished', { count: finished.length })}</Text>
+                  <Glyph name={showFinished ? 'down' : 'chev'} size={15} color={theme.textSecondary} strokeWidth={2.2} />
+                </Pressable>
               )}
             </View>
-          )}
-
-          {scope === 'todo' && <SoonList tasks={soon} now={now} onToggle={toggle} onPress={(item) => openListOf(item)} />}
-          {scope === 'todo' && soon.length > 0 && active.length > 0 && (
-            <View style={styles.groupHead}>
-              <Text style={styles.groupHeading}>{t('lists.listsHeading')}</Text>
-              <Text style={styles.groupCount}>{active.length}</Text>
-            </View>
-          )}
-
-          {showSkeleton ? (
-            <View style={styles.card}>
-              {[0, 1, 2, 3].map((i) => (
-                <View key={i} style={styles.skeletonRow}>
-                  <SkeletonBlock width={42} height={42} radius={21} y={i * 70} />
-                  <View style={{ flex: 1, gap: 8 }}>
-                    <SkeletonBlock width={120} height={14} y={i * 70 + 1} />
-                    <SkeletonBlock width={190} height={11} y={i * 70 + 2} />
-                  </View>
-                </View>
-              ))}
-            </View>
-          ) : lists.length === 0 && loaded ? (
-            <Text style={styles.empty}>{t(scope === 'todo' ? 'lists.noTodoLists' : 'lists.noLists')}</Text>
-          ) : active.length > 0 ? (
-            <View style={styles.card}>{rowsOf(active)}</View>
-          ) : null}
-
-          <View style={styles.footRow}>
-            <Pressable
-              style={({ pressed }) => [styles.newList, pressed && { opacity: 0.7 }]}
-              onPress={newList}
-              accessibilityRole="button"
-            >
-              <Glyph name="plus" size={18} color={theme.primary} strokeWidth={2.2} />
-              <Text style={styles.newListText}>{t('lists.newList')}</Text>
-            </Pressable>
-            {finished.length > 0 && (
-              <Pressable
-                style={({ pressed }) => [styles.finished, pressed && { opacity: 0.7 }]}
-                onPress={() => setShowFinished((v) => !v)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showFinished }}
-              >
-                <Text style={styles.finishedText}>{t('lists.finished', { count: finished.length })}</Text>
-                <Glyph name={showFinished ? 'down' : 'chev'} size={15} color={theme.textSecondary} strokeWidth={2.2} />
-              </Pressable>
-            )}
-          </View>
-          {showFinished && finished.length > 0 && <View style={[styles.card, { marginTop: 10 }]}>{rowsOf(finished)}</View>}
-        </ScrollView>
-        <QuickAddBar
-          scope={scope}
-          target={target}
-          onPickTarget={() => setPickingTarget(true)}
-          onOpen={openTarget}
-          onNewList={newList}
-        />
+            {showFinished && finished.length > 0 && <View style={[styles.card, { marginTop: 10 }]}>{rowsOf(finished)}</View>}
+          </ScrollView>
+        </View>
+        <QuickAddBar scope={scope} target={target} onPickTarget={() => setPickingTarget(true)} onOpen={openTarget} onNewList={newList} />
       </View>
       <TargetSheet
         visible={pickingTarget}
@@ -277,6 +292,16 @@ function createStyles(theme) {
     groupHeading: { fontFamily: font.display, fontSize: 15, color: theme.text },
     groupCount: { fontFamily: font.body, fontSize: 13, color: theme.textSecondary },
     card: { backgroundColor: theme.surface, borderRadius: 18, overflow: 'hidden' },
+    // The row in hand gets the card's own colour and corners, so the rows it
+    // passes over do not show through it.
+    lifted: {
+      backgroundColor: theme.surface,
+      borderRadius: 14,
+      shadowColor: '#000',
+      shadowOpacity: 0.25,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+    },
     skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 70, paddingHorizontal: 12 },
     empty: { ...type.body, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.xl, paddingHorizontal: space.lg },
     footRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
