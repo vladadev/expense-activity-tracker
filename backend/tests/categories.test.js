@@ -267,3 +267,82 @@ describe('deleting folders', () => {
     assert.equal(items.body.items.length, 0);
   });
 });
+
+describe('list look', () => {
+  async function makeList(token, body) {
+    return api('/api/categories', { method: 'POST', body: { scope: 'wishlist', ...body } }, token);
+  }
+
+  test('a list is created with an icon and a colour', async () => {
+    const { token } = await createUser('LookCreate');
+    const res = await makeList(token, { name: 'Namirnice', icon: 'basket', color: '#10B981' });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.category.icon, 'basket');
+    assert.equal(res.body.category.color, '#10B981');
+    assert.equal(res.body.category.sortBy, 'manual');
+  });
+
+  test('icon, colour and sort can be changed on their own', async () => {
+    const { token } = await createUser('LookChange');
+    const list = (await makeList(token, { name: 'Za stan' })).body.category;
+    assert.equal(list.icon, null);
+    assert.equal(list.color, null);
+
+    const sorted = await api('/api/categories/' + list._id, { method: 'PUT', body: { sortBy: 'price' } }, token);
+    assert.equal(sorted.status, 200);
+    assert.equal(sorted.body.category.sortBy, 'price');
+    assert.equal(sorted.body.category.name, 'Za stan');
+
+    const look = await api('/api/categories/' + list._id, { method: 'PUT', body: { icon: 'home', color: '#8B5CF6' } }, token);
+    assert.equal(look.status, 200);
+    assert.equal(look.body.category.icon, 'home');
+    assert.equal(look.body.category.color, '#8B5CF6');
+    assert.equal(look.body.category.sortBy, 'price');
+  });
+
+  test('a bad colour, icon or sort is refused', async () => {
+    const { token } = await createUser('LookBad');
+    const list = (await makeList(token, { name: 'Odeca' })).body.category;
+    for (const body of [{ color: 'red' }, { sortBy: 'random' }, { icon: 'Not An Icon!' }]) {
+      const res = await api('/api/categories/' + list._id, { method: 'PUT', body }, token);
+      assert.equal(res.status, 400, JSON.stringify(body));
+    }
+    const created = await makeList(token, { name: 'Pokloni', color: '#12' });
+    assert.equal(created.status, 400);
+  });
+
+  test('icon and colour can be cleared', async () => {
+    const { token } = await createUser('LookClear');
+    const list = (await makeList(token, { name: 'Temu', icon: 'shirt', color: '#EF4444' })).body.category;
+    const res = await api('/api/categories/' + list._id, { method: 'PUT', body: { icon: null, color: null } }, token);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.category.icon, null);
+    assert.equal(res.body.category.color, null);
+  });
+});
+
+describe('who bought it', () => {
+  test('ticking an item off records who did it', async () => {
+    const { token, user } = await createUser('BoughtBy');
+    const folder = await makeFolder(token, 'Kupovina');
+    const item = await addItem(token, folder._id, 'Mleko');
+
+    const res = await api('/api/wishlist/items/' + item._id, { method: 'PUT', body: { purchased: true } }, token);
+    assert.equal(res.status, 200);
+    assert.equal(String(res.body.item.purchasedBy), String(user.id));
+
+    const list = await api('/api/wishlist/items?category=' + folder._id, {}, token);
+    assert.equal(list.body.items[0].purchasedBy.name, user.name);
+  });
+
+  test('unticking clears it', async () => {
+    const { token } = await createUser('BoughtUndo');
+    const folder = await makeFolder(token, 'Kupovina');
+    const item = await addItem(token, folder._id, 'Hleb');
+    await api('/api/wishlist/items/' + item._id, { method: 'PUT', body: { purchased: true } }, token);
+
+    const res = await api('/api/wishlist/items/' + item._id, { method: 'PUT', body: { purchased: false } }, token);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.item.purchasedBy, null);
+  });
+});

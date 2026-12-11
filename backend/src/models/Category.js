@@ -16,6 +16,13 @@ const categorySchema = new mongoose.Schema(
     parent: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', default: null },
     // Manual sort position among sibling folders.
     order: { type: Number, default: 0 },
+    // How a list looks and sorts in the redesigned Lists tab. Stored here, not
+    // on a phone, so both people see the same list in the same colour. The
+    // icon is a drawing key the app knows ("basket", "home"); null means the
+    // app guesses one from the name, as it does for expense categories.
+    icon: { type: String, default: null },
+    color: { type: String, default: null },
+    sortBy: { type: String, enum: ['manual', 'price'], default: 'manual' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true }

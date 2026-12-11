@@ -16,7 +16,10 @@ router.get('/items', async (req, res) => {
   const { category } = req.query;
   const query = { household: req.householdId };
   if (category) query.category = category;
-  const items = await WishlistItem.find(query).populate('addedBy', 'name').sort({ order: 1, createdAt: -1 });
+  const items = await WishlistItem.find(query)
+    .populate('addedBy', 'name')
+    .populate('purchasedBy', 'name')
+    .sort({ order: 1, createdAt: -1 });
   res.json({ items });
 });
 
@@ -98,9 +101,11 @@ router.put('/items/:id', async (req, res) => {
     item.purchased = purchased;
     if (purchased) {
       item.purchasedAt = new Date();
+      item.purchasedBy = req.userId;
     } else {
       // Un-checking puts the item back at the end of the unpurchased list.
       item.purchasedAt = null;
+      item.purchasedBy = null;
       const last = await WishlistItem.findOne({ household: req.householdId, category: item.category, purchased: false })
         .sort({ order: -1 })
         .select('order');

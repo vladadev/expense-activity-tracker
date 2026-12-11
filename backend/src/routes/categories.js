@@ -24,6 +24,20 @@ async function collectDescendants(householdId, rootId) {
   return found;
 }
 
+// The look of a list. Checked here so a typo in the app cannot store
+// something the screens would fail to draw.
+const ICON_RE = /^[a-z]{2,12}$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const SORTS = ['manual', 'price'];
+
+// Returns an error message, or null when every look field present is valid.
+function lookError({ icon, color, sortBy }) {
+  if (icon != null && !ICON_RE.test(icon)) return 'icon must be a short lowercase key';
+  if (color != null && !COLOR_RE.test(color)) return 'color must be a #RRGGBB hex value';
+  if (sortBy !== undefined && !SORTS.includes(sortBy)) return `sortBy must be one of ${SORTS.join(', ')}`;
+  return null;
+}
+
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
@@ -58,9 +72,11 @@ router.put('/reorder', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { name, scope, parent } = req.body;
+  const { name, scope, parent, icon, color } = req.body;
   if (!name || !scope) return res.status(400).json({ error: 'name and scope are required' });
   if (!SCOPES.includes(scope)) return res.status(400).json({ error: `scope must be one of ${SCOPES.join(', ')}` });
+  const badLook = lookError({ icon, color });
+  if (badLook) return res.status(400).json({ error: badLook });
 
   // Subfolders exist only for list-type scopes (wishlist/todo).
   let parentId = null;
@@ -83,6 +99,8 @@ router.post('/', async (req, res) => {
     scope,
     parent: parentId,
     order: (lastSibling?.order ?? -1) + 1,
+    icon: icon ?? null,
+    color: color ?? null,
     createdBy: req.userId,
   });
 
@@ -103,10 +121,14 @@ router.post('/', async (req, res) => {
 // to move a subfolder back out to the root.
 router.put('/:id', async (req, res) => {
   const { name, parent } = req.body;
-  const movingParent = Object.prototype.hasOwnProperty.call(req.body, 'parent');
-  if (name === undefined && !movingParent) {
-    return res.status(400).json({ error: 'name or parent is required' });
+  const has = (key) => Object.prototype.hasOwnProperty.call(req.body, key);
+  const movingParent = has('parent');
+  const lookKeys = ['icon', 'color', 'sortBy'].filter(has);
+  if (name === undefined && !movingParent && lookKeys.length === 0) {
+    return res.status(400).json({ error: 'name, parent, icon, color or sortBy is required' });
   }
+  const badLook = lookError(req.body);
+  if (badLook) return res.status(400).json({ error: badLook });
   if (name !== undefined && !String(name).trim()) {
     return res.status(400).json({ error: 'name is required' });
   }
@@ -172,6 +194,7 @@ router.put('/:id', async (req, res) => {
       .select('order');
     category.order = (lastSibling?.order ?? -1) + 1;
   }
+  for (const key of lookKeys) category[key] = req.body[key] ?? null;
   await category.save();
 
   logAction({

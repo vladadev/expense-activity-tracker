@@ -14,6 +14,8 @@ const wishlistItemSchema = new mongoose.Schema(
     purchased: { type: Boolean, default: false },
     // When the item was checked off — purchased items sort newest-first.
     purchasedAt: { type: Date, default: null },
+    // Who checked it off, shown under "Kupljeno". Cleared when unchecked.
+    purchasedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Manual sort position among unpurchased items in the same folder.
     order: { type: Number, default: 0 },
     // Optional push reminder, same mechanics as Event reminders. Mainly for
