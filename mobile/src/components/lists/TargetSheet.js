@@ -56,7 +56,9 @@ const styles = StyleSheet.create({
 // things wait in each, the current choice in green. Picking one is where the
 // bar adds from now on.
 
-export default function TargetSheet({ visible, scope, value, onPick, onNewList, onClose, only = null }) {
+// `title` and `hint` change when this is not the bar's choice — moving one
+// item says "Gde je" and nothing about the bar remembering it.
+export default function TargetSheet({ visible, scope, value, onPick, onNewList, onClose, only = null, title = null, hint }) {
   const { theme } = useTheme();
   const { t } = useSettings();
   const { wishlistCategories, todoCategories } = useCategories();
@@ -90,8 +92,8 @@ export default function TargetSheet({ visible, scope, value, onPick, onNewList, 
       {(close) => (
         <>
           <View style={styles.head}>
-            <Text style={[styles.title, { color: theme.text }]}>{t('lists.whereTo')}</Text>
-            <Text style={[styles.sub, { color: theme.textSecondary }]}>{t('lists.whereToHint')}</Text>
+            <Text style={[styles.title, { color: theme.text }]}>{title ?? t('lists.whereTo')}</Text>
+            {hint !== null && <Text style={[styles.sub, { color: theme.textSecondary }]}>{hint ?? t('lists.whereToHint')}</Text>}
           </View>
           <ScrollView style={{ flexGrow: 0, flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             <View style={[styles.card, { backgroundColor: theme.surface }]}>
@@ -150,11 +152,11 @@ export default function TargetSheet({ visible, scope, value, onPick, onNewList, 
                 );
               })}
             </View>
-            {!only && (
+            {!only && onNewList && (
               <Pressable
                 onPress={() => {
                   close();
-                  onNewList?.();
+                  onNewList();
                 }}
                 style={[styles.newList, { borderColor: theme.isDark ? theme.border : '#CFCBC0' }]}
                 accessibilityRole="button"

@@ -341,6 +341,9 @@ export default function ListScreen({ navigation, route }) {
     else if (naming?.kind === 'renameSection') renameCategory(naming.section._id, scope, name).catch(failed);
   }
 
+  const sectionSiblings = list ? childrenOf(categories, list._id) : [];
+  const sectionMenuAt = sectionMenu ? sectionSiblings.findIndex((c) => String(c._id) === String(sectionMenu._id)) : -1;
+
   function pickFromSectionMenu(key) {
     const section = sectionMenu;
     if (!section) return;
@@ -551,8 +554,10 @@ export default function ListScreen({ navigation, route }) {
         title={sectionMenu?.name}
         actions={[
           { key: 'rename', icon: 'pencil', label: t('lists.renameSection') },
-          { key: 'up', icon: 'sort', label: t('lists.moveUp') },
-          { key: 'down', icon: 'sort', label: t('lists.moveDown') },
+          ...(sectionMenuAt > 0 ? [{ key: 'up', icon: 'sort', label: t('lists.moveUp') }] : []),
+          ...(sectionMenuAt >= 0 && sectionMenuAt < sectionSiblings.length - 1
+            ? [{ key: 'down', icon: 'sort', label: t('lists.moveDown') }]
+            : []),
           {
             key: 'delete',
             icon: 'trash',

@@ -397,6 +397,8 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
         value={parent ? targetOf(parent, sectionId?.parent ? sectionId : null) : null}
         onPick={(picked) => set({ category: String(picked.sectionId || picked.listId) })}
         onClose={() => setMoving(false)}
+        title={t('lists.whereIs')}
+        hint={null}
       />
     </>
   );
