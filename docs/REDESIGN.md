@@ -101,6 +101,16 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [ ] **The plan form, redesigned** (asked 11 December 2026). He found it
+      unclear at first sight, with the same loose chips the expense form had.
+      Three ways drawn on the canvas, row "Forma za plan — redizajn": A the
+      expense form's paper receipt (title, DAN, SAT, VRSTA grid, ZVONO), B a
+      wall-calendar leaf with the day large, C the plan read as a sentence
+      with tappable parts. All give plan kinds an icon and colour and make the
+      reminder one tap (when it starts / an hour before / the day before /
+      custom). Everything maps onto the fields a plan already has; no server
+      change. Waiting for his choice; nothing built.
+
 - [x] **Add a plan without the calendar** (11 December 2026). He chose A
       and the agenda button. Home has "+ Trošak" (wider, filled) and "Plan"
       (outlined) side by side; the agenda list has a "Nov plan" button bottom
