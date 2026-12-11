@@ -9,7 +9,8 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useHouseholds } from '../context/HouseholdContext';
-import { usePersonColor } from '../context/PersonColorsContext';
+import { usePersonColor, useHouseholdPeople } from '../context/PersonColorsContext';
+import { monthByPerson } from '../utils/monthByPerson';
 import PondScene from '../components/pond/PondScene';
 import { ON_WATER, ON_WATER_HALO, useStatusBarOnWater } from '../components/pond/onWater';
 import Frog from '../components/pond/Frog';
@@ -67,6 +68,7 @@ export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
   const { activeId } = useHouseholds();
   const personColor = usePersonColor();
+  const people = useHouseholdPeople();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -76,6 +78,8 @@ export default function HomeScreen({ navigation }) {
 
   const [spent, setSpent] = useState(0);
   const [earned, setEarned] = useState(0);
+  // The month's records themselves, for the split by person under the total.
+  const [records, setRecords] = useState({ expenses: [], income: [] });
   const [today, setToday] = useState([]);
   const [tomorrow, setTomorrow] = useState([]);
   const [currency, setCurrency] = useState('RSD');
@@ -108,6 +112,7 @@ export default function HomeScreen({ navigation }) {
       setCurrency(shown);
       setSpent(sumIn(expenses));
       setEarned(sumIn(monthIncome));
+      setRecords({ expenses, income: monthIncome });
 
       const byTime = (a, b) => (a.startTime || '').localeCompare(b.startTime || '');
       setToday([...(todayRes.data.events || [])].sort(byTime));
@@ -150,6 +155,12 @@ export default function HomeScreen({ navigation }) {
   }, [sceneHeight]);
   const remaining = earned - spent;
   const ratio = earned > 0 ? Math.min(1, spent / earned) : 0;
+  // Under the total: whoever is looking, then the others. Empty in a household
+  // of one, where the card stays as it was.
+  const persons = useMemo(
+    () => monthByPerson({ expenses: records.expenses, income: records.income, people, viewerId: user?.id ?? user?._id, currency }),
+    [records, people, user, currency]
+  );
 
   return (
     <View style={styles.screen}>
@@ -225,10 +236,41 @@ export default function HomeScreen({ navigation }) {
               <Text style={styles.sublabel}>
                 {t('home.spentOf')} <Text style={styles.strong}>{formatPlain(earned)}</Text>
               </Text>
-              <View style={styles.track}>
-                <View style={[styles.fill, { width: `${Math.round(ratio * 100)}%` }]} />
+              <View style={[styles.track, persons.length > 0 && styles.trackSplit]}>
+                {persons.length > 0 ? (
+                  // Each person's spending as their share of the household's
+                  // income, side by side, in their own colour.
+                  persons.map((p) =>
+                    p.spent > 0 && earned > 0 ? (
+                      <View
+                        key={p.id}
+                        style={[styles.segment, { width: `${Math.min(100, (p.spent / earned) * 100)}%`, backgroundColor: personColor(p.name) }]}
+                      />
+                    ) : null
+                  )
+                ) : (
+                  <View style={[styles.fill, { width: `${Math.round(ratio * 100)}%` }]} />
+                )}
               </View>
-              <Text style={[styles.sublabel, { marginTop: space.sm }]}>
+              {persons.length > 0 && (
+                <View style={styles.persons}>
+                  {persons.map((p) => (
+                    <View key={p.id} style={styles.person}>
+                      <View style={[styles.personDot, { backgroundColor: personColor(p.name) }]} />
+                      <Text style={styles.personLine} numberOfLines={1}>
+                        <Text style={styles.personName}>{p.isViewer ? t('home.you') : p.name}</Text>
+                        {'  '}
+                        <Text style={styles.strong}>{formatPlain(p.spent)}</Text>
+                        <Text style={styles.sublabel}> {t('home.ofIncome', { amount: formatPlain(p.earned) })}</Text>
+                      </Text>
+                      <Text style={styles.personLeft} numberOfLines={1}>
+                        {t(p.left >= 0 ? 'home.personLeft' : 'home.personOver', { amount: formatPlain(Math.abs(p.left)) })}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+              <Text style={[styles.sublabel, { marginTop: persons.length > 0 ? space.sm + 4 : space.sm }]}>
                 {remaining >= 0 ? t('home.remaining') : t('home.over')}{' '}
                 <Text style={styles.strong}>{formatPlain(Math.abs(remaining))}</Text>
               </Text>
@@ -321,6 +363,14 @@ function createStyles(theme) {
     hero: { ...type.amountLarge, fontSize: 40, color: theme.text },
     track: { height: 8, borderRadius: 4, backgroundColor: theme.border, marginTop: space.md - 2, overflow: 'hidden' },
     fill: { height: 8, borderRadius: 4, backgroundColor: theme.primary },
+    trackSplit: { flexDirection: 'row', gap: 2 },
+    segment: { height: 8 },
+    persons: { marginTop: space.md - 2, paddingTop: space.sm + 2, borderTopWidth: 1, borderTopColor: theme.border, gap: space.sm - 1 },
+    person: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+    personDot: { width: 8, height: 8, borderRadius: 4 },
+    personLine: { flex: 1, ...type.secondary, lineHeight: 20, color: theme.textSecondary },
+    personName: { ...type.bodyStrong, fontSize: 13, color: theme.text },
+    personLeft: { ...type.secondary, lineHeight: 20, color: theme.textSecondary },
     sectionHead: { flexDirection: 'row', alignItems: 'baseline' },
     section: { ...type.section, color: theme.text },
     link: { ...type.secondary, color: theme.primary },

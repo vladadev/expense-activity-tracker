@@ -101,14 +101,14 @@ have meant drawing it twice.
 
 ## Next, in this order
 
-- [ ] **Home month card: you and the household** (asked 11 December 2026).
-      The card shows only the household. It should also show whoever is
-      looking: their spending, their income, what is left to them. Three
-      ways drawn on the canvas, row "Početna — ti i domaćinstvo": A side by
-      side, B the household first with your share in its bar, C you first
-      with the household as a footer. All three fit with no scrolling. "Yours"
-      means expenses and income you entered, as "Moje" in Analiza. Waiting
-      for his choice; nothing built.
+- [x] **Home month card: you and the household** (11 December 2026). He
+      chose B and asked for the other person under you: the household total
+      as before, the bar split by person in each one's colour, then a line
+      for whoever is looking ("Ti"), a line for each other member in join
+      order, and "Ostaje vam". "Yours" is what you entered, personal and
+      shared, as "Moje" in Analiza (`utils/monthByPerson.js`, tested). A
+      household of one keeps the old card. Update `01a263e4`, checked on the
+      emulator in "Vladimir & Tijana" by reading only; the sums add up.
 
 - [~] **Home.** The pond across the top with sun or moon, two overlapping
       ranges behind a far bank, reeds leaning on the wind in the shallows at

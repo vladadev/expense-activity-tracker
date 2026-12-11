@@ -58,6 +58,12 @@ export function usePersonColor() {
   return useCallback((name) => colorFor(name, order), [order]);
 }
 
+// The household's current members, in the order they joined.
+export function useHouseholdPeople() {
+  const ctx = useContext(PersonColorsContext);
+  return ctx?.people || [];
+}
+
 // A person reference as records carry it — populated ({ _id, name }) or a bare
 // id — turned into a name, or '' when the person is not known here.
 export function usePersonName() {
