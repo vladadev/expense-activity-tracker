@@ -842,6 +842,13 @@ instead.
   keeps the items on the list. Items move between sections through "Gde je".
 - **Lists on the home** are carried into a new order by a long press, with
   no handle on the row (board 1 has none).
+- **Offline, two things wait for the connection** (from the final review):
+  deleting a section, because the offline queue drops a write the server
+  refuses and goes on, so the delete could arrive before a move and take the
+  item with it; and adding to a list made offline, which the server would
+  refuse under its stand-in id. Both say so instead of failing quietly.
+- **Enter after a bare name** brings back the bought item of that name, as
+  tapping the suggestion does, rather than adding a second one.
 - **Not built: carrying an item.** Neither reordering items by hand nor
   dropping one into a section. It is owed before the redesign replaces the
   real app.
