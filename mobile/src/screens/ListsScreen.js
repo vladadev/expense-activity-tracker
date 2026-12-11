@@ -18,9 +18,10 @@ import ListRow from '../components/lists/ListRow';
 import SoonList from '../components/lists/SoonList';
 import QuickAddBar from '../components/lists/QuickAddBar';
 import TargetSheet from '../components/lists/TargetSheet';
+import NewListSheet from '../components/lists/NewListSheet';
 import { useHouseholds } from '../context/HouseholdContext';
 import useLastTarget from '../utils/useLastTarget';
-import { listSummary, homeGroups, soonTasks, sumOf, pickTarget, resolveTarget } from '../utils/listModel';
+import { listSummary, homeGroups, soonTasks, sumOf, pickTarget, resolveTarget, targetOf } from '../utils/listModel';
 
 // The Lists tab in the redesign: every list as one row that says what is in
 // it, "Uskoro" on top of To-Do, and — from the next step on — a bar at the
@@ -37,6 +38,7 @@ export default function ListsScreen({ navigation }) {
   const [scope, setScope] = useState('wishlist');
   const [showFinished, setShowFinished] = useState(false);
   const [pickingTarget, setPickingTarget] = useState(false);
+  const [creating, setCreating] = useState(false);
   const { activeId } = useHouseholds();
   const [savedTarget, setSavedTarget] = useLastTarget(activeId, scope);
   // The toast rises above the bar, so "Dodato u …" never covers what you type.
@@ -80,7 +82,14 @@ export default function ListsScreen({ navigation }) {
   }
 
   function newList() {
-    // The sheet for a new list arrives with the list menus.
+    setCreating(true);
+  }
+
+  // A new list becomes where the bar adds, and opens.
+  function created(list) {
+    if (!list?._id || String(list._id).startsWith('temp-')) return;
+    setSavedTarget(targetOf(list));
+    openList(list);
   }
 
   function openList(list) {
@@ -224,6 +233,7 @@ export default function ListsScreen({ navigation }) {
         onNewList={newList}
         onClose={() => setPickingTarget(false)}
       />
+      <NewListSheet visible={creating} scope={scope} onDone={created} onClose={() => setCreating(false)} />
     </Screen>
   );
 
