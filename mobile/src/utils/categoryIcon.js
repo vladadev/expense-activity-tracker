@@ -29,9 +29,9 @@ const RULES = [
   ['baby', ['deca', 'dete', 'decu', 'beba', 'bebe', 'vrtic', 'kid', 'child', 'baby']],
   ['home', ['kuc', 'stan', 'namestaj', 'home', 'house']],
   ['case', ['putovanj', 'odmor', 'letovanj', 'zimovanj', 'travel', 'trip', 'vacation', 'hotel']],
-  ['gift', ['poklon', 'rodjendan', 'gift', 'birthday', 'slav']],
+  ['gift', ['poklon', 'rodjendan', 'gift', 'birthday', 'slav', 'proslav', 'zurk', 'party']],
   ['palette', ['hobi', 'hobby']],
-  ['pill', ['apotek', 'lek', 'zdravlj', 'doktor', 'pharm', 'health', 'medic']],
+  ['pill', ['apotek', 'lek', 'zdravlj', 'doktor', 'zubar', 'stomatolog', 'pharm', 'health', 'medic', 'dentist']],
   ['card', ['provizij', 'bank', 'kartic', 'fee', 'kamat']],
   ['scissors', ['lepot', 'nega', 'frizer', 'kozmetik', 'beauty', 'hair', 'salon']],
   ['cap', ['obrazovanj', 'edukacij', 'skol', 'kurs', 'fakultet', 'educa', 'school', 'course']],
@@ -40,6 +40,7 @@ const RULES = [
   ['book', ['knjig', 'book']],
   ['leaf', ['vrt', 'biljk', 'cvec', 'garden', 'plant']],
   ['ticket', ['bioskop', 'pozorist', 'koncert', 'ulaznic', 'cinema', 'movie', 'concert', 'ticket']],
+  ['bell', ['podsetn', 'remind']],
   ['dots', ['ostal', 'razno', 'other', 'misc']],
 ];
 
@@ -55,8 +56,13 @@ function words(name) {
   return plainText(name).split(/[^a-z0-9]+/).filter(Boolean);
 }
 
+// Whole words only: "Plan" is a plan, "Planinarenje" is not.
+const EXACT = { plan: 'calendar', planovi: 'calendar', plans: 'calendar', sastanak: 'calendar', meeting: 'calendar' };
+
 export function categoryIcon(name) {
   const ws = words(name);
+  const exact = ws.map((w) => EXACT[w]).find(Boolean);
+  if (exact) return exact;
   for (const [icon, stems] of RULES) {
     if (ws.some((w) => stems.some((stem) => w.startsWith(stem)))) return icon;
   }

@@ -101,15 +101,22 @@ have meant drawing it twice.
 
 ## Next, in this order
 
-- [ ] **The plan form, redesigned** (asked 11 December 2026). He found it
-      unclear at first sight, with the same loose chips the expense form had.
-      Three ways drawn on the canvas, row "Forma za plan — redizajn": A the
-      expense form's paper receipt (title, DAN, SAT, VRSTA grid, ZVONO), B a
-      wall-calendar leaf with the day large, C the plan read as a sentence
-      with tappable parts. All give plan kinds an icon and colour and make the
-      reminder one tap (when it starts / an hour before / the day before /
-      custom). Everything maps onto the fields a plan already has; no server
-      change. Waiting for his choice; nothing built.
+- [x] **The plan form, redesigned** (11 December 2026). He chose B, the
+      calendar leaf. `components/plan/CalendarLeaf.js`: the month on a band,
+      the day large, the weekday and "danas / sutra / za N dana" under it;
+      arrows step a day, the leaf opens the picker. A paper card holds the
+      title, the time (Ceo dan · Ujutru 09:00 · Uveče 19:00 · Vreme…) and the
+      reminder (Bez · Kad počne · Sat ranije · Dan ranije · Drugo…), with the
+      exact ringing time written under it; a preset follows the plan's day and
+      time when they change (`utils/planForm.js`, tested). An all-day plan
+      counts as starting at 09:00 for reminders. Kinds wear an icon and colour
+      like expense categories: up to five in a row, else four and "Još N"
+      opening the category sheet; "Plan" draws a calendar, "Podsetnik" a bell.
+      Gated by IS_DESIGN: the real app keeps the old form. Update
+      `01a2642e`, checked on the emulator at night in Test domacinstvo: a plan
+      for tomorrow at 19:00 ringing an hour before saved, reopened with every
+      choice lit, then deleted. Not checked: the day theme, the "Drugo…"
+      picker, the kinds sheet (the test household has four kinds).
 
 - [x] **Add a plan without the calendar** (11 December 2026). He chose A
       and the agenda button. Home has "+ Trošak" (wider, filled) and "Plan"

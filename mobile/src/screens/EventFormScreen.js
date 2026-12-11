@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Alert, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Alert, Platform, TextInput, ScrollView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
@@ -18,7 +18,21 @@ import TextField from '../components/form/TextField';
 import ChipGroup from '../components/form/ChipGroup';
 import SwitchRow from '../components/form/SwitchRow';
 import useFormSubmit from '../components/form/useFormSubmit';
-import { space, radius, type, HIT } from '../theme/scale';
+import { space, radius, type, font, HIT } from '../theme/scale';
+import { IS_DESIGN } from '../theme/variant';
+import CalendarLeaf from '../components/plan/CalendarLeaf';
+import Chip from '../components/plan/Chip';
+import CategoryTile, { Glyph } from '../components/category/CategoryTile';
+import CategorySheet from '../components/category/CategorySheet';
+import { paperColor } from '../components/receipt/Receipt';
+import { categoryShades } from '../utils/categoryColor';
+import { visibleCategories } from '../utils/categoryUsage';
+import { TIME_PRESETS, reminderFor, reminderPresetOf, shiftDay } from '../utils/planForm';
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 export default function EventFormScreen({ route, navigation }) {
   const { eventId } = route.params;
@@ -50,6 +64,17 @@ export default function EventFormScreen({ route, navigation }) {
   // mode="datetime" on Android crashes, so we show date then time in sequence.
   const [pickerStep, setPickerStep] = useState(null); // null | 'date' | 'time'
   const [loading, setLoading] = useState(isEditing);
+  // Which one-tap reminder is lit: 'start' | 'hour' | 'day', or 'custom' for a
+  // time picked by hand. A preset follows the plan when its day or time moves.
+  const [remindPreset, setRemindPreset] = useState('day');
+  const [kindsOpen, setKindsOpen] = useState(false);
+  useEffect(() => {
+    if (reminderEnabled && remindPreset !== 'custom') setReminderAt(reminderFor(date, startTime, remindPreset));
+  }, [date, startTime, reminderEnabled, remindPreset]);
+  function pickReminder(preset) {
+    setRemindPreset(preset);
+    setReminderEnabled(true);
+  }
 
   useEffect(() => {
     if (!isEditing) return;
@@ -61,7 +86,10 @@ export default function EventFormScreen({ route, navigation }) {
       setStartTime(e.startTime || null);
       if (e.date) setDate(String(e.date).slice(0, 10));
       setReminderEnabled(e.reminderEnabled);
-      if (e.reminderAt) setReminderAt(new Date(e.reminderAt));
+      if (e.reminderAt) {
+        setReminderAt(new Date(e.reminderAt));
+        setRemindPreset(reminderPresetOf(String(e.date).slice(0, 10), e.startTime || null, e.reminderAt));
+      }
       setLoading(false);
     });
   }, [isEditing, eventId]);
@@ -138,20 +166,250 @@ export default function EventFormScreen({ route, navigation }) {
       saveLabel={isEditing ? t('eventForm.saveChanges') : t('eventForm.add')}
       savingLabel={t('eventForm.saving')}
     >
-      {/* Which day this plan is for. The form is opened from a chosen day in
+      {IS_DESIGN ? (
+        <>
+          <CalendarLeaf date={date} today={todayKey()} onShift={(n) => setDate(shiftDay(date, n))} onPick={() => setShowDayPicker(true)} />
+
+          <View style={styles.paper}>
+            <Text style={styles.caption}>{t('planForm.what')}</Text>
+            <TextInput
+              ref={titleRef}
+              value={title}
+              onChangeText={(v) => {
+                setTitle(v);
+                if (titleError) setTitleError('');
+              }}
+              placeholder={t('planForm.titlePlaceholder')}
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.titleInput, !!titleError && { borderBottomColor: theme.danger }]}
+              returnKeyType="done"
+              accessibilityLabel={t('eventForm.titleLabel')}
+            />
+            {!!titleError && <Text style={styles.error}>{titleError}</Text>}
+
+            <View style={styles.optRow}>
+              <Glyph name="clock" size={18} color={theme.textSecondary} />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Chip label={t('eventForm.allDay')} on={!startTime} onPress={() => setStartTime(null)} />
+                <Chip
+                  label={t('planForm.morning')}
+                  on={startTime === TIME_PRESETS.morning}
+                  onPress={() => setStartTime(TIME_PRESETS.morning)}
+                />
+                <Chip
+                  label={t('planForm.evening')}
+                  on={startTime === TIME_PRESETS.evening}
+                  onPress={() => setStartTime(TIME_PRESETS.evening)}
+                />
+                <Chip
+                  label={
+                    startTime && startTime !== TIME_PRESETS.morning && startTime !== TIME_PRESETS.evening
+                      ? startTime
+                      : t('planForm.pickTime')
+                  }
+                  on={!!startTime && startTime !== TIME_PRESETS.morning && startTime !== TIME_PRESETS.evening}
+                  onPress={() => setShowTimePicker(true)}
+                />
+              </ScrollView>
+            </View>
+            <View style={[styles.optRow, styles.optRowLast]}>
+              <Glyph name="bell" size={18} color={theme.textSecondary} />
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+                keyboardShouldPersistTaps="handled"
+              >
+                <Chip label={t('planForm.remindNone')} on={!reminderEnabled} onPress={() => setReminderEnabled(false)} />
+                <Chip
+                  label={t('planForm.remindStart')}
+                  on={reminderEnabled && remindPreset === 'start'}
+                  onPress={() => pickReminder('start')}
+                />
+                <Chip
+                  label={t('planForm.remindHour')}
+                  on={reminderEnabled && remindPreset === 'hour'}
+                  onPress={() => pickReminder('hour')}
+                />
+                <Chip label={t('planForm.remindDay')} on={reminderEnabled && remindPreset === 'day'} onPress={() => pickReminder('day')} />
+                <Chip
+                  label={t('planForm.remindCustom')}
+                  on={reminderEnabled && remindPreset === 'custom'}
+                  onPress={() => {
+                    setReminderEnabled(true);
+                    setPickerStep(Platform.OS === 'ios' ? 'datetime' : 'date');
+                  }}
+                />
+              </ScrollView>
+            </View>
+            {/* The moment it will ring, in words, so a preset is never a guess. */}
+            <Text style={styles.rings}>
+              {reminderEnabled ? t('planForm.rings', { when: formatShortDateTime(reminderAt, language) }) : t('planForm.noReminder')}
+            </Text>
+          </View>
+
+          <Text style={styles.kindLabel}>{t('planForm.kind')}</Text>
+          {(() => {
+            const names = eventCategories.map((c) => c.name);
+            const { shown, more } = visibleCategories(names, type, 5);
+            return (
+              <View style={styles.kinds}>
+                {shown.map((name) => {
+                  const on = name === type;
+                  const { base } = categoryShades(name, eventCategories, theme.isDark);
+                  return (
+                    <Pressable
+                      key={name}
+                      onPress={() => setType(name)}
+                      style={styles.kind}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={name}
+                    >
+                      <View style={[styles.kindRing, { borderColor: on ? base : 'transparent' }]}>
+                        <CategoryTile name={name} categories={eventCategories} size={48} solid={on} />
+                      </View>
+                      <Text style={[styles.kindName, on && styles.kindNameOn]} numberOfLines={1}>
+                        {name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                {more > 0 && (
+                  <Pressable onPress={() => setKindsOpen(true)} style={styles.kind} accessibilityRole="button">
+                    <View style={[styles.kindRing, { borderColor: 'transparent' }]}>
+                      <View style={styles.kindMore}>
+                        <Glyph name="grid" size={20} color={theme.textSecondary} />
+                      </View>
+                    </View>
+                    <Text style={styles.kindName}>{t('planForm.more', { count: more })}</Text>
+                  </Pressable>
+                )}
+                <CategorySheet
+                  visible={kindsOpen}
+                  names={names}
+                  categories={eventCategories}
+                  frequent={shown}
+                  value={type}
+                  onPick={setType}
+                  onClose={() => setKindsOpen(false)}
+                  onManage={() => {
+                    setKindsOpen(false);
+                    navigation.navigate('ManageCategories', { initialTab: 'event' });
+                  }}
+                />
+              </View>
+            );
+          })()}
+
+          <TextField
+            label={t('eventForm.notes')}
+            placeholder={t('eventForm.notesPlaceholder')}
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+          />
+        </>
+      ) : (
+        <>
+          {/* Which day this plan is for. The form is opened from a chosen day in
           the calendar, the agenda or a day's detail, and used to say nothing
           about it: adding from 6 December gave no sign of the date anywhere. */}
-      <Pressable
-        style={styles.dayRow}
-        onPress={() => setShowDayPicker(true)}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`${formatLongDate(date, language)}, ${t('eventForm.changeDay')}`}
-      >
-        <Ionicons name="calendar-outline" size={16} color={theme.primary} />
-        <Text style={styles.dayText}>{formatLongDate(date, language)}</Text>
-        <Ionicons name="chevron-down" size={14} color={theme.primary} />
-      </Pressable>
+          <Pressable
+            style={styles.dayRow}
+            onPress={() => setShowDayPicker(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`${formatLongDate(date, language)}, ${t('eventForm.changeDay')}`}
+          >
+            <Ionicons name="calendar-outline" size={16} color={theme.primary} />
+            <Text style={styles.dayText}>{formatLongDate(date, language)}</Text>
+            <Ionicons name="chevron-down" size={14} color={theme.primary} />
+          </Pressable>
+
+          <TextField
+            ref={titleRef}
+            label={t('eventForm.titleLabel')}
+            placeholder={t('eventForm.titlePlaceholder')}
+            value={title}
+            onChangeText={setTitle}
+            onClearError={() => titleError && setTitleError('')}
+            error={titleError}
+            returnKeyType="next"
+          />
+
+          {/* All day, or at a time. Two halves of one answer, so they are one
+          control rather than a toggle with a field hiding behind it. */}
+          <Field label={t('eventForm.time')}>
+            <View style={styles.timeRow}>
+              <Pressable
+                style={[styles.timeOption, !startTime && styles.timeOptionOn]}
+                onPress={() => setStartTime(null)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !startTime }}
+              >
+                <Ionicons name="sunny-outline" size={16} color={!startTime ? '#fff' : theme.textSecondary} />
+                <Text style={[styles.timeText, !startTime && styles.timeTextOn]}>{t('eventForm.allDay')}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.timeOption, !!startTime && styles.timeOptionOn]}
+                onPress={() => setShowTimePicker(true)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: !!startTime }}
+              >
+                <Ionicons name="time-outline" size={16} color={startTime ? '#fff' : theme.textSecondary} />
+                <Text style={[styles.timeText, !!startTime && styles.timeTextOn]}>{startTime || t('eventForm.pickTime')}</Text>
+              </Pressable>
+            </View>
+          </Field>
+
+          <ChipGroup
+            label={t('eventForm.category')}
+            options={eventCategories.map((c) => ({ key: c.name, label: c.name }))}
+            value={type}
+            onPick={setType}
+            footer={
+              <Pressable
+                onPress={() => navigation.navigate('ManageCategories', { initialTab: 'event' })}
+                style={styles.manage}
+                accessibilityRole="button"
+              >
+                <Text style={styles.manageText}>{t('expenseForm.manageCategories')}</Text>
+              </Pressable>
+            }
+          />
+
+          <TextField
+            label={t('eventForm.notes')}
+            placeholder={t('eventForm.notesPlaceholder')}
+            value={notes}
+            onChangeText={setNotes}
+            multiline
+          />
+
+          <SwitchRow label={t('eventForm.reminder')} value={reminderEnabled} onValueChange={setReminderEnabled} />
+
+          {reminderEnabled && (
+            <Field>
+              <Pressable
+                style={styles.reminderRow}
+                onPress={() => setPickerStep(Platform.OS === 'ios' ? 'datetime' : 'date')}
+                accessibilityRole="button"
+              >
+                <Ionicons name="alarm-outline" size={19} color={theme.textSecondary} />
+                <Text style={styles.reminderText}>{formatShortDateTime(reminderAt, language)}</Text>
+                <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
+              </Pressable>
+            </Field>
+          )}
+        </>
+      )}
+
       {showDayPicker && (
         <DateTimePicker
           value={new Date(date + 'T12:00:00')}
@@ -168,45 +426,6 @@ export default function EventFormScreen({ route, navigation }) {
           }}
         />
       )}
-
-      <TextField
-        ref={titleRef}
-        label={t('eventForm.titleLabel')}
-        placeholder={t('eventForm.titlePlaceholder')}
-        value={title}
-        onChangeText={setTitle}
-        onClearError={() => titleError && setTitleError('')}
-        error={titleError}
-        returnKeyType="next"
-      />
-
-      {/* All day, or at a time. Two halves of one answer, so they are one
-          control rather than a toggle with a field hiding behind it. */}
-      <Field label={t('eventForm.time')}>
-        <View style={styles.timeRow}>
-          <Pressable
-            style={[styles.timeOption, !startTime && styles.timeOptionOn]}
-            onPress={() => setStartTime(null)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !startTime }}
-          >
-            <Ionicons name="sunny-outline" size={16} color={!startTime ? '#fff' : theme.textSecondary} />
-            <Text style={[styles.timeText, !startTime && styles.timeTextOn]}>{t('eventForm.allDay')}</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.timeOption, !!startTime && styles.timeOptionOn]}
-            onPress={() => setShowTimePicker(true)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: !!startTime }}
-          >
-            <Ionicons name="time-outline" size={16} color={startTime ? '#fff' : theme.textSecondary} />
-            <Text style={[styles.timeText, !!startTime && styles.timeTextOn]}>
-              {startTime || t('eventForm.pickTime')}
-            </Text>
-          </Pressable>
-        </View>
-      </Field>
-
       {showTimePicker && (
         <DateTimePicker
           value={(() => {
@@ -231,47 +450,6 @@ export default function EventFormScreen({ route, navigation }) {
           }}
         />
       )}
-
-      <ChipGroup
-        label={t('eventForm.category')}
-        options={eventCategories.map((c) => ({ key: c.name, label: c.name }))}
-        value={type}
-        onPick={setType}
-        footer={
-          <Pressable
-            onPress={() => navigation.navigate('ManageCategories', { initialTab: 'event' })}
-            style={styles.manage}
-            accessibilityRole="button"
-          >
-            <Text style={styles.manageText}>{t('expenseForm.manageCategories')}</Text>
-          </Pressable>
-        }
-      />
-
-      <TextField
-        label={t('eventForm.notes')}
-        placeholder={t('eventForm.notesPlaceholder')}
-        value={notes}
-        onChangeText={setNotes}
-        multiline
-      />
-
-      <SwitchRow label={t('eventForm.reminder')} value={reminderEnabled} onValueChange={setReminderEnabled} />
-
-      {reminderEnabled && (
-        <Field>
-          <Pressable
-            style={styles.reminderRow}
-            onPress={() => setPickerStep(Platform.OS === 'ios' ? 'datetime' : 'date')}
-            accessibilityRole="button"
-          >
-            <Ionicons name="alarm-outline" size={19} color={theme.textSecondary} />
-            <Text style={styles.reminderText}>{formatShortDateTime(reminderAt, language)}</Text>
-            <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
-          </Pressable>
-        </Field>
-      )}
-
       {pickerStep && (
         <DateTimePicker
           value={reminderAt}
@@ -291,9 +469,11 @@ export default function EventFormScreen({ route, navigation }) {
               const next = new Date(reminderAt);
               next.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
               setReminderAt(next);
+              setRemindPreset('custom');
               setPickerStep('time');
             } else {
               setReminderAt(selected);
+              setRemindPreset('custom');
               setPickerStep(null);
             }
           }}
@@ -324,6 +504,53 @@ function createStyles(theme) {
       backgroundColor: theme.primaryLight,
     },
     dayText: { ...type.bodyStrong, fontSize: 14, color: theme.isDark ? theme.text : theme.primary },
+    paper: {
+      backgroundColor: paperColor(theme),
+      borderRadius: 18,
+      borderWidth: theme.isDark ? 1 : 0,
+      borderColor: theme.border,
+      paddingHorizontal: space.md,
+      paddingTop: space.sm + 6,
+      paddingBottom: space.sm + 2,
+      marginBottom: space.md,
+    },
+    caption: { fontFamily: font.monoMedium, fontSize: 11, letterSpacing: 1.4, color: theme.textSecondary },
+    titleInput: {
+      fontFamily: font.display,
+      fontSize: 22,
+      color: theme.text,
+      paddingVertical: 6,
+      borderBottomWidth: 2,
+      borderBottomColor: theme.primary,
+    },
+    error: { ...type.secondary, color: theme.danger, marginTop: 4 },
+    optRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.sm + 2,
+      minHeight: 56,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.border,
+    },
+    optRowLast: { borderBottomWidth: 0 },
+    chips: { gap: 6, paddingRight: space.sm, alignItems: 'center' },
+    rings: { ...type.secondary, fontSize: 12, color: theme.textSecondary, marginLeft: 28 },
+    kindLabel: { ...type.secondary, fontWeight: '600', color: theme.textSecondary, marginBottom: space.sm },
+    kinds: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.md },
+    kind: { width: 64, alignItems: 'center', gap: 6 },
+    kindRing: { padding: 3, borderRadius: 20, borderWidth: 2 },
+    kindMore: {
+      width: 48,
+      height: 48,
+      borderRadius: 15,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: theme.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    kindName: { ...type.secondary, fontSize: 12, color: theme.text },
+    kindNameOn: { fontWeight: '600' },
     timeRow: { flexDirection: 'row', gap: space.sm },
     timeOption: {
       flex: 1,

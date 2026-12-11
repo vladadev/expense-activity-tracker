@@ -72,6 +72,12 @@ export function formatShortDateTime(date, language) {
   return `${month} ${date.getDate()}, ${hours}:${minutes}`;
 }
 
+// The weekday alone, in lower case as it sits mid-sentence: "subota", "saturday".
+export function weekdayName(dateString, language) {
+  const d = new Date(dateString + 'T00:00:00');
+  return (DAY_NAMES[language]?.[d.getDay()] ?? DAY_NAMES.en[d.getDay()]).toLowerCase();
+}
+
 // The month's name alone, as it appears inside a sentence: "decembar", "December".
 export function monthName(monthIndex, language) {
   return MONTH_NAMES[language]?.[monthIndex] ?? MONTH_NAMES.en[monthIndex];
