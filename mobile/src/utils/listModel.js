@@ -155,3 +155,8 @@ export function pickTarget(categories, lists, saved) {
   if (resolved) return targetOf(resolved.list, resolved.section);
   return lists.length ? targetOf(lists[0]) : null;
 }
+
+// A list or section made offline wears a stand-in id until the server answers.
+export function isPendingId(id) {
+  return id != null && String(id).startsWith('temp-');
+}

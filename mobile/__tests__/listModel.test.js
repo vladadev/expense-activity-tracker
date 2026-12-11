@@ -13,6 +13,7 @@ import {
   targetLabel,
   targetOf,
   pickTarget,
+  isPendingId,
 } from '../src/utils/listModel';
 import { listColor, listGlyph } from '../src/utils/listLook';
 import { CATEGORY_PALETTE } from '../src/utils/categoryColor';
@@ -265,5 +266,16 @@ describe('pickTarget', () => {
 
   it('has no target when there are no lists', () => {
     expect(pickTarget([], [], null)).toBeNull();
+  });
+});
+
+// A list or section made offline has a stand-in id until the server answers.
+// An item sent with that id is refused on replay and dropped by the queue, so
+// the bar does not add to it until it has a real one.
+describe('isPendingId', () => {
+  it('knows a stand-in id from a real one', () => {
+    expect(isPendingId('temp-cat-3')).toBe(true);
+    expect(isPendingId('6759a1c2e4b0a1b2c3d4e5f6')).toBe(false);
+    expect(isPendingId(null)).toBe(false);
   });
 });

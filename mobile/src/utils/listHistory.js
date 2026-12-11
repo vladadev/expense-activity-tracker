@@ -84,3 +84,10 @@ export function restoreTarget(suggestion, listItems) {
   const key = keyOf(suggestion.title);
   return listItems.find((i) => i.purchased && keyOf(i.title) === key) || null;
 }
+
+// Enter after a bare name does what tapping the suggestion does. With a
+// price, a link or a reminder typed, it is a new thing and is added as one.
+export function restoreOnSubmit(parsed, reminder, listItems) {
+  if (parsed.price != null || parsed.link || reminder) return null;
+  return restoreTarget({ title: parsed.title }, listItems);
+}

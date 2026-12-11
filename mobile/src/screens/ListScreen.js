@@ -5,7 +5,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useCategories } from '../context/CategoriesContext';
 import { useWishlistItems } from '../context/WishlistItemsContext';
 import { useTheme } from '../context/ThemeContext';
-import { useOnQueueFlushed } from '../context/OfflineQueueContext';
+import { useOnQueueFlushed, useOfflineQueue } from '../context/OfflineQueueContext';
 import { space, font, tabular, HIT } from '../theme/scale';
 import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
@@ -114,11 +114,12 @@ export default function ListScreen({ navigation, route }) {
   const { t } = useSettings();
   const { theme } = useTheme();
   const toast = useToast();
+  const { count: queuedWrites } = useOfflineQueue();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const {
     wishlistCategories,
     todoCategories,
-    loaded: categoriesLoaded,
+    loading: categoriesLoading,
     refresh: refreshCategories,
     addCategory,
     renameCategory,
@@ -170,8 +171,8 @@ export default function ListScreen({ navigation, route }) {
 
   // The list was deleted (here or on the other phone): nothing to show.
   useEffect(() => {
-    if (categoriesLoaded && !list && !deleting.current) navigation.goBack();
-  }, [categoriesLoaded, list, navigation]);
+    if (!categoriesLoading && !list && !deleting.current) navigation.goBack();
+  }, [categoriesLoading, list, navigation]);
 
   const visible = useMemo(() => items.filter((i) => !hidden.has(i._id)), [items, hidden]);
   const sortBy = list?.sortBy || 'manual';
@@ -212,6 +213,9 @@ export default function ListScreen({ navigation, route }) {
       if (pendingDelete.current) {
         clearTimeout(pendingDelete.current.timer);
         for (const id of pendingDelete.current.ids) deleteItem(id).catch(() => {});
+        // Its "Vrati" belonged to this screen; left on the next one it would
+        // promise an undo it can no longer do.
+        toast.dismiss();
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -364,9 +368,10 @@ export default function ListScreen({ navigation, route }) {
         updateItem,
         deleteCategory,
         scope,
+        queueBusy: queuedWrites > 0,
       })
         .then(() => toast.success(t('lists.sectionDeleted', { name: section.name })))
-        .catch(failed);
+        .catch((err) => (err?.pending ? toast.error(t('lists.sectionWaits')) : failed(err)));
     }
   }
 

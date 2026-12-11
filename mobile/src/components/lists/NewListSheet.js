@@ -6,6 +6,7 @@ import { useCategories } from '../../context/CategoriesContext';
 import { useToast } from '../Toast';
 import { CATEGORY_PALETTE, shadesFor } from '../../utils/categoryColor';
 import { categoryIcon } from '../../utils/categoryIcon';
+import { listColor } from '../../utils/listLook';
 import { Glyph } from '../category/CategoryTile';
 import { font, HIT } from '../../theme/scale';
 import ListIcon from './ListIcon';
@@ -67,7 +68,9 @@ export default function NewListSheet({ visible, scope, list = null, onDone, onCl
     if (!visible) return;
     setName(list ? list.name : '');
     setIcon(list?.icon ?? null);
-    setColor(list?.color ?? CATEGORY_PALETTE[(list ? lists.findIndex((l) => l._id === list._id) : lists.length) % CATEGORY_PALETTE.length]);
+    // The colour the list is drawn in now, so saving only an icon does not
+    // repaint it; a new list is the newest, so it takes the next colour.
+    setColor(list ? listColor(list, lists) : CATEGORY_PALETTE[lists.length % CATEGORY_PALETTE.length]);
     setBusy(false);
     // Only on opening: what is typed afterwards is the person's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,6 +137,7 @@ export default function NewListSheet({ visible, scope, list = null, onDone, onCl
                 <View key={name_} style={styles.cell}>
                   <Pressable
                     onPress={() => setIcon(name_)}
+                    hitSlop={3}
                     style={[styles.iconCell, { backgroundColor: on ? tint : quiet }]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}

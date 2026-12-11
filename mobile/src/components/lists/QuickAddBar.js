@@ -10,8 +10,8 @@ import { useToast } from '../Toast';
 import { shadesFor } from '../../utils/categoryColor';
 import { listColor } from '../../utils/listLook';
 import { parseQuickAdd, reminderChoices } from '../../utils/quickAdd';
-import { resolveTarget, targetLabel } from '../../utils/listModel';
-import { restoreTarget } from '../../utils/listHistory';
+import { resolveTarget, targetLabel, isPendingId } from '../../utils/listModel';
+import { restoreTarget, restoreOnSubmit } from '../../utils/listHistory';
 import useListHistory from '../../utils/useListHistory';
 import { formatTime } from '../../i18n/dateFormat';
 import { Glyph } from '../category/CategoryTile';
@@ -27,7 +27,7 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: font.bodySemiBold, fontSize: 12.5, maxWidth: 190, ...tabular },
   chipX: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   suggest: { borderRadius: 16, overflow: 'hidden' },
-  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 14 },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14 },
   suggestText: { flex: 1, fontFamily: font.body, fontSize: 14.5 },
   suggestCount: { fontFamily: font.body, fontSize: 12.5, ...tabular },
   bar: { height: 54, borderRadius: 27, flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 6, gap: 4 },
@@ -108,8 +108,21 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
       onNewList?.();
       return;
     }
+    const category = resolved.section ? resolved.section._id : resolved.list._id;
+    // A list made offline is refused on replay under its stand-in id, and the
+    // queue would drop what was added to it without a word.
+    if (isPendingId(category)) {
+      toast.error(t('lists.listStillSaving'));
+      return;
+    }
+    const back = restoreOnSubmit(parsed, reminder, listItems);
+    if (back) {
+      reset();
+      announce(togglePurchased(back));
+      return;
+    }
     const payload = {
-      category: resolved.section ? resolved.section._id : resolved.list._id,
+      category,
       title: parsed.title,
       price: parsed.price,
       currency: parsed.price != null ? parsed.currency : null,
@@ -123,6 +136,10 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
 
   function pickSuggestion(suggestion) {
     if (!resolved) return;
+    if (isPendingId(resolved.section ? resolved.section._id : resolved.list._id)) {
+      toast.error(t('lists.listStillSaving'));
+      return;
+    }
     const bought = restoreTarget(suggestion, listItems);
     reset();
     if (bought) {
@@ -244,6 +261,7 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
                     setReminder(choice.at);
                     setChoosingTime(false);
                   }}
+                  hitSlop={9}
                   style={[styles.chip, { backgroundColor: surface, paddingRight: 12 }]}
                   accessibilityRole="button"
                 >
@@ -252,7 +270,7 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
                   </Text>
                 </Pressable>
               ))}
-              <Pressable onPress={chooseDay} style={[styles.chip, { backgroundColor: surface, paddingRight: 12 }]} accessibilityRole="button">
+              <Pressable onPress={chooseDay} hitSlop={9} style={[styles.chip, { backgroundColor: surface, paddingRight: 12 }]} accessibilityRole="button">
                 <Glyph name="clock" size={14} color={theme.text} />
                 <Text style={[styles.chipText, { color: theme.text }]}>{t('lists.chooseDay')}</Text>
               </Pressable>

@@ -36,7 +36,7 @@
 
 ## Review Focus
 
-1. **Deleting a section while offline.** The server deletes everything under a folder it deletes; if the moves had not been sent first, items would vanish. Expected: items end up in the list. Pinned in Task 4 (`deleteSectionKeepingItems` tests) — the offline queue replays in order and stops at the first failure (`OfflineQueueContext.js`), which keeps moves ahead of the delete.
+1. **Deleting a section while offline.** The server deletes everything under a folder it deletes; if the moves had not been sent first, items would vanish. Expected: items end up in the list. Pinned in Task 4 (`deleteSectionKeepingItems` tests). Corrected after the final review: the offline queue stops only at a write that got no answer; one the server refuses is dropped and the next goes on (`OfflineQueueContext.js`). So the section is deleted only once every move has landed — not while a move is queued, an item in it has a stand-in id, or other writes are waiting — and otherwise says it waits for the connection.
 2. **Numbers that are part of the name.** "Tiganj 28", "iPhone 15", "Mleko 1,5%". Expected: "Tiganj 28" does become a price (the rule is "last number"), but × undoes it in one tap; "1,5%" is not a number token and stays in the name. Pinned in Task 2.
 3. **A list made offline.** Its id is `temp-cat-N` until the server answers, then changes. Expected: the open list and the bar's target keep pointing at it. Pinned in Task 3 (`findCategory` fallback tests).
 4. **Mixed currencies in one list.** Expected: a EUR item does not get added to an RSD sum. Pinned in Task 3.

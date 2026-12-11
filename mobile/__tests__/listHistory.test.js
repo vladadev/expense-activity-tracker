@@ -1,4 +1,4 @@
-import { emptyHistory, recordSeen, suggest, restoreTarget } from '../src/utils/listHistory';
+import { emptyHistory, recordSeen, suggest, restoreTarget, restoreOnSubmit } from '../src/utils/listHistory';
 
 // What a list has had before, so "Mle" can offer "Mleveno meso" in one tap.
 // Built from every item the phone sees in the list, not only the ones it
@@ -97,5 +97,27 @@ describe('restoreTarget', () => {
 
   it('is nothing when the list never had it', () => {
     expect(restoreTarget({ title: 'Jaja' }, [item('m', 'Mleko')])).toBeNull();
+  });
+});
+
+// Typing the name and pressing Enter is the fast path the bar is built for, so
+// it must do what tapping the suggestion does: "jaja" brings the bought "Jaja"
+// back rather than leaving it in Kupljeno beside a second one.
+describe('restoreOnSubmit', () => {
+  const bought = item('j', 'Jaja', { purchased: true, notes: '10 kom' });
+  const listItems = [item('m', 'Mleko'), bought];
+
+  it('brings back the bought item when only its name was typed', () => {
+    expect(restoreOnSubmit({ title: 'jaja', price: null, link: '' }, null, listItems)).toBe(bought);
+  });
+
+  it('adds a new one when a price, a link or a reminder came with it', () => {
+    expect(restoreOnSubmit({ title: 'jaja', price: 250, link: '' }, null, listItems)).toBeNull();
+    expect(restoreOnSubmit({ title: 'jaja', price: null, link: 'https://x.rs' }, null, listItems)).toBeNull();
+    expect(restoreOnSubmit({ title: 'jaja', price: null, link: '' }, new Date(), listItems)).toBeNull();
+  });
+
+  it('is nothing when the list never had it', () => {
+    expect(restoreOnSubmit({ title: 'Hleb', price: null, link: '' }, null, listItems)).toBeNull();
   });
 });
