@@ -42,7 +42,10 @@ export default function ListRow({ list, lists, summary, scope, onPress, onLongPr
           {list.name}
         </Text>
         <Text style={[styles.preview, { color: theme.textSecondary }]} numberOfLines={1}>
-          {preview || t(scope === 'todo' ? 'lists.emptyTodoList' : 'lists.emptyList')}
+          {preview ||
+            (summary.done > 0
+              ? t(scope === 'todo' ? 'lists.allDone' : 'lists.allBought', { count: summary.done })
+              : t(scope === 'todo' ? 'lists.emptyTodoList' : 'lists.emptyList'))}
           {summary.more > 0 && <Text style={{ color: theme.isDark ? '#6F8078' : '#8D948E' }}>{`  +${summary.more}`}</Text>}
         </Text>
       </View>
