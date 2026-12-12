@@ -608,6 +608,22 @@ feel like the calendar, not like a different app.
       button rather than a standing field, the person as an initial instead of
       a coloured edge, category icons as on the expense form.
       Recommended: A, with B's prefilled Uplati / Podigni per person.
+      12 December: he liked A and B both and asked for the sweet spot. Drawn
+      as row "Novac — A + kasice (spoj A i B)" at the bottom of the canvas,
+      four boards with numbered taps, waiting for his yes:
+      - **Money**: A's month card and list, with B's three jars as one compact
+        row instead of the "savings total" strip (a drawn jar per person,
+        filled to its share, amount and this month's change). A jar opens it.
+      - **Jar**: B's jar screen, with a Vladimir / Tijana / Zajedno switch at
+        the top so another jar is one tap away, Uplati / Podigni, history.
+      - **Deposit**: Uplati opens a sheet over the jar, not a full form. The
+        jar and the direction are already set and the keyboard is up, so only
+        the amount is typed; "kao prošli put" fills the last amount. Promeni
+        picks another jar, Uplata / Podizanje flips the direction.
+      - **After**: the balance and the jar rise at once, the new row is on top,
+        and a toast offers Vrati.
+      Cost against A: about one and a half transactions above the Dodaj button
+      instead of two, because the jar row is taller than A's strip.
 - [x] **From Lists**: a folder and its items. Replaced by the rethink
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the
