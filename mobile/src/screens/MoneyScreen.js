@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import Screen from '../components/Screen';
-import FinancesScreen from './FinancesScreen';
+import MoneyFeedScreen from './MoneyFeedScreen';
 import StatsScreen from './StatsScreen';
 import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
 import { space, radius, type } from '../theme/scale';
@@ -59,7 +59,7 @@ export default function MoneyScreen({ navigation }) {
       </View>
 
       {face === 'now' ? (
-        <FinancesScreen navigation={navigation} embedded />
+        <MoneyFeedScreen navigation={navigation} />
       ) : (
         <StatsScreen navigation={navigation} embedded />
       )}

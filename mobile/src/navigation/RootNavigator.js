@@ -36,6 +36,7 @@ import ActivityLogScreen from '../screens/ActivityLogScreen';
 import ManageCategoriesScreen from '../screens/ManageCategoriesScreen';
 import SavingsScreen from '../screens/SavingsScreen';
 import SavingsFormScreen from '../screens/SavingsFormScreen';
+import JarScreen from '../screens/JarScreen';
 import FinancesScreen from '../screens/FinancesScreen';
 import MoneyScreen from '../screens/MoneyScreen';
 import IncomeFormScreen from '../screens/IncomeFormScreen';
@@ -103,6 +104,8 @@ function FinancesStack() {
       <Stack.Screen name="FinancesHome" component={IS_DESIGN ? MoneyScreen : FinancesScreen} />
       <Stack.Screen name="SavingsHome" component={SavingsScreen} />
       <Stack.Screen name="SavingsForm" component={SavingsFormScreen} />
+      {/* One savings jar, opened from the row of jars on Money. */}
+      {IS_DESIGN && <Stack.Screen name="Jar" component={JarScreen} />}
       <Stack.Screen name="IncomeForm" component={IncomeFormScreen} />
       {/* Reachable from the transactions list on Finances, where tapping an
           expense opens it for editing. */}

@@ -43,8 +43,8 @@ with it.
 One list, in the order he wants it done. The sections further down hold the
 detail; this is the queue.
 
-1. **Money: savings and the transactions list.** Proposals on the canvas
-   first, he picks, then it is built. ← in progress
+1. ~~**Money: savings and the transactions list.**~~ Built 12 December as
+   "A + jars" (see From Money below). Next is item 2.
 2. **The plan form, its time and reminder rows.** The chips scroll sideways,
    so "Dan ranije" and "Drugo…" are cut off and have to be found; and a new
    plan starts with no time and no reminder, which is not what most plans
@@ -592,7 +592,7 @@ feel like the calendar, not like a different app.
       under a failed read too. Failure now comes before empty, with a retry.
       The day and its breakdown also say when they are showing the last good
       copy rather than live figures.
-- [~] **From Money**: savings, and the transactions list that sits under the
+- [x] **From Money**: savings, and the transactions list that sits under the
       figures. Three directions drawn 12 December 2026, row "Novac — štednja i
       transakcije, tri pravca" at the bottom of the canvas, waiting for his
       choice:
@@ -624,6 +624,30 @@ feel like the calendar, not like a different app.
         and a toast offers Vrati.
       Cost against A: about one and a half transactions above the Dodaj button
       instead of two, because the jar row is taller than A's strip.
+      **Chosen and built 12 December** (OTA 01a2683d), behind IS_DESIGN:
+      `MoneyFeedScreen` is Money's "now" face, `JarScreen` is route `Jar`,
+      `components/money/` holds the jar drawing, the jar row, the list row and
+      `JarSheet`; the figures come from `utils/jars.js` and `utils/moneyFeed.js`
+      (both tested). The list is a SectionList, drawn as it is scrolled to.
+      Where it differs from the drawing, his to overrule:
+      - the bottom has "+ Trošak" and "Prihod", as on Home, not one "Dodaj":
+        otherwise income had nowhere to be entered;
+      - the month card keeps "raspoloživo ukupno" as one line, which is what
+        the "Ukupno stanje" card said;
+      - a jar is named for its person ("Tijana"), not "Tijanina kasica":
+        names do not decline reliably;
+      - round quick amounts (1.000 / 5.000 / 10.000) beside "kao prošli put";
+      - tapping a savings row opens the same sheet to change it; long press
+        deletes, as everywhere else;
+      - alone in a household there is your jar only; the shared one appears
+        once something is in it.
+      Verified on the emulator in Test domacinstvo, night: deposit, withdrawal,
+      "kao prošli put", Vrati, editing, deleting, the Štednja filter, search;
+      the three-jar switcher looked at in the real household without entering
+      anything. Not verified: the day theme, the date picker in the sheet,
+      another currency. Small and left: the Vrati toast after a deposit shows
+      the toast's bin icon.
+      The old FinancesScreen and SavingsScreen stay for the real app.
 - [x] **From Lists**: a folder and its items. Replaced by the rethink
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the

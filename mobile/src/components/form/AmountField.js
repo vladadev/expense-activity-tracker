@@ -41,6 +41,10 @@ export default function AmountField({
   labelStyle,
   // What the field sits on, for the caret between blinks; the card by default.
   surface,
+  // Inside a sheet that slides up, autoFocus fires before the sheet's window
+  // can take the keyboard, and Android quietly drops it. Focus after this
+  // many milliseconds instead.
+  focusDelay = 0,
 }) {
   const { theme } = useTheme();
   const { language } = useSettings();
@@ -59,6 +63,12 @@ export default function AmountField({
     const id = setInterval(() => setCaretOn((on) => !on), CARET_BLINK_MS);
     return () => clearInterval(id);
   }, [focused, raw]);
+
+  useEffect(() => {
+    if (!focusDelay) return undefined;
+    const id = setTimeout(() => input.current?.focus(), focusDelay);
+    return () => clearTimeout(id);
+  }, [focusDelay]);
 
   // Smaller as it grows, so a long amount stays on one line beside its
   // currency instead of wrapping under it.
@@ -111,7 +121,7 @@ export default function AmountField({
           selection={{ start: raw.length, end: raw.length }}
           keyboardType="decimal-pad"
           // The one field on the screen you certainly came to fill.
-          autoFocus
+          autoFocus={!focusDelay}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           caretHidden
