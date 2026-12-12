@@ -12,7 +12,7 @@ and this file.
 Status: `[ ]` not started, `[~]` in progress, `[x]` done, `[-]` dropped with
 the reason kept.
 
-Last updated: 8 December 2026
+Last updated: 12 December 2026
 
 ---
 
@@ -37,6 +37,33 @@ every moment and an urgent fix to the real app cannot carry half a redesign
 with it.
 
 ---
+
+## The order of what is left (agreed 12 December 2026)
+
+One list, in the order he wants it done. The sections further down hold the
+detail; this is the queue.
+
+1. **Money: savings and the transactions list.** Proposals on the canvas
+   first, he picks, then it is built. ← in progress
+2. **The plan form, its time and reminder rows.** The chips scroll sideways,
+   so "Dan ranije" and "Drugo…" are cut off and have to be found; and a new
+   plan starts with no time and no reminder, which is not what most plans
+   want. Redesign so every choice is visible without scrolling and a sensible
+   time and reminder are set from the start. Not before item 1.
+3. **Settings, the household, the activity log** (from the gear).
+4. **Notifications.**
+5. **The login screen.**
+6. **Lists: carrying an item** (reorder, or into another section), owed
+   before the move to the real app.
+7. **Onboarding**: empty states that teach, a guided first expense.
+8. **The mascot** beyond Home.
+9. **A name** to replace "Pond".
+
+On him, not design: the Google Play account (25 USD), 12 testers, GitHub
+Pages for the privacy policy.
+
+Still to be confirmed on his phone: the plan form by day, its "Drugo…"
+reminder picker, and the "Još N" kinds sheet.
 
 ## Done
 
@@ -565,8 +592,22 @@ feel like the calendar, not like a different app.
       under a failed read too. Failure now comes before empty, with a retry.
       The day and its breakdown also say when they are showing the last good
       copy rather than live figures.
-- [ ] **From Money**: savings, and the transactions list that sits under the
-      figures.
+- [~] **From Money**: savings, and the transactions list that sits under the
+      figures. Three directions drawn 12 December 2026, row "Novac — štednja i
+      transakcije, tri pravca" at the bottom of the canvas, waiting for his
+      choice:
+      - **A · one feed** — one month card (left, bar, three figures), a
+        "savings total" strip, then the list at once; savings movements join
+        the list as a third kind. The savings screen: total, a row per person,
+        Uplati / Podigni, the same list.
+      - **B · jars** — three jars (Vladimir, Tijana, together) on Money; a jar
+        opens with Uplati / Podigni that prefill the person and the direction.
+      - **C · statement** — compact one-line rows with a date column and a
+        "balance after the day" line; savings as a six-month chart.
+      Common to all: a virtualised list instead of "show more", search as a
+      button rather than a standing field, the person as an initial instead of
+      a coloured edge, category icons as on the expense form.
+      Recommended: A, with B's prefilled Uplati / Podigni per person.
 - [x] **From Lists**: a folder and its items. Replaced by the rethink
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the
