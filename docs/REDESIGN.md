@@ -648,6 +648,23 @@ feel like the calendar, not like a different app.
       another currency. Small and left: the Vrati toast after a deposit shows
       the toast's bin icon.
       The old FinancesScreen and SavingsScreen stay for the real app.
+      **Follow-up, 13 December, proposals on the canvas (row "Novac — kasice
+      koje se vide kao dugme…"), nothing built yet.** He found three faults:
+      - nothing says a jar can be tapped. A: each jar a tinted tile with a ›
+        by the name and a round ＋ that deposits straight away, plus a
+        one-time hint; B: rows with a chevron (clearest, ~55 px taller);
+        C: today's row with an outlined capsule and › per jar. Mine: A.
+      - expenses in red? Bank apps (Revolut, Monzo, N26, Wise) keep spending
+        neutral and colour only income; budget apps (Spendee, Wallet, Money
+        Manager) colour spending red. Pure red #EF4444 on the night card is
+        4.4:1, under the 4.5:1 text minimum, and a list that is mostly
+        spending turns into a wall of alarm that can no longer mean "over".
+        Mine: a soft coral (#E79A8C, 7.5:1) for spending amounts and the
+        "Troškovi" legend and bar, with "over" also getting a warning mark.
+      - "+ Trošak / Prihod" too heavy (52 high, full-width). Mine: two
+        floating 44-high pills at the bottom right, no bar, so one more
+        transaction shows; alternatives a slim pair and one split pill.
+        Home uses the same pair, so whatever he picks should go there too.
 - [x] **From Lists**: a folder and its items. Replaced by the rethink
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the
