@@ -203,6 +203,34 @@ export default function ListScreen({ navigation, route }) {
     }, FRESH_MS);
   }, [list, sections]);
 
+  // Opened from a notification: light the items it was about, the same way
+  // items arriving from the other phone are lit.
+  const highlight = route.params?.highlight;
+  useEffect(() => {
+    if (!highlight?.length) return undefined;
+    const ids = highlight.map(String);
+    setFresh((prev) => new Set([...prev, ...ids]));
+    const timer = setTimeout(() => {
+      setFresh((prev) => {
+        const next = new Set(prev);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+    }, FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [highlight]);
+  // A bought item sits in the folded "bought" part; open it, or the item the
+  // notification was about would be lit where no one can see it.
+  const openedBought = useRef(false);
+  useEffect(() => {
+    if (openedBought.current || !highlight?.length || !loaded) return;
+    const ids = new Set(highlight.map(String));
+    if (items.some((i) => ids.has(String(i._id)) && i.purchased)) {
+      openedBought.current = true;
+      setShowBought(true);
+    }
+  }, [highlight, items, loaded]);
+
   // Leaving with a tick or a clear-out still waiting does it now, not never.
   useEffect(
     () => () => {

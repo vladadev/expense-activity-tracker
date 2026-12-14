@@ -53,7 +53,20 @@ detail; this is the queue.
 3. **Settings, the household, the activity log** (from the gear).
 4. **Notifications.** Proposal drawn 14 December (canvas row "Obaveštenja —
    redizajn, i dodir vodi na stavku", boards NotifList, NotifBurst, NotifTap,
-   NotifPush); not chosen or built yet.
+   NotifPush). **Built 14 December** (OTA 01a27618, server 6f3d958):
+   `NotificationsFeedScreen` (design build only; the real app keeps
+   `NotificationsScreen`), `utils/notificationFeed.js` (grouping, filters,
+   sections, tap target) and `utils/openNotification.js` (reads the record and
+   opens it in its tab), `NotificationTapHandler` for pushes. Server: GET /:id
+   for expenses, income, savings and list items; pushes and reminders carry
+   `{ entityType, entityId(s), household, action }`; partner pushes go to every
+   active member (activity in a second household used to reach nobody).
+   Differs from the drawing: amounts carry the currency, the whole group row
+   expands, back from an opened record lands in its tab, the jar opens but the
+   deposit is not marked, a bought item opens with "bought" unfolded. Checked
+   on the emulator (expense, plan and list opened, nothing saved). Not
+   checked: a tap on a real push (the emulator gets none), the "deleted since"
+   and household-switch toasts (covered by tests only).
    - Rows in the Money style: category tile with the person's dot, title,
      what happened and when, amount on the right, › when it can be opened.
      Grouped by day; unread rows keep a green dot. Filters Sve · Novac ·

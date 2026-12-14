@@ -22,6 +22,9 @@ import { SkeletonProvider } from '../components/Skeleton';
 import { ToastProvider } from '../components/Toast';
 import DuoLoader from '../components/duo/DuoLoader';
 import { registerForPushNotifications } from '../utils/notifications';
+import { navigationRef } from './navigationRef';
+import NotificationTapHandler from '../components/NotificationTapHandler';
+import NotificationsFeedScreen from '../screens/NotificationsFeedScreen';
 
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
@@ -231,7 +234,7 @@ function AppStack() {
           <ToastProvider>
           <Stack.Navigator screenOptions={NO_HEADER}>
             <Stack.Screen name="Tabs" component={MainTabs} />
-            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Notifications" component={IS_DESIGN ? NotificationsFeedScreen : NotificationsScreen} />
             {/* Settings sits here, beside Notifications, for the same reason:
                 the gear is in the header of every tab, and a route on the
                 outer stack is one any of them can reach by bubbling up. It is
@@ -240,6 +243,8 @@ function AppStack() {
             {IS_DESIGN && <Stack.Screen name="Settings" component={GUARDED.Settings} />}
           </Stack.Navigator>
           <PendingBanner />
+          {/* Only the design build opens what a push is about, for now. */}
+          {IS_DESIGN && <NotificationTapHandler />}
           </ToastProvider>
           </SkeletonProvider>
         </NotificationsProvider>
@@ -300,6 +305,6 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navigationTheme}>{user ? <AppStack /> : <LoginScreen />}</NavigationContainer>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>{user ? <AppStack /> : <LoginScreen />}</NavigationContainer>
   );
 }

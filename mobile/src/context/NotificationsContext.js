@@ -11,6 +11,10 @@ export function NotificationsProvider({ children }) {
   const { activeId } = useHouseholds();
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
+  // Loaded and failed kept apart: "no notifications" must never be what a
+  // failed read looks like.
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const intervalRef = useRef(null);
 
   const refreshUnreadCount = useCallback(async () => {
@@ -26,7 +30,10 @@ export function NotificationsProvider({ children }) {
     try {
       const res = await cachedGet('/notifications', { params: { limit: 100 } });
       setNotifications(res.data.notifications);
+      setLoaded(true);
+      setFailed(false);
     } catch (err) {
+      setFailed(true);
       console.log('Failed to load notifications:', err.message);
     }
   }, []);
@@ -45,6 +52,8 @@ export function NotificationsProvider({ children }) {
   useEffect(() => {
     setUnreadCount(0);
     setNotifications([]);
+    setLoaded(false);
+    setFailed(false);
     refreshUnreadCount();
     intervalRef.current = setInterval(refreshUnreadCount, POLL_INTERVAL_MS);
 
@@ -62,7 +71,7 @@ export function NotificationsProvider({ children }) {
 
   return (
     <NotificationsContext.Provider
-      value={{ unreadCount, notifications, loadNotifications, refreshUnreadCount, markSeen }}
+      value={{ unreadCount, notifications, loaded, failed, loadNotifications, refreshUnreadCount, markSeen }}
     >
       {children}
     </NotificationsContext.Provider>
