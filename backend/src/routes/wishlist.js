@@ -40,6 +40,15 @@ router.put('/items/reorder', async (req, res) => {
   res.json({ ok: true });
 });
 
+// GET /items/:id — one record, for a notification that is tapped. 404 for a
+// record of another household, one deleted since, or an id that is not one.
+router.get('/items/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const item = await WishlistItem.findOne({ _id: req.params.id, household: req.householdId });
+  if (!item) return res.status(404).json({ error: 'Not found' });
+  res.json({ item });
+});
+
 router.post('/items', async (req, res) => {
   const { category, title, price, currency, link, notes, reminderEnabled, reminderAt } = req.body;
   if (!category || !title) {

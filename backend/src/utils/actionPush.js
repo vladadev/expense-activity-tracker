@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const Membership = require('../models/Membership');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 // Same allowlist as the in-app bell feed — money/planning entities only,
@@ -31,28 +32,48 @@ function itemsWord(n) {
   return 'stavki';
 }
 
-async function sendToOthers(userId, householdId, title, body) {
+async function expoTransport(message) {
+  await fetch(EXPO_PUSH_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(message),
+  });
+}
+
+// Tests replace the transport to see what would have been sent; null puts
+// the real one back.
+let transport = expoTransport;
+function setPushTransport(fn) {
+  transport = fn || expoTransport;
+}
+
+// `data` rides along unseen: it is what the phone reads when the push is
+// tapped, to open the record it is about ({ entityType, entityId(s),
+// household, action }).
+async function sendToOthers(userId, householdId, title, body, data) {
   // Scoped to the actor's household: without this filter, every household on
   // the server would receive every other household's activity.
   if (!householdId) return;
+  // Members come from memberships, not from each account's own household
+  // field: that field is only the first household an account had, so
+  // activity in a second one (made later, or joined) used to reach nobody.
+  const memberships = await Membership.find({ household: householdId, status: 'active' }).select('user');
+  const memberIds = memberships.map((m) => String(m.user)).filter((id) => id !== String(userId));
+  if (memberIds.length === 0) return;
   const recipients = await User.find({
-    _id: { $ne: userId },
-    household: householdId,
+    _id: { $in: memberIds },
     expoPushToken: { $nin: [null, ''] },
   }).select('expoPushToken');
   await Promise.all(
     recipients.map((r) =>
-      fetch(EXPO_PUSH_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: r.expoPushToken,
-          title,
-          body: body || undefined,
-          sound: 'default',
-          priority: 'high',
-          ttl: PUSH_TTL_SECONDS,
-        }),
+      transport({
+        to: r.expoPushToken,
+        title,
+        body: body || undefined,
+        data: data || undefined,
+        sound: 'default',
+        priority: 'high',
+        ttl: PUSH_TTL_SECONDS,
       })
     )
   );
@@ -70,14 +91,15 @@ function isPurchaseFlip(action, entityType, details) {
 }
 
 // kind: 'added' | 'checked' | 'unchecked'
-function queueListActivity({ userId, userName, householdId, kind, title }) {
+function queueListActivity({ userId, userName, householdId, kind, title, entityId }) {
   const key = String(userId);
   let pending = pendingListActivity.get(key);
   if (!pending) {
-    pending = { userName, householdId, addedTitles: [], checkedTitles: [], uncheckedTitles: [], timer: null };
+    pending = { userName, householdId, addedTitles: [], checkedTitles: [], uncheckedTitles: [], entityIds: [], timer: null };
     pendingListActivity.set(key, pending);
   }
   pending.householdId = householdId;
+  if (entityId && !pending.entityIds.includes(String(entityId))) pending.entityIds.push(String(entityId));
   if (kind === 'added') pending.addedTitles.push(title || '?');
   else if (kind === 'checked') pending.checkedTitles.push(title || '?');
   else pending.uncheckedTitles.push(title || '?');
@@ -121,7 +143,12 @@ async function flushListActivity(key) {
 
   const names = [...pending.addedTitles, ...pending.checkedTitles, ...pending.uncheckedTitles];
   const body = names.slice(0, 5).join(', ') + (names.length > 5 ? '…' : '');
-  await sendToOthers(key, pending.householdId, `${pending.userName} · ${parts.join(' · ')}`, body);
+  await sendToOthers(key, pending.householdId, `${pending.userName} · ${parts.join(' · ')}`, body, {
+    entityType: 'wishlistItem',
+    entityIds: pending.entityIds.slice(-20),
+    household: String(pending.householdId),
+    action: 'batch',
+  });
 }
 
 // Serbian copy — both household accounts run the app in Serbian.
@@ -162,14 +189,14 @@ function buildMessage(action, entityType, details = {}) {
 // household member does, the OTHER member's phone gets pinged. The actor
 // never gets a push for their own action. Check-off toggles are debounced
 // into one aggregated push; everything else goes out immediately.
-async function pushActionToPartner({ userId, userName, householdId, action, entityType, details }) {
+async function pushActionToPartner({ userId, userName, householdId, action, entityType, entityId, details }) {
   if (!NOTIFIABLE_ENTITIES.includes(entityType)) return;
   if (!householdId) return;
 
   // List item adds and check-off toggles are batched into one digest push
   // (adding a whole shopping list must not fire one push per item).
   if (entityType === 'wishlistItem' && action === 'create') {
-    queueListActivity({ userId, userName, householdId, kind: 'added', title: details?.title });
+    queueListActivity({ userId, userName, householdId, kind: 'added', title: details?.title, entityId });
     return;
   }
   if (isPurchaseFlip(action, entityType, details)) {
@@ -179,13 +206,19 @@ async function pushActionToPartner({ userId, userName, householdId, action, enti
       householdId,
       kind: details.after.purchased ? 'checked' : 'unchecked',
       title: details.after.title,
+      entityId,
     });
     return;
   }
 
   const message = buildMessage(action, entityType, details);
   if (!message || !message.title) return;
-  await sendToOthers(userId, householdId, `${userName} · ${message.title}`, message.body);
+  await sendToOthers(userId, householdId, `${userName} · ${message.title}`, message.body, {
+    entityType,
+    entityId: entityId ? String(entityId) : null,
+    household: String(householdId),
+    action,
+  });
 }
 
-module.exports = { pushActionToPartner, cancelPendingListActivity };
+module.exports = { pushActionToPartner, cancelPendingListActivity, setPushTransport };

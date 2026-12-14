@@ -63,4 +63,24 @@ describe('reminders', () => {
 
     assert.ok(!sent.some((s) => s.to === leaverToken), 'someone who left gets nothing from that household');
   });
+
+  test('a reminder push says which task it is, so a tap can open it', async () => {
+    const { token, user } = await createUser('ReminderTap');
+    const households = (await api('/api/households', {}, token)).body.households;
+    const pushToken = `ExponentPushToken[tap-${Date.now()}]`;
+    await api('/api/push-token', { method: 'POST', body: { expoPushToken: pushToken } }, token);
+    const task = await dueTask(households[0].id, 'Iznesi smece', user.id);
+
+    const sent = [];
+    await checkReminders({ send: async (to, title, body, data) => sent.push({ to, data }) });
+
+    const mine = sent.find((s) => s.to === pushToken);
+    assert.ok(mine, 'the reminder went out');
+    assert.deepEqual(mine.data, {
+      entityType: 'wishlistItem',
+      entityId: String(task._id),
+      household: String(households[0].id),
+      action: 'reminder',
+    });
+  });
 });

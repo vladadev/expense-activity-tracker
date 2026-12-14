@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Income = require('../models/Income');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
@@ -26,6 +27,15 @@ router.get('/', async (req, res) => {
   }
   const entries = withDefaults(Income, await Income.find(query).populate('owner', 'name').sort({ date: -1 }).lean());
   res.json({ entries });
+});
+
+// GET /:id — one record, for a notification that is tapped. 404 for a
+// record of another household, one deleted since, or an id that is not one.
+router.get('/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const entry = await Income.findOne({ _id: req.params.id, household: req.householdId }).populate('owner', 'name');
+  if (!entry) return res.status(404).json({ error: 'Not found' });
+  res.json({ entry });
 });
 
 router.post('/', async (req, res) => {

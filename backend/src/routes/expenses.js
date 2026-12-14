@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Expense = require('../models/Expense');
 const Category = require('../models/Category');
 const requireAuth = require('../middleware/auth');
@@ -36,6 +37,15 @@ router.get('/', async (req, res) => {
   // Lean: Money reads the whole history through this route — see utils/plain.
   const expenses = withDefaults(Expense, await Expense.find(query).populate('owner', 'name').sort({ date: -1 }).lean());
   res.json({ expenses });
+});
+
+// GET /:id — one record, for a notification that is tapped. 404 for a
+// record of another household, one deleted since, or an id that is not one.
+router.get('/:id', async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found' });
+  const expense = await Expense.findOne({ _id: req.params.id, household: req.householdId }).populate('owner', 'name');
+  if (!expense) return res.status(404).json({ error: 'Not found' });
+  res.json({ expense });
 });
 
 router.post('/', async (req, res) => {

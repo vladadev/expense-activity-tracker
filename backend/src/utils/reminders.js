@@ -9,7 +9,9 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 // was offline still gets them once it reconnects.
 const PUSH_TTL_SECONDS = 2419200;
 
-async function sendExpoPush(token, title, body) {
+// `data` is what the phone reads when the reminder is tapped, to open the
+// plan or task it is about.
+async function sendExpoPush(token, title, body, data) {
   await fetch(EXPO_PUSH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -17,6 +19,7 @@ async function sendExpoPush(token, title, body) {
       to: token,
       title,
       body,
+      data,
       sound: 'default',
       priority: 'high',
       ttl: PUSH_TTL_SECONDS,
@@ -34,10 +37,10 @@ async function checkReminders({ send = sendExpoPush } = {}) {
   ]);
 
   const due = [
-    ...dueEvents.map((doc) => ({ doc, title: doc.title, body: doc.notes || 'Podsetnik' })),
+    ...dueEvents.map((doc) => ({ doc, kind: 'event', title: doc.title, body: doc.notes || 'Podsetnik' })),
     // A task's reminder is only useful while it's still open; checked-off
     // items are excluded by the query above.
-    ...dueTasks.map((doc) => ({ doc, title: `📋 ${doc.title}`, body: doc.notes || 'Podsetnik za zadatak' })),
+    ...dueTasks.map((doc) => ({ doc, kind: 'wishlistItem', title: `📋 ${doc.title}`, body: doc.notes || 'Podsetnik za zadatak' })),
   ];
   if (due.length === 0) return;
 
@@ -65,7 +68,8 @@ async function checkReminders({ send = sendExpoPush } = {}) {
     if (!tokensByHousehold[key].includes(token)) tokensByHousehold[key].push(token);
   }
 
-  for (const { doc, title, body } of due) {
+  for (const { doc, kind, title, body } of due) {
+    const data = { entityType: kind, entityId: String(doc._id), household: String(doc.household), action: 'reminder' };
     const tokens = tokensByHousehold[String(doc.household)] || [];
     if (tokens.length === 0) {
       // Nobody in that household has a push token yet — leave reminderSent
@@ -77,7 +81,7 @@ async function checkReminders({ send = sendExpoPush } = {}) {
     let delivered = 0;
     for (const token of tokens) {
       try {
-        await send(token, title, body);
+        await send(token, title, body, data);
         delivered++;
       } catch (err) {
         console.error(`Failed to send push for ${doc._id}:`, err.message);
