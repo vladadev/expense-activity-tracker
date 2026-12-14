@@ -51,7 +51,26 @@ detail; this is the queue.
    want. Redesign so every choice is visible without scrolling and a sensible
    time and reminder are set from the start. Not before item 1.
 3. **Settings, the household, the activity log** (from the gear).
-4. **Notifications.**
+4. **Notifications.** Proposal drawn 14 December (canvas row "Obaveštenja —
+   redizajn, i dodir vodi na stavku", boards NotifList, NotifBurst, NotifTap,
+   NotifPush); not chosen or built yet.
+   - Rows in the Money style: category tile with the person's dot, title,
+     what happened and when, amount on the right, › when it can be opened.
+     Grouped by day; unread rows keep a green dot. Filters Sve · Novac ·
+     Plan · Liste.
+   - Several actions by one person within a few minutes fold into one row
+     ("Tijana · 3 nova troška", sum), which expands.
+   - A tap opens the record where its own tab would: expense or income
+     form, the person's jar, the plan, the list. An edit shows what it was
+     ("bilo 500"); a deletion is struck through and opens nothing; a record
+     deleted since says so; one from another household switches to it first.
+   - What it needs: the bell list already has `entityType` and `entityId`
+     from the audit log. The server has a single-record read only for
+     events, so expenses, income and savings need one (or the phone looks in
+     what it already loaded). Pushes carry only title and body today; to
+     open the record from the lock screen they must carry
+     `{ entityType, entityId, household }`. Both are backend changes: ask
+     before pushing.
 5. **The login screen.**
 6. **Lists: carrying an item** (reorder, or into another section), owed
    before the move to the real app.
