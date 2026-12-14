@@ -665,6 +665,18 @@ feel like the calendar, not like a different app.
         floating 44-high pills at the bottom right, no bar, so one more
         transaction shows; alternatives a slim pair and one split pill.
         Home uses the same pair, so whatever he picks should go there too.
+      **Chosen 14 December and built** (OTA 01a274d5): jars A, buttons 1,
+      expense amounts stay white for now (coral is a one-line colour change if
+      he wants it later). JarStrip draws tinted opaque tiles (`blend()` in
+      `components/money/parts.js`: Android shows elevation through
+      see-through backgrounds), the + opens JarSheet on deposit, and the hint
+      is `useOnceHint('moneyJars')`, gone on ✕, a tile tap or a +. A lone jar
+      is laid out in a line. Search moved to the start of the filter row,
+      out from under the floating buttons. Verified on the emulator: tiles in
+      both households, quick deposit and delete in Test domacinstvo, hint
+      dismissal. Not verified: the day theme. Known: at the very top of the
+      page the floating buttons sit over the end of the filter chips while the
+      hint shows; scrolling moves them. Home's Trošak/Plan pair is unchanged.
 - [x] **From Lists**: a folder and its items. Replaced by the rethink
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the

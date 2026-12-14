@@ -11,6 +11,17 @@ export function savingsGold(theme) {
   return theme.isDark ? '#E9B949' : '#A87B12';
 }
 
+// An opaque colour part way from `base` to `hex`: a tint that a shadow
+// underneath cannot show through (Android draws elevation behind see-through
+// backgrounds). Falls back to the see-through tint when base is not a hex.
+export function blend(hex, base, amount) {
+  if (!/^#[0-9a-f]{6}$/i.test(base || '')) return tint(hex, amount);
+  const a = parseInt(hex.replace('#', ''), 16);
+  const b = parseInt(base.replace('#', ''), 16);
+  const ch = (shift) => Math.round(((b >> shift) & 255) + (((a >> shift) & 255) - ((b >> shift) & 255)) * amount);
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+}
+
 export function tint(hex, alpha) {
   const c = hex.replace('#', '');
   const n = parseInt(c, 16);
