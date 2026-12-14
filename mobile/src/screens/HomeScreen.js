@@ -319,30 +319,31 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          {/* Two ways in: an expense, the commonest entry, keeps the wider
-              button; a plan sits beside it, so it no longer has to be found in
+          {/* Two ways in, as slim pills at the right like on Money: an
+              expense, the commonest entry, is the filled one; a plan sits
+              beside it, so it no longer has to be found in
               the calendar. Both open in Home's own stack. Reaching into the
               calendar's stack instead made the form the only screen in it when
               the calendar had not been opened yet: no back arrow, and the
               Calendar tab showed the form from then on. */}
           <View style={styles.addRow}>
             <Pressable
-              style={[styles.add, { flex: 1.6 }]}
-              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
-              accessibilityRole="button"
-              accessibilityLabel={t('nav.addExpense')}
-            >
-              <Ionicons name="add" size={22} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
-              <Text style={styles.addText}>{t('home.addExpenseShort')}</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.add, styles.addPlan]}
+              style={({ pressed }) => [styles.add, styles.addPlan, pressed && { opacity: 0.85 }]}
               onPress={() => navigation.navigate('EventForm', { date: todayKey })}
               accessibilityRole="button"
               accessibilityLabel={t('nav.activityPlan')}
             >
-              <Ionicons name="calendar-outline" size={19} color={theme.primary} />
+              <Ionicons name="calendar-outline" size={16} color={theme.primary} />
               <Text style={[styles.addText, { color: theme.primary }]}>{t('home.addPlan')}</Text>
+            </Pressable>
+            <Pressable
+              style={({ pressed }) => [styles.add, styles.addExpense, pressed && { opacity: 0.85 }]}
+              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
+              accessibilityRole="button"
+              accessibilityLabel={t('nav.addExpense')}
+            >
+              <Ionicons name="add" size={19} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
+              <Text style={styles.addText}>{t('home.addExpenseShort')}</Text>
             </Pressable>
           </View>
         </View>
@@ -405,22 +406,10 @@ function createStyles(theme) {
       backgroundColor: theme.border,
     },
     tomorrowText: { ...type.secondary, flex: 1, color: theme.text },
-    addRow: { flexDirection: 'row', gap: space.sm + 2 },
-    add: {
-      height: 54,
-      borderRadius: radius.card,
-      backgroundColor: theme.primary,
-      flexDirection: 'row',
-      gap: space.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    addPlan: {
-      flex: 1,
-      backgroundColor: theme.primaryLight,
-      borderWidth: 1.5,
-      borderColor: theme.primary,
-    },
-    addText: { ...type.section, fontSize: 16, color: theme.isDark ? '#06201A' : '#FFFFFF' },
+    addRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
+    add: { height: 44, borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+    addExpense: { backgroundColor: theme.primary, paddingLeft: 14, paddingRight: 18 },
+    addPlan: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.primary + '8C', paddingHorizontal: 14 },
+    addText: { ...type.section, fontSize: 15, color: theme.isDark ? '#06201A' : '#FFFFFF' },
   });
 }

@@ -676,7 +676,11 @@ feel like the calendar, not like a different app.
       both households, quick deposit and delete in Test domacinstvo, hint
       dismissal. Not verified: the day theme. Known: at the very top of the
       page the floating buttons sit over the end of the filter chips while the
-      hint shows; scrolling moves them. Home's Trošak/Plan pair is unchanged.
+      hint shows; scrolling moves them. Day theme checked on the emulator on
+      14 December, both Money and Home.
+      Home followed the same day (OTA 01a274fd): "Plan" and "+ Trošak" are
+      the same slim 44-high pills, right-aligned in the page (Home does not
+      scroll, so they stay in place rather than float).
 - [x] **From Lists**: a folder and its items. Replaced by the rethink
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the
