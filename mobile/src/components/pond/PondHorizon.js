@@ -4,7 +4,7 @@ import Svg, { Path, Rect, Circle, Defs, LinearGradient, RadialGradient, Stop, G,
 import { wavePath, horizonLayout, HORIZON_HEIGHT } from './geometry';
 import { mixHex } from '../../theme/mix';
 import { motion } from '../../theme/scale';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme, useNightness } from '../../context/ThemeContext';
 
 // The pond seen from further off.
 //
@@ -69,7 +69,8 @@ const styles = StyleSheet.create({
 let horizonSeq = 0;
 
 export default function PondHorizon({ width, height = HORIZON_HEIGHT, fadeTo }) {
-  const { nightness, nightT } = useTheme();
+  const { nightT } = useTheme();
+  const nightness = useNightness();
   const c = useMemo(() => palette(nightness), [nightness]);
   const uid = useRef(`horizon${(horizonSeq += 1)}`).current;
 

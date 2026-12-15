@@ -2,7 +2,6 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import { Animated, Easing } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PALETTES, DEFAULT_THEME } from '../theme/palettes';
-import { mixPalette } from '../theme/mix';
 import { motion } from '../theme/scale';
 import { useAuth } from './AuthContext';
 
@@ -27,6 +26,11 @@ const crosses = (a, b) => (a === DAY || a === NIGHT) && (b === DAY || b === NIGH
 const STEPS = 24;
 
 const ThemeContext = createContext(null);
+// The stepped crossing lives in its own context, read only by the sky. If it
+// sat in ThemeContext, every one of the ~100 components that read the theme
+// would re-render 24 times across a crossing — that was the stutter, and the
+// half-mixed palette is what put pale text on the card's light paper.
+const NightnessContext = createContext(0);
 
 export function ThemeProvider({ children }) {
   const { user } = useAuth();
@@ -121,21 +125,26 @@ export function ThemeProvider({ children }) {
     return () => nightT.removeListener(id);
   }, [nightT]);
 
-  const theme = useMemo(() => {
-    const target = PALETTES[themeName];
-    // Only the Pond pair has an in-between. Anything else is itself.
-    if (themeName !== DAY && themeName !== NIGHT) return target;
-    return mixPalette(PALETTES[DAY], PALETTES[NIGHT], nightness);
-  }, [themeName, nightness]);
+  // The app's colours change once, at the tap; only the sky travels.
+  const theme = PALETTES[themeName];
 
   const value = useMemo(
-    () => ({ theme, themeName, setThemeName, availableThemes: PALETTES, nightness, nightT }),
-    [theme, themeName, setThemeName, nightness, nightT]
+    () => ({ theme, themeName, setThemeName, availableThemes: PALETTES, nightT }),
+    [theme, themeName, setThemeName, nightT]
   );
 
   if (!loaded) return null;
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <NightnessContext.Provider value={nightness}>{children}</NightnessContext.Provider>
+    </ThemeContext.Provider>
+  );
+}
+
+// How far through the day-to-night crossing the sky is, 0 to 1, in steps.
+export function useNightness() {
+  return useContext(NightnessContext);
 }
 
 export function useTheme() {

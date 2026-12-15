@@ -21,7 +21,7 @@ import {
 } from './geometry';
 import { mixHex } from '../../theme/mix';
 import { motion } from '../../theme/scale';
-import { useTheme } from '../../context/ThemeContext';
+import { useTheme, useNightness } from '../../context/ThemeContext';
 
 // The pond behind the top of a screen.
 //
@@ -414,7 +414,8 @@ export default function PondScene({ width, height, fadeTo, children }) {
   // The hour of day comes from the theme rather than a prop, so the scene is
   // never a frame behind the screen it sits on, and so a crossing started from
   // anywhere reaches it.
-  const { nightness, nightT } = useTheme();
+  const { nightT } = useTheme();
+  const nightness = useNightness();
   const c = useMemo(() => palette(nightness), [nightness]);
   // Gradient ids are global in react-native-svg on Android, not scoped to the
   // component, so two scenes rendered at once would steal each other's fills.

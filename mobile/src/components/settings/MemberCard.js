@@ -15,7 +15,8 @@ import { font, type } from '../../theme/scale';
 const INK = '#B42318';
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, overflow: 'hidden', marginBottom: 16 },
+  shadow: { borderRadius: 18, marginBottom: 16, shadowColor: '#14201C', shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
+  card: { borderRadius: 18, overflow: 'hidden', borderWidth: 1 },
   band: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 9 },
   bandText: { fontFamily: font.monoMedium, fontSize: 11, letterSpacing: 1.6, color: '#FFFFFF' },
   body: { flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12 },
@@ -73,15 +74,11 @@ export default function MemberCard({ name, email, householdName, people, card, a
   const date = since(card?.since);
 
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: paper },
-        theme.isDark
-          ? { borderWidth: 1, borderColor: theme.border }
-          : { shadowColor: '#14201C', shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 },
-      ]}
-    >
+    // Shadow on an outer view, clipping on the inner one, and the same style
+    // keys by day and by night: Android stopped drawing the clipped children
+    // when a theme switch took the border off and put elevation on one view.
+    <View style={[styles.shadow, { backgroundColor: paper, elevation: theme.isDark ? 0 : 4, shadowOpacity: theme.isDark ? 0 : 0.1 }]}>
+    <View style={[styles.card, { backgroundColor: paper, borderColor: theme.isDark ? theme.border : paper }]}>
       <View style={[styles.band, { backgroundColor: theme.primary }]}>
         <Text style={[styles.bandText, theme.isDark && { color: '#06201A' }]}>{t('settings.card.title')}</Text>
         {card ? <Text style={[styles.bandText, { opacity: 0.8 }, theme.isDark && { color: '#06201A' }]}>{t('settings.card.number', { number: card.number })}</Text> : null}
@@ -132,6 +129,7 @@ export default function MemberCard({ name, email, householdName, people, card, a
           <Ionicons name="chevron-forward" size={15} color={theme.primary} />
         </View>
       </Pressable>
+    </View>
     </View>
   );
 }
