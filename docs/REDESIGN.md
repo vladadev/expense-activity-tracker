@@ -44,7 +44,7 @@ One list, in the order he wants it done. The sections further down hold the
 detail; this is the queue.
 
 1. ~~**Money: savings and the transactions list.**~~ Built 12 December as
-   "A + jars" (see From Money below). Items 2, 2a and 4 are built too; next is item 3.
+   "A + jars" (see From Money below). Items 2, 2a, 3 and 4 are built too; next is item 5.
 2. ~~**The plan form, its time and reminder rows.**~~ The chips scroll sideways,
    so "Dan ranije" and "Drugo…" are cut off and have to be found; and a new
    plan starts with no time and no reminder, which is not what most plans
@@ -87,7 +87,7 @@ detail; this is the queue.
    "Završene · 1 ›" chip is a list-style row ("Završene liste", names, count,
    a chevron that turns) that unfolds the finished lists inside its card —
    he found the chip plain and not obviously tappable.
-3. **Settings, the household, the activity log** (from the gear).
+3. ~~**Settings, the household, the activity log**~~ (from the gear).
    **Proposal drawn 15 December** (canvas row "Podešavanja, domaćinstvo i
    istorija aktivnosti — tri pravca", boards SettingsA/B/C, HouseholdNew,
    ActivityNew). Today: five identical green buttons, so nothing says what
@@ -106,8 +106,29 @@ detail; this is the queue.
    amount, "was …" for edits, struck through when deleted, filters, a tap
    opens the record, logins only under "Account", a real failed state); the
    new button system. The audit log already stores amount, category and
-   title per action (`details`), so no server change is needed. Not chosen
-   yet.
+   title per action (`details`), so no server change is needed.
+   **Chosen: C, built 15 December** (OTA 01a278c1). He asked for the
+   activity log's filters to be less plain than a row of chips: they are
+   now five tiles (All, Money, Plans, Lists, Account), each with its icon,
+   colour and count, the chosen one filled (outlined by night, like the
+   switches). New files: `SettingsPondScreen`, `HouseholdPondScreen`,
+   `ActivityLogPondScreen` (swapped in by `IS_DESIGN` in the navigator, so
+   the app in daily use keeps the old screens), `components/settings/`
+   (MemberCard, Group/Row/MiniSegment), `components/feed/FeedRow` (the
+   bell's row, moved out so the log shares it) and `FilterTiles`;
+   `utils/activityFeed.js` with tests (kind per record, counts, days,
+   what opens, the card's number). Deviations from the drawing: no "Pond"
+   on the card (the name is not final); the card number is the order you
+   joined the household in; "Change password" sits in its own Account
+   group; the theme is a small Day/Night control, so the water strip with
+   the sun and moon crossing is gone from Settings (say if it is missed);
+   the invite has only "Send", since the share sheet already offers Copy
+   and a clipboard module would need a new APK; the tile counts cover the
+   last 200 changes, which is all the server returns. Fixed on the way: the
+   household screen sat on its skeleton forever when the read failed, and
+   the log showed "no activity" for a failed read. Known: a deleted list
+   *section* reads "List deleted", because the log does not record whether
+   a category had a parent.
 4. **Notifications.** Proposal drawn 14 December (canvas row "Obaveštenja —
    redizajn, i dodir vodi na stavku", boards NotifList, NotifBurst, NotifTap,
    NotifPush). **Built 14 December** (OTA 01a27618, server 6f3d958):

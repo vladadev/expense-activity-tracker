@@ -11,10 +11,12 @@ const styles = StyleSheet.create({
 
 // Kind two: finishes what was started — save, confirm, give up. Full width at
 // the bottom of a form or sheet; filled to go ahead, outlined to step back.
-export default function DecideButton({ label, onPress, filled = true, disabled = false, busy = false, grow = 1, accessibilityLabel, style }) {
+// `tone="danger"` is for the one that cannot be taken back (leaving).
+export default function DecideButton({ label, onPress, filled = true, tone, disabled = false, busy = false, grow = 1, accessibilityLabel, style }) {
   const { theme } = useTheme();
-  const onFill = theme.isDark ? '#06201A' : '#FFFFFF';
-  const fg = filled ? onFill : theme.primary;
+  const accent = tone === 'danger' ? theme.danger : theme.primary;
+  const onFill = theme.isDark && tone !== 'danger' ? '#06201A' : '#FFFFFF';
+  const fg = filled ? onFill : accent;
   const blocked = disabled || busy;
   return (
     <Pressable
@@ -27,9 +29,9 @@ export default function DecideButton({ label, onPress, filled = true, disabled =
         styles.base,
         { flex: grow },
         filled
-          ? { backgroundColor: theme.primary }
-          : { backgroundColor: theme.surface, borderWidth: 1.5, borderColor: tint(theme.primary, 0.55) },
-        pressed && (filled ? { opacity: 0.85 } : { backgroundColor: tint(theme.primary, theme.isDark ? 0.18 : 0.1) }),
+          ? { backgroundColor: accent }
+          : { backgroundColor: theme.surface, borderWidth: 1.5, borderColor: tint(accent, 0.55) },
+        pressed && (filled ? { opacity: 0.85 } : { backgroundColor: tint(accent, theme.isDark ? 0.18 : 0.1) }),
         disabled && !busy && { opacity: 0.4 },
         style,
       ]}

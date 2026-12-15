@@ -50,6 +50,9 @@ import WishlistFolderScreen from '../screens/WishlistFolderScreen';
 import WishlistItemFormScreen from '../screens/WishlistItemFormScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import HouseholdScreen from '../screens/HouseholdScreen';
+import HouseholdPondScreen from '../screens/HouseholdPondScreen';
+import SettingsPondScreen from '../screens/SettingsPondScreen';
+import ActivityLogPondScreen from '../screens/ActivityLogPondScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import OnboardingScreen, { onboardingKey } from '../screens/OnboardingScreen';
 
@@ -135,10 +138,10 @@ function WishlistStack() {
 function SettingsStack() {
   return (
     <Stack.Navigator screenOptions={NO_HEADER}>
-      <Stack.Screen name="SettingsHome" component={SettingsScreen} />
-      <Stack.Screen name="ActivityLog" component={ActivityLogScreen} />
+      <Stack.Screen name="SettingsHome" component={IS_DESIGN ? SettingsPondScreen : SettingsScreen} />
+      <Stack.Screen name="ActivityLog" component={IS_DESIGN ? ActivityLogPondScreen : ActivityLogScreen} />
       <Stack.Screen name="ManageCategories" component={ManageCategoriesScreen} />
-      <Stack.Screen name="Household" component={HouseholdScreen} />
+      <Stack.Screen name="Household" component={IS_DESIGN ? HouseholdPondScreen : HouseholdScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
     </Stack.Navigator>
   );
