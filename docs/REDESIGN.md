@@ -1200,8 +1200,21 @@ re-rendered 24 times in a second and a half. Now the app's colours change
 once, at the tap, and only the sky (sun, moon, scene colours) still travels,
 from its own `useNightness()` context. And the card lost its contents on
 Android when one view swapped a border for elevation; shadow and clipping are
-now on separate views (OTA 01a278cf, commit dbf8a1f). A full performance pass
-was proposed after this; see the conversation of the same day.
+now on separate views (OTA 01a278cf, commit dbf8a1f).
+
+Performance pass, in the order he agreed to take them:
+1. ~~Hidden tabs re-render.~~ Done (OTA 01a278db): `freezeOnBlur` on the tabs
+   and every stack, so a screen you are not looking at waits and catches up
+   when you return. Measured on the emulator with a temporary timer, with all
+   four tabs opened first: a language change took 257–375 ms before, 123–161
+   ms after. Checked that Calendar and Money show the new language as soon as
+   they are opened.
+2. Long lists drawn whole (Analysis, Lists, Calendar, savings): draw only the
+   visible rows. Not started.
+3. Four context providers (auth, notifications, offline queue, wishlist)
+   build a new value on every render, so their readers re-render for nothing;
+   notifications does it on every poll. Not started.
+4. The Home scene redraws whenever Home does. Not started.
 
 ## Rules this redesign is held to
 

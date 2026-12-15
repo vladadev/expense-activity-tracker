@@ -63,7 +63,12 @@ const Tab = createBottomTabNavigator();
 // src/components/Screen.js) instead of the native stack header — the native
 // header wasn't reserving status bar space correctly on this device for ANY
 // pushed screen, not just stack roots.
-const NO_HEADER = { headerShown: false };
+//
+// freezeOnBlur: a screen you are not looking at (another tab, or the screen
+// under the one pushed on top) stops re-rendering until you come back to it,
+// and then catches up in one render. Without it, changing the language or the
+// currency re-rendered all five tabs at once.
+const NO_HEADER = { headerShown: false, freezeOnBlur: true };
 
 function HomeStack() {
   return (
@@ -188,6 +193,7 @@ function MainTabs() {
       tabBar={IS_DESIGN ? (props) => <PondTabBar {...props} /> : undefined}
       screenOptions={({ route }) => ({
         headerShown: false,
+        freezeOnBlur: true,
         tabBarActiveTintColor: theme.primary,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
