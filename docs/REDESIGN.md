@@ -1191,6 +1191,18 @@ change-password forms.
   position from the top of the screen and `measureInWindow` from below the
   status bar, which is added back — found by logging both on the emulator.
 
+## The theme switch, 15 December 2026
+
+He found switching Night to Day slow ("like 5 FPS") and the member card going
+blank white. Two causes. The day-to-night palette was blended in 24 steps and
+lived in ThemeContext, so every component that reads the theme (about 100)
+re-rendered 24 times in a second and a half. Now the app's colours change
+once, at the tap, and only the sky (sun, moon, scene colours) still travels,
+from its own `useNightness()` context. And the card lost its contents on
+Android when one view swapped a border for elevation; shadow and clipping are
+now on separate views (OTA 01a278cf, commit dbf8a1f). A full performance pass
+was proposed after this; see the conversation of the same day.
+
 ## Rules this redesign is held to
 
 - Character everywhere there are no numbers; where an amount is on screen, it
