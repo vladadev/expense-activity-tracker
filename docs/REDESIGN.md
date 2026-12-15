@@ -88,6 +88,26 @@ detail; this is the queue.
    a chevron that turns) that unfolds the finished lists inside its card —
    he found the chip plain and not obviously tappable.
 3. **Settings, the household, the activity log** (from the gear).
+   **Proposal drawn 15 December** (canvas row "Podešavanja, domaćinstvo i
+   istorija aktivnosti — tri pravca", boards SettingsA/B/C, HouseholdNew,
+   ActivityNew). Today: five identical green buttons, so nothing says what
+   changes in place and what opens a screen; language and currency are
+   chips; the activity log says "no activity" when it could not load (a
+   screen-states bug). A, grouped cards (Look / Household / Account), theme,
+   language and currency as small segmented controls in place, a chevron on
+   everything that opens a screen. B, the household first: a hero card with
+   the two of you and "Invite", the last three changes under it, the rarely
+   changed settings lower. C, a membership card ("Pond · članska karta",
+   stamp, a tear-off "invite" stub) over A's grouped list — the same
+   skeuomorphic family as the receipt and the calendar leaf. For all three:
+   the household screen as a list of households, members in their colours,
+   the invite code as a perforated ticket, "Leave" in red at the bottom; the
+   activity log in the notifications' language (record icon + person dot,
+   amount, "was …" for edits, struck through when deleted, filters, a tap
+   opens the record, logins only under "Account", a real failed state); the
+   new button system. The audit log already stores amount, category and
+   title per action (`details`), so no server change is needed. Not chosen
+   yet.
 4. **Notifications.** Proposal drawn 14 December (canvas row "Obaveštenja —
    redizajn, i dodir vodi na stavku", boards NotifList, NotifBurst, NotifTap,
    NotifPush). **Built 14 December** (OTA 01a27618, server 6f3d958):
