@@ -78,6 +78,11 @@ export function weekdayName(dateString, language) {
   return (DAY_NAMES[language]?.[d.getDay()] ?? DAY_NAMES.en[d.getDay()]).toLowerCase();
 }
 
+// The short weekday of a moment: "pet", "Fri".
+export function weekdayShort(date, language) {
+  return DAY_SHORT[language]?.[date.getDay()] ?? DAY_SHORT.en[date.getDay()];
+}
+
 // The month's name alone, as it appears inside a sentence: "decembar", "December".
 export function monthName(monthIndex, language) {
   return MONTH_NAMES[language]?.[monthIndex] ?? MONTH_NAMES.en[monthIndex];

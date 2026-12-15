@@ -5,6 +5,8 @@ import { useTheme } from '../../context/ThemeContext';
 import { useSettings } from '../../context/SettingsContext';
 import Screen from '../Screen';
 import { space, radius, type } from '../../theme/scale';
+import { IS_DESIGN } from '../../theme/variant';
+import DecideButton, { DecideBar } from '../buttons/DecideButton';
 
 // The shape every form in this app takes.
 //
@@ -46,6 +48,18 @@ export default function FormScreen({
         {children}
       </ScrollView>
 
+      {IS_DESIGN ? (
+        <DecideBar style={styles.bar}>
+          {showCancel && <DecideButton label={t('common.cancel')} filled={false} onPress={onCancel || (() => navigation.goBack())} />}
+          <DecideButton
+            label={submitting ? savingLabel || saveLabel : saveLabel}
+            onPress={onSave}
+            disabled={disabled}
+            busy={submitting}
+            grow={2}
+          />
+        </DecideBar>
+      ) : (
       <View style={styles.bar}>
         {showCancel && (
           <Pressable
@@ -66,6 +80,7 @@ export default function FormScreen({
           <Text style={styles.saveText}>{submitting ? savingLabel || saveLabel : saveLabel}</Text>
         </Pressable>
       </View>
+      )}
     </Screen>
   );
 }

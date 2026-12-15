@@ -6,6 +6,7 @@ import client from '../api/client';
 import { cachedGet } from '../api/cachedGet';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
+import AddButton from '../components/buttons/AddButton';
 import { usePersonColor } from '../context/PersonColorsContext';
 import { formatLongDate, formatTime } from '../i18n/dateFormat';
 import { useToast } from '../components/Toast';
@@ -348,15 +349,14 @@ export default function AgendaScreen({ navigation }) {
       {/* The list had no way to add a plan: only the calendar did. It opens on
           today, and the form lets you change the day. */}
       {!activeId && (
-        <Pressable
-          style={styles.newPlan}
-          onPress={() => navigation.navigate('EventForm', { date: localDayString(new Date()) })}
-          accessibilityRole="button"
-          accessibilityLabel={t('agenda.newPlan')}
-        >
-          <Ionicons name="add" size={20} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
-          <Text style={styles.newPlanText}>{t('agenda.newPlan')}</Text>
-        </Pressable>
+        <View style={styles.newPlan} pointerEvents="box-none">
+          <AddButton
+            label={t('agenda.newPlan')}
+            filled
+            floating
+            onPress={() => navigation.navigate('EventForm', { date: localDayString(new Date()) })}
+          />
+        </View>
       )}
     </View>
   );
@@ -365,25 +365,7 @@ export default function AgendaScreen({ navigation }) {
 function createStyles(theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: theme.background },
-    newPlan: {
-      position: 'absolute',
-      right: space.md,
-      bottom: space.md,
-      height: 50,
-      paddingLeft: space.md,
-      paddingRight: space.md + 4,
-      borderRadius: 25,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.xs + 2,
-      backgroundColor: theme.primary,
-      shadowColor: '#07382F',
-      shadowOpacity: 0.28,
-      shadowRadius: 22,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 6,
-    },
-    newPlanText: { ...type.section, fontSize: 15, color: theme.isDark ? '#06201A' : '#FFFFFF' },
+    newPlan: { position: 'absolute', right: space.md, bottom: space.md },
     // Sits directly under the Calendar/List switch on the water.
     filterRow: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xs },
     segment: {

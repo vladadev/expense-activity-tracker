@@ -12,12 +12,13 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import AddButton from '../buttons/AddButton';
 import { useSettings } from '../../context/SettingsContext';
 import { categoryShades } from '../../utils/categoryColor';
 import { plainText } from '../../utils/categoryIcon';
 import useKeyboardHeight from '../../utils/useKeyboardHeight';
 import CategoryTile, { Glyph } from './CategoryTile';
-import { font, space, HIT } from '../../theme/scale';
+import { font, space } from '../../theme/scale';
 
 // Every category, for when the eight on the form are not the one you want.
 //
@@ -50,9 +51,7 @@ const styles = StyleSheet.create({
   none: { textAlign: 'center', paddingVertical: space.xl, fontSize: 14 },
   rail: { width: 24, paddingVertical: 10, justifyContent: 'space-around', alignItems: 'center' },
   railLetter: { fontFamily: font.monoMedium, fontSize: 10.5 },
-  foot: { paddingHorizontal: space.md, paddingTop: 10, paddingBottom: 18, borderTopWidth: StyleSheet.hairlineWidth },
-  add: { height: HIT, borderRadius: 14, borderWidth: 1.5, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  addText: { fontFamily: font.bodySemiBold, fontSize: 15 },
+  foot: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.md, paddingTop: 10, paddingBottom: 18, borderTopWidth: StyleSheet.hairlineWidth },
 });
 
 function letterOf(name) {
@@ -218,10 +217,7 @@ export default function CategorySheet({ visible, names, categories, frequent, va
         </View>
 
         <View style={[styles.foot, { borderTopColor: theme.border }]}>
-          <Pressable onPress={onManage} style={[styles.add, { borderColor: theme.border }]} accessibilityRole="button">
-            <Glyph name="plus" size={18} color={theme.primary} strokeWidth={2.2} />
-            <Text style={[styles.addText, { color: theme.primary }]}>{t('categorySheet.new')}</Text>
-          </Pressable>
+          <AddButton label={t('categorySheet.new')} onPress={onManage} />
         </View>
       </Animated.View>
     </Modal>

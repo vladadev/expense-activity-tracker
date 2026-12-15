@@ -7,13 +7,15 @@ import { useWishlistItems } from '../context/WishlistItemsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useOnQueueFlushed } from '../context/OfflineQueueContext';
 import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
-import { space, radius, type, font, tabular, HIT } from '../theme/scale';
+import { space, radius, type, font, tabular } from '../theme/scale';
 import Screen from '../components/Screen';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import Money from '../components/AmountText';
 import { useToast, useToastLift } from '../components/Toast';
 import { Glyph } from '../components/category/CategoryTile';
+import { tint } from '../components/money/parts';
+import AddButton from '../components/buttons/AddButton';
 import ListRow from '../components/lists/ListRow';
 import SoonList from '../components/lists/SoonList';
 import QuickAddBar from '../components/lists/QuickAddBar';
@@ -219,28 +221,39 @@ export default function ListsScreen({ navigation }) {
               <View style={[styles.card, drag.activeId && { overflow: 'visible' }]}>{rowsOf(active, { draggable: true })}</View>
             ) : null}
 
-            <View style={styles.footRow}>
-              <Pressable
-                style={({ pressed }) => [styles.newList, pressed && { opacity: 0.7 }]}
-                onPress={newList}
-                accessibilityRole="button"
-              >
-                <Glyph name="plus" size={18} color={theme.primary} strokeWidth={2.2} />
-                <Text style={styles.newListText}>{t('lists.newList')}</Text>
-              </Pressable>
-              {finished.length > 0 && (
+            <View style={styles.newListRow}>
+              <AddButton label={t('lists.newList')} onPress={newList} />
+            </View>
+
+            {/* The lists with nothing left on them, folded into one row that
+                looks like the rows above it — an icon, a name, what is in it,
+                a count — so it reads as something to open, not a footnote. */}
+            {finished.length > 0 && (
+              <View style={[styles.card, styles.doneCard]}>
                 <Pressable
-                  style={({ pressed }) => [styles.finished, pressed && { opacity: 0.7 }]}
                   onPress={() => setShowFinished((v) => !v)}
+                  style={({ pressed }) => [styles.doneRow, pressed && { backgroundColor: theme.isDark ? 'rgba(237,242,239,0.05)' : 'rgba(20,32,28,0.04)' }]}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: showFinished }}
+                  accessibilityLabel={`${t('lists.finishedTitle')}, ${finished.length}`}
                 >
-                  <Text style={styles.finishedText}>{t('lists.finished', { count: finished.length })}</Text>
-                  <Glyph name={showFinished ? 'down' : 'chev'} size={15} color={theme.textSecondary} strokeWidth={2.2} />
+                  <View style={[styles.doneIcon, { backgroundColor: tint(theme.primary, theme.isDark ? 0.18 : 0.12) }]}>
+                    <Glyph name="doneLists" size={22} color={theme.primary} strokeWidth={2} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.doneName}>{t('lists.finishedTitle')}</Text>
+                    <Text style={styles.donePreview} numberOfLines={1}>
+                      {finished.map((l) => l.name).join(', ')}
+                    </Text>
+                  </View>
+                  <Text style={styles.doneCount}>{finished.length}</Text>
+                  <View style={{ transform: [{ rotate: showFinished ? '180deg' : '0deg' }] }}>
+                    <Glyph name="down" size={18} color={theme.textSecondary} strokeWidth={2.2} />
+                  </View>
                 </Pressable>
-              )}
-            </View>
-            {showFinished && finished.length > 0 && <View style={[styles.card, { marginTop: 10 }]}>{rowsOf(finished)}</View>}
+                {showFinished && <View style={styles.doneOpen}>{rowsOf(finished)}</View>}
+              </View>
+            )}
           </ScrollView>
         </View>
         <QuickAddBar scope={scope} target={target} onPickTarget={() => setPickingTarget(true)} onOpen={openTarget} onNewList={newList} />
@@ -266,7 +279,6 @@ export default function ListsScreen({ navigation }) {
 }
 
 function createStyles(theme) {
-  const quiet = theme.isDark ? '#6F8078' : '#8D948E';
   return StyleSheet.create({
     switchRow: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.sm },
     track: {
@@ -304,29 +316,13 @@ function createStyles(theme) {
     },
     skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 70, paddingHorizontal: 12 },
     empty: { ...type.body, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.xl, paddingHorizontal: space.lg },
-    footRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-    newList: {
-      flex: 1,
-      minHeight: HIT,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 14,
-      borderRadius: 14,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: theme.isDark ? theme.border : '#CFCBC0',
-    },
-    newListText: { fontFamily: font.bodySemiBold, fontSize: 14, color: theme.primary },
-    finished: {
-      minHeight: HIT,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 14,
-      borderRadius: 14,
-      backgroundColor: theme.isDark ? 'rgba(237,242,239,0.06)' : 'rgba(20,32,28,0.05)',
-    },
-    finishedText: { fontFamily: font.body, fontSize: 13.5, color: quiet },
+    newListRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: space.sm + 2 },
+    doneCard: { marginTop: space.md },
+    doneRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 66, paddingVertical: 8, paddingLeft: 12, paddingRight: 14 },
+    doneIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+    doneName: { fontFamily: font.display, fontSize: 16.5, lineHeight: 21, color: theme.text },
+    donePreview: { fontFamily: font.body, fontSize: 13, lineHeight: 18, marginTop: 2, color: theme.textSecondary },
+    doneCount: { fontFamily: font.display, fontSize: 18, color: theme.textSecondary, ...tabular },
+    doneOpen: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border },
   });
 }

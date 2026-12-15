@@ -4,6 +4,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import DuoLoader from './duo/DuoLoader';
+import { IS_DESIGN } from '../theme/variant';
+import AddButton from './buttons/AddButton';
 
 // "Nothing here yet" and "I could not find out" are different sentences, and
 // showing the first when the second is true is the app telling the user their
@@ -30,7 +32,11 @@ export default function LoadFailed({ onRetry }) {
       <Ionicons name="cloud-offline-outline" size={30} color={theme.textSecondary} />
       <Text style={styles.title}>{t('offline.cannotLoad')}</Text>
       <Text style={styles.body}>{t('offline.cannotLoadBody')}</Text>
-      {onRetry ? (
+      {onRetry && IS_DESIGN ? (
+        <View style={{ marginTop: 8, height: 44, justifyContent: 'center' }}>
+          {trying ? <DuoLoader size={18} /> : <AddButton label={t('offline.retry')} icon="refresh" onPress={retry} />}
+        </View>
+      ) : onRetry ? (
         <TouchableOpacity style={styles.button} onPress={retry} disabled={trying} activeOpacity={0.8}>
           {trying ? <DuoLoader size={18} /> : <Text style={styles.buttonText}>{t('offline.retry')}</Text>}
         </TouchableOpacity>

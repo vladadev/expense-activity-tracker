@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Alert, Platform, TextInput, ScrollView } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Alert, Platform, TextInput } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
@@ -21,13 +21,14 @@ import useFormSubmit from '../components/form/useFormSubmit';
 import { space, radius, type, font, HIT } from '../theme/scale';
 import { IS_DESIGN } from '../theme/variant';
 import CalendarLeaf from '../components/plan/CalendarLeaf';
-import Chip from '../components/plan/Chip';
+import Segments from '../components/plan/Segments';
+import PondSwitch from '../components/form/PondSwitch';
 import CategoryTile, { Glyph } from '../components/category/CategoryTile';
 import CategorySheet from '../components/category/CategorySheet';
 import { paperColor } from '../components/receipt/Receipt';
 import { categoryShades } from '../utils/categoryColor';
 import { visibleCategories } from '../utils/categoryUsage';
-import { TIME_PRESETS, reminderFor, reminderPresetOf, shiftDay } from '../utils/planForm';
+import { TIME_PRESETS, reminderFor, reminderPresetOf, shiftDay, defaultReminder, reminderShort } from '../utils/planForm';
 
 function todayKey() {
   const d = new Date();
@@ -47,6 +48,9 @@ export default function EventFormScreen({ route, navigation }) {
   const toast = useToast();
   const { emit } = useDataEvents();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  // A reminder that is on is amber, the colour of the bell everywhere else.
+  const bellBg = theme.isDark ? 'rgba(245,158,11,0.16)' : '#FEF3C7';
+  const bellInk = theme.isDark ? '#FBBF24' : '#B45309';
   const isEditing = !!eventId;
 
   const [title, setTitle] = useState('');
@@ -57,7 +61,9 @@ export default function EventFormScreen({ route, navigation }) {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [titleError, setTitleError] = useState('');
   const titleRef = useRef(null);
-  const [reminderEnabled, setReminderEnabled] = useState(false);
+  // In the redesign a new plan reminds by default (all day: that morning at
+  // nine; with a time: an hour before); the old form starts with none.
+  const [reminderEnabled, setReminderEnabled] = useState(IS_DESIGN && !eventId);
   const [reminderAt, setReminderAt] = useState(new Date(date + 'T09:00:00'));
   // Android's native picker only supports a single date OR time widget at a
   // time — there's no combined "datetime" mode like on iOS. Passing
@@ -66,12 +72,22 @@ export default function EventFormScreen({ route, navigation }) {
   const [loading, setLoading] = useState(isEditing);
   // Which one-tap reminder is lit: 'start' | 'hour' | 'day', or 'custom' for a
   // time picked by hand. A preset follows the plan when its day or time moves.
-  const [remindPreset, setRemindPreset] = useState('day');
+  const [remindPreset, setRemindPreset] = useState(IS_DESIGN ? 'start' : 'day');
+  // Until someone picks a reminder, it follows the time: a plan given a time
+  // moves from "that morning" to "an hour before". A saved plan keeps its own.
+  const [remindTouched, setRemindTouched] = useState(isEditing);
+  useEffect(() => {
+    if (remindTouched || !IS_DESIGN) return;
+    const d = defaultReminder(date, startTime, new Date());
+    setRemindPreset(d.preset);
+    setReminderEnabled(d.enabled);
+  }, [date, startTime, remindTouched]);
   const [kindsOpen, setKindsOpen] = useState(false);
   useEffect(() => {
     if (reminderEnabled && remindPreset !== 'custom') setReminderAt(reminderFor(date, startTime, remindPreset));
   }, [date, startTime, reminderEnabled, remindPreset]);
   function pickReminder(preset) {
+    setRemindTouched(true);
     setRemindPreset(preset);
     setReminderEnabled(true);
   }
@@ -187,70 +203,96 @@ export default function EventFormScreen({ route, navigation }) {
             />
             {!!titleError && <Text style={styles.error}>{titleError}</Text>}
 
-            <View style={styles.optRow}>
-              <Glyph name="clock" size={18} color={theme.textSecondary} />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-                keyboardShouldPersistTaps="handled"
-              >
-                <Chip label={t('eventForm.allDay')} on={!startTime} onPress={() => setStartTime(null)} />
-                <Chip
-                  label={t('planForm.morning')}
-                  on={startTime === TIME_PRESETS.morning}
-                  onPress={() => setStartTime(TIME_PRESETS.morning)}
-                />
-                <Chip
-                  label={t('planForm.evening')}
-                  on={startTime === TIME_PRESETS.evening}
-                  onPress={() => setStartTime(TIME_PRESETS.evening)}
-                />
-                <Chip
-                  label={
-                    startTime && startTime !== TIME_PRESETS.morning && startTime !== TIME_PRESETS.evening
-                      ? startTime
-                      : t('planForm.pickTime')
-                  }
-                  on={!!startTime && startTime !== TIME_PRESETS.morning && startTime !== TIME_PRESETS.evening}
-                  onPress={() => setShowTimePicker(true)}
-                />
-              </ScrollView>
+            <View style={styles.whenCaption}>
+              <Glyph name="clock" size={15} color={theme.textSecondary} />
+              <Text style={styles.caption}>{t('planForm.time')}</Text>
             </View>
-            <View style={[styles.optRow, styles.optRowLast]}>
-              <Glyph name="bell" size={18} color={theme.textSecondary} />
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-                keyboardShouldPersistTaps="handled"
-              >
-                <Chip label={t('planForm.remindNone')} on={!reminderEnabled} onPress={() => setReminderEnabled(false)} />
-                <Chip
-                  label={t('planForm.remindStart')}
-                  on={reminderEnabled && remindPreset === 'start'}
-                  onPress={() => pickReminder('start')}
-                />
-                <Chip
-                  label={t('planForm.remindHour')}
-                  on={reminderEnabled && remindPreset === 'hour'}
-                  onPress={() => pickReminder('hour')}
-                />
-                <Chip label={t('planForm.remindDay')} on={reminderEnabled && remindPreset === 'day'} onPress={() => pickReminder('day')} />
-                <Chip
-                  label={t('planForm.remindCustom')}
-                  on={reminderEnabled && remindPreset === 'custom'}
-                  onPress={() => {
-                    setReminderEnabled(true);
-                    setPickerStep(Platform.OS === 'ios' ? 'datetime' : 'date');
+            <Segments
+              label={t('planForm.time')}
+              value={!startTime ? 'allDay' : startTime === TIME_PRESETS.morning ? 'morning' : startTime === TIME_PRESETS.evening ? 'evening' : 'custom'}
+              onChange={(key) => {
+                if (key === 'allDay') setStartTime(null);
+                else if (key === 'morning') setStartTime(TIME_PRESETS.morning);
+                else if (key === 'evening') setStartTime(TIME_PRESETS.evening);
+                else setShowTimePicker(true);
+              }}
+              items={[
+                { key: 'allDay', label: t('eventForm.allDay'), sub: t('planForm.noTime') },
+                { key: 'morning', label: t('planForm.morning'), sub: TIME_PRESETS.morning },
+                { key: 'evening', label: t('planForm.evening'), sub: TIME_PRESETS.evening },
+                {
+                  key: 'custom',
+                  label: t('planForm.other'),
+                  sub: startTime && startTime !== TIME_PRESETS.morning && startTime !== TIME_PRESETS.evening ? startTime : t('planForm.pick'),
+                },
+              ]}
+            />
+
+            <View style={styles.whenRule} />
+            {/* The switch answers the one question that matters at a glance —
+                will this ring? — and the choices only show while it will. */}
+            <Pressable
+              style={styles.remindRow}
+              onPress={() => {
+                setRemindTouched(true);
+                setReminderEnabled(!reminderEnabled);
+              }}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: reminderEnabled }}
+            >
+              <View style={[styles.bellTile, { backgroundColor: reminderEnabled ? bellBg : theme.isDark ? 'rgba(237,242,239,0.07)' : '#EFEAE0' }]}>
+                <Glyph name={reminderEnabled ? 'bell' : 'bellOff'} size={18} color={reminderEnabled ? bellInk : theme.textSecondary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.remindTitle, !reminderEnabled && { color: theme.textSecondary }]}>
+                  {reminderEnabled ? t('planForm.reminder') : t('planForm.noReminder')}
+                </Text>
+                <Text style={[styles.remindSub, reminderEnabled && { color: bellInk, fontFamily: font.bodySemiBold }]}>
+                  {!reminderEnabled
+                    ? t('planForm.reminderOffHint')
+                    : reminderAt <= new Date()
+                      ? t('planForm.ringsNow')
+                      : t('planForm.rings', { when: formatShortDateTime(reminderAt, language) })}
+                </Text>
+              </View>
+              <PondSwitch
+                value={reminderEnabled}
+                label={t('planForm.reminder')}
+                width={52}
+                height={32}
+                onChange={(v) => {
+                  setRemindTouched(true);
+                  setReminderEnabled(v);
+                }}
+              />
+            </Pressable>
+            {reminderEnabled && (
+              <View style={{ marginTop: space.sm }}>
+                <Segments
+                  label={t('planForm.reminder')}
+                  value={remindPreset}
+                  onChange={(key) => {
+                    if (key === 'custom') {
+                      setRemindTouched(true);
+                      setRemindPreset('custom');
+                      setPickerStep(Platform.OS === 'ios' ? 'datetime' : 'date');
+                    } else pickReminder(key);
                   }}
+                  items={[
+                    ...['start', 'hour', 'day'].map((key) => ({
+                      key,
+                      label: t(key === 'start' ? 'planForm.remindStart' : key === 'hour' ? 'planForm.remindHour' : 'planForm.remindDay'),
+                      sub: reminderShort(reminderFor(date, startTime, key), date, language),
+                    })),
+                    {
+                      key: 'custom',
+                      label: t('planForm.other'),
+                      sub: remindPreset === 'custom' ? reminderShort(reminderAt, date, language) : t('planForm.pick'),
+                    },
+                  ]}
                 />
-              </ScrollView>
-            </View>
-            {/* The moment it will ring, in words, so a preset is never a guess. */}
-            <Text style={styles.rings}>
-              {reminderEnabled ? t('planForm.rings', { when: formatShortDateTime(reminderAt, language) }) : t('planForm.noReminder')}
-            </Text>
+              </View>
+            )}
           </View>
 
           <Text style={styles.kindLabel}>{t('planForm.kind')}</Text>
@@ -524,17 +566,12 @@ function createStyles(theme) {
       borderBottomColor: theme.primary,
     },
     error: { ...type.secondary, color: theme.danger, marginTop: 4 },
-    optRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.sm + 2,
-      minHeight: 56,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-    },
-    optRowLast: { borderBottomWidth: 0 },
-    chips: { gap: 6, paddingRight: space.sm, alignItems: 'center' },
-    rings: { ...type.secondary, fontSize: 12, color: theme.textSecondary, marginLeft: 28 },
+    whenCaption: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: space.md, marginBottom: space.sm },
+    whenRule: { height: 1, backgroundColor: theme.border, marginTop: space.md, marginBottom: space.sm },
+    remindRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+    bellTile: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+    remindTitle: { fontFamily: font.display, fontSize: 16, color: theme.text },
+    remindSub: { ...type.secondary, fontSize: 12.5, color: theme.textSecondary },
     kindLabel: { ...type.secondary, fontWeight: '600', color: theme.textSecondary, marginBottom: space.sm },
     kinds: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: space.md },
     kind: { width: 64, alignItems: 'center', gap: 6 },

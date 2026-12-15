@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import AddButton from '../buttons/AddButton';
 import { useSettings } from '../../context/SettingsContext';
 import { useCategories } from '../../context/CategoriesContext';
 import { useWishlistItems } from '../../context/WishlistItemsContext';
@@ -37,19 +38,7 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontFamily: font.bodySemiBold, fontSize: 15 },
   sectionName: { flex: 1, fontFamily: font.body, fontSize: 14.5 },
   count: { fontFamily: font.body, fontSize: 13, ...tabular },
-  newList: {
-    marginHorizontal: 12,
-    marginTop: 10,
-    minHeight: HIT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-  },
-  newListText: { fontFamily: font.bodySemiBold, fontSize: 14 },
+  newList: { flexDirection: 'row', justifyContent: 'flex-end', marginHorizontal: 12, marginTop: 10 },
 });
 
 // "Gde ide?" — every list of this side with its sections beneath, how many
@@ -153,17 +142,15 @@ export default function TargetSheet({ visible, scope, value, onPick, onNewList, 
               })}
             </View>
             {!only && onNewList && (
-              <Pressable
-                onPress={() => {
-                  close();
-                  onNewList();
-                }}
-                style={[styles.newList, { borderColor: theme.isDark ? theme.border : '#CFCBC0' }]}
-                accessibilityRole="button"
-              >
-                <Glyph name="plus" size={18} color={theme.primary} strokeWidth={2.2} />
-                <Text style={[styles.newListText, { color: theme.primary }]}>{t('lists.newList')}</Text>
-              </Pressable>
+              <View style={styles.newList}>
+                <AddButton
+                  label={t('lists.newList')}
+                  onPress={() => {
+                    close();
+                    onNewList();
+                  }}
+                />
+              </View>
             )}
           </ScrollView>
         </>

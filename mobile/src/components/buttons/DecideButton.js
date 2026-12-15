@@ -1,0 +1,46 @@
+import { ActivityIndicator, Pressable, Text, View, StyleSheet } from 'react-native';
+import { useTheme } from '../../context/ThemeContext';
+import { tint } from '../money/parts';
+import { button, font } from '../../theme/scale';
+
+const styles = StyleSheet.create({
+  base: { height: button.decide.height, borderRadius: button.decide.radius, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 8, paddingHorizontal: 16 },
+  text: { fontFamily: font.display, fontSize: 16 },
+  row: { flexDirection: 'row', gap: 10 },
+});
+
+// Kind two: finishes what was started — save, confirm, give up. Full width at
+// the bottom of a form or sheet; filled to go ahead, outlined to step back.
+export default function DecideButton({ label, onPress, filled = true, disabled = false, busy = false, grow = 1, accessibilityLabel, style }) {
+  const { theme } = useTheme();
+  const onFill = theme.isDark ? '#06201A' : '#FFFFFF';
+  const fg = filled ? onFill : theme.primary;
+  const blocked = disabled || busy;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={blocked}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel || label}
+      accessibilityState={{ disabled: blocked, busy }}
+      style={({ pressed }) => [
+        styles.base,
+        { flex: grow },
+        filled
+          ? { backgroundColor: theme.primary }
+          : { backgroundColor: theme.surface, borderWidth: 1.5, borderColor: tint(theme.primary, 0.55) },
+        pressed && (filled ? { opacity: 0.85 } : { backgroundColor: tint(theme.primary, theme.isDark ? 0.18 : 0.1) }),
+        disabled && !busy && { opacity: 0.4 },
+        style,
+      ]}
+    >
+      {busy && <ActivityIndicator size="small" color={fg} />}
+      <Text style={[styles.text, { color: fg }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+// Cancel and go ahead, side by side: the one that goes ahead is twice as wide.
+export function DecideBar({ children, style }) {
+  return <View style={[styles.row, style]}>{children}</View>;
+}

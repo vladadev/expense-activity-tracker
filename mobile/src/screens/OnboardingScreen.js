@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { IS_DESIGN } from '../theme/variant';
+import DecideButton from '../components/buttons/DecideButton';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -91,11 +93,17 @@ export default function OnboardingScreen({ onDone }) {
             />
           ))}
         </View>
+        {IS_DESIGN ? (
+          <View style={{ flexDirection: 'row' }}>
+            <DecideButton onPress={next} label={page >= slides.length - 1 ? t('onboarding.start') : t('onboarding.next')} />
+          </View>
+        ) : (
         <TouchableOpacity style={styles.button} onPress={next} activeOpacity={0.85}>
           <Text style={styles.buttonText}>
             {page >= slides.length - 1 ? t('onboarding.start') : t('onboarding.next')}
           </Text>
         </TouchableOpacity>
+        )}
       </View>
     </SafeAreaView>
   );

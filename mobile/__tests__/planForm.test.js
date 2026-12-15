@@ -1,4 +1,4 @@
-import { reminderFor, reminderPresetOf, relativeDay, shiftDay, TIME_PRESETS } from '../src/utils/planForm';
+import { reminderFor, reminderPresetOf, relativeDay, shiftDay, TIME_PRESETS, defaultReminderPreset, reminderShort, defaultReminder } from '../src/utils/planForm';
 import { categoryIcon } from '../src/utils/categoryIcon';
 
 const local = (s) => new Date(s); // "YYYY-MM-DDTHH:MM:SS" is read as local time
@@ -68,5 +68,40 @@ describe('plan kinds get drawings too', () => {
 
   it('does not take a word that only starts like plan', () => {
     expect(categoryIcon('Planinarenje')).not.toBe('calendar');
+  });
+});
+
+describe('defaultReminderPreset', () => {
+  it('reminds an all-day plan when its day starts, and a timed plan an hour before', () => {
+    expect(defaultReminderPreset(null)).toBe('start');
+    expect(defaultReminderPreset('18:30')).toBe('hour');
+  });
+});
+
+describe('reminderShort', () => {
+  it('gives only the time when it rings on the plan\'s own day', () => {
+    expect(reminderShort(local('2026-12-13T08:00:00'), '2026-12-13', 'sr')).toBe('08:00');
+  });
+
+  it('puts the short weekday first when it rings on another day', () => {
+    expect(reminderShort(local('2026-12-11T09:00:00'), '2026-12-12', 'sr')).toBe('pet 09:00');
+    expect(reminderShort(local('2026-12-11T09:00:00'), '2026-12-12', 'en')).toBe('Fri 09:00');
+  });
+
+  it('counts the day by the calendar, not by 24 hours', () => {
+    expect(reminderShort(local('2026-12-12T23:30:00'), '2026-12-13', 'sr')).toBe('sub 23:30');
+  });
+});
+
+describe('defaultReminder', () => {
+  it('rings a new plan by default while that moment is still ahead', () => {
+    expect(defaultReminder('2026-12-16', null, local('2026-12-15T20:00:00'))).toEqual({ preset: 'start', enabled: true });
+    expect(defaultReminder('2026-12-15', '19:00', local('2026-12-15T10:00:00'))).toEqual({ preset: 'hour', enabled: true });
+  });
+
+  it('stays off when that moment has already passed, so nobody is pinged at once', () => {
+    expect(defaultReminder('2026-12-15', null, local('2026-12-15T20:00:00'))).toEqual({ preset: 'start', enabled: false });
+    expect(defaultReminder('2026-12-15', '19:00', local('2026-12-15T18:30:00'))).toEqual({ preset: 'hour', enabled: false });
+    expect(defaultReminder('2026-12-10', null, local('2026-12-15T08:00:00'))).toEqual({ preset: 'start', enabled: false });
   });
 });

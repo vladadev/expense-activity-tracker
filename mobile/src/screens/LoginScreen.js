@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import FormError from '../components/FormError';
+import { IS_DESIGN } from '../theme/variant';
+import DecideButton from '../components/buttons/DecideButton';
 
 function hexToRgba(hex, alpha) {
   const clean = hex.replace('#', '');
@@ -179,6 +181,19 @@ export default function LoginScreen() {
 
           <FormError message={errors.form} style={{ marginTop: 16 }} />
 
+          {IS_DESIGN ? (
+            <View style={{ flexDirection: 'row', marginTop: 24 }}>
+              <DecideButton
+                onPress={handleSubmit}
+                busy={submitting}
+                label={
+                  submitting
+                    ? t(isRegister ? 'auth.creating' : 'login.loading')
+                    : t(isRegister ? 'auth.createAccount' : 'login.button')
+                }
+              />
+            </View>
+          ) : (
           <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={submitting} activeOpacity={0.85}>
             <Text style={styles.buttonText}>
               {submitting
@@ -186,6 +201,7 @@ export default function LoginScreen() {
                 : t(isRegister ? 'auth.createAccount' : 'login.button')}
             </Text>
           </TouchableOpacity>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

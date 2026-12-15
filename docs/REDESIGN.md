@@ -44,8 +44,8 @@ One list, in the order he wants it done. The sections further down hold the
 detail; this is the queue.
 
 1. ~~**Money: savings and the transactions list.**~~ Built 12 December as
-   "A + jars" (see From Money below). Next is item 2.
-2. **The plan form, its time and reminder rows.** The chips scroll sideways,
+   "A + jars" (see From Money below). Items 2, 2a and 4 are built too; next is item 3.
+2. ~~**The plan form, its time and reminder rows.**~~ The chips scroll sideways,
    so "Dan ranije" and "Drugo…" are cut off and have to be found; and a new
    plan starts with no time and no reminder, which is not what most plans
    want. Redesign so every choice is visible without scrolling and a sensible
@@ -56,8 +56,15 @@ detail; this is the queue.
    that say their value and open a sheet listing each choice with its exact
    moment; C, two tiles, the reminder tile amber when on. Recommended: A. New
    plan default proposed: all day, reminder on at 09:00 that day; picking a
-   time moves an untouched reminder to an hour before. Not chosen yet.
-2a. **One button system.** He found the buttons inconsistent across screens:
+   time moves an untouched reminder to an hour before. **Chosen A and built
+   15 December** (OTA 01a27895): `components/plan/Segments.js`, the switch is
+   `PondSwitch`, `planForm.defaultReminder` / `reminderShort` (tested). One
+   change from the drawing: the default reminder is on only while its moment
+   is still ahead — the server sends any reminder whose moment has passed at
+   once (`reminders.js`, `reminderAt <= now`), so a plan for this morning made
+   in the evening would otherwise ping the whole household on save. A moment
+   the user picks that has passed says "zvoni čim sačuvaš" instead of a date.
+2a. ~~**One button system.**~~ He found the buttons inconsistent across screens:
    today there are seven shapes (radius 10/12/14/16/22, heights 42-54, tinted
    tiles, dashed outlines). Proposal drawn 15 December (canvas row "Dugmad —
    jedan stil, dva tipa po funkciji"): every button a pill in the same green
@@ -67,7 +74,19 @@ detail; this is the queue.
    retry after a failed load. "Decide" (52 high, full width, Cancel 1 : Save
    2) finishes a form or sheet: the forms, the jar sheet, new list, login,
    household. Filled = the main action, outlined = the other. Secondary links
-   stay text. Design build only. Not chosen yet.
+   stay text. Design build only. **Chosen and built 15 December** (OTA
+   01a27895): `components/buttons/AddButton.js`, `DecideButton.js` (+
+   `DecideBar`); the shape is `button` in `theme/scale.js` — he leans towards
+   squarer corners, so that is the one place to change after he has seen it
+   on the phone. Applied to: FormScreen footer, Home, Money, under the
+   calendar, agenda, jar and its sheet, new-list sheet, new-category and
+   list-picker sheets, LoadFailed retry, login, onboarding. Not applied:
+   Settings and the household screen (item 3 redesigns them whole); the plan
+   form's tinted "Obriši" row. "Uplati" in the jar is now green, not gold.
+   With it, the Lists home: "+ Nova lista" is an Add button, and the grey
+   "Završene · 1 ›" chip is a list-style row ("Završene liste", names, count,
+   a chevron that turns) that unfolds the finished lists inside its card —
+   he found the chip plain and not obviously tappable.
 3. **Settings, the household, the activity log** (from the gear).
 4. **Notifications.** Proposal drawn 14 December (canvas row "Obaveštenja —
    redizajn, i dodir vodi na stavku", boards NotifList, NotifBurst, NotifTap,

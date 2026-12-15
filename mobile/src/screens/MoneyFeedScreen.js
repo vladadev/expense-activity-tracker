@@ -12,6 +12,7 @@ import { useDataEvents } from '../context/DataEventsContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import { useCategories } from '../context/CategoriesContext';
 import Screen from '../components/Screen';
+import AddButton from '../components/buttons/AddButton';
 import StaleNotice from '../components/StaleNotice';
 import LoadFailed from '../components/LoadFailed';
 import FinancesSkeleton from '../components/FinancesSkeleton';
@@ -22,7 +23,7 @@ import JarStrip from '../components/money/JarStrip';
 import JarSheet from '../components/money/JarSheet';
 import FeedRow from '../components/money/FeedRow';
 import useJars from '../components/money/useJars';
-import { Initial, Pair, Plain, savingsGold, tint } from '../components/money/parts';
+import { Initial, Pair, Plain, savingsGold } from '../components/money/parts';
 import { formatMonthYear, formatDayHeader } from '../i18n/dateFormat';
 import { localDateString, monthRange, inRange, dayOf, buildBuckets } from '../utils/money';
 import { buildFeed } from '../utils/moneyFeed';
@@ -388,19 +389,14 @@ export default function MoneyFeedScreen({ navigation }) {
           {/* Out of the way while typing a search; the keyboard needs the room. */}
           {keyboard === 0 && (
           <View style={styles.addRow} pointerEvents="box-none">
-            <Pressable style={({ pressed }) => [styles.add, styles.addIncome, pressed && { opacity: 0.85 }]} onPress={() => navigation.navigate('IncomeForm')} accessibilityRole="button">
-              <Ionicons name="arrow-down" size={16} color={theme.primary} />
-              <Text style={[styles.addText, { color: theme.primary }]}>{t('money.addIncome')}</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.add, styles.addExpense, pressed && { opacity: 0.85 }]}
-              onPress={() => navigation.navigate('ExpenseForm', { date: today })}
-              accessibilityRole="button"
+            <AddButton label={t('money.addIncome')} icon="arrowDown" floating onPress={() => navigation.navigate('IncomeForm')} />
+            <AddButton
+              label={t('money.addExpense')}
+              filled
+              floating
               accessibilityLabel={t('nav.addExpense')}
-            >
-              <Ionicons name="add" size={19} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
-              <Text style={styles.addText}>{t('money.addExpense')}</Text>
-            </Pressable>
+              onPress={() => navigation.navigate('ExpenseForm', { date: today })}
+            />
           </View>
           )}
         </View>
@@ -422,7 +418,6 @@ export default function MoneyFeedScreen({ navigation }) {
 }
 
 function createStyles(theme) {
-  const ink = theme.isDark ? '#06201A' : '#FFFFFF';
   return StyleSheet.create({
     monthRow: { flexDirection: 'row', alignItems: 'center' },
     monthArrow: { width: 40, height: HIT, alignItems: 'center', justifyContent: 'center' },
@@ -497,21 +492,5 @@ function createStyles(theme) {
     // Two slim pills floating at the bottom right, over the list: no bar
     // across the screen, so one more transaction shows above them.
     addRow: { position: 'absolute', right: space.md, bottom: space.md, flexDirection: 'row', gap: space.sm },
-    add: {
-      height: 44,
-      borderRadius: 22,
-      flexDirection: 'row',
-      gap: 6,
-      alignItems: 'center',
-      justifyContent: 'center',
-      elevation: 6,
-      shadowColor: '#000',
-      shadowOpacity: 0.35,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 6 },
-    },
-    addExpense: { backgroundColor: theme.primary, paddingLeft: 14, paddingRight: 18 },
-    addIncome: { backgroundColor: theme.surface, borderWidth: 1, borderColor: tint(theme.primary, 0.55), paddingHorizontal: 14 },
-    addText: { ...type.section, fontSize: 15, color: ink },
   });
 }

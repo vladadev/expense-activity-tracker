@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, Alert, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
 import useHistory from '../api/useHistory';
 import { useSettings } from '../context/SettingsContext';
@@ -8,6 +7,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useDataEvents } from '../context/DataEventsContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import Screen from '../components/Screen';
+import AddButton from '../components/buttons/AddButton';
 import LoadFailed from '../components/LoadFailed';
 import ListSkeleton from '../components/ListSkeleton';
 import { useDeferredSkeleton } from '../components/Skeleton';
@@ -124,22 +124,8 @@ export default function JarScreen({ route }) {
       </View>
 
       <View style={styles.buttons}>
-        <Pressable
-          onPress={() => setSheet({ key: jar.key, direction: 'deposit' })}
-          style={[styles.button, { backgroundColor: gold }]}
-          accessibilityRole="button"
-        >
-          <Ionicons name="add" size={20} color="#14201C" />
-          <Text style={[styles.buttonText, { color: '#14201C' }]}>{t('jar.deposit')}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => setSheet({ key: jar.key, direction: 'withdrawal' })}
-          style={[styles.button, styles.buttonOutline]}
-          accessibilityRole="button"
-        >
-          <Ionicons name="remove" size={20} color={theme.text} />
-          <Text style={styles.buttonText}>{t('jar.withdraw')}</Text>
-        </Pressable>
+        <AddButton label={t('jar.withdraw')} icon="minus" onPress={() => setSheet({ key: jar.key, direction: 'withdrawal' })} />
+        <AddButton label={t('jar.deposit')} filled onPress={() => setSheet({ key: jar.key, direction: 'deposit' })} />
       </View>
 
       <Text style={[styles.label, { marginTop: space.sm }]}>{t('jar.history')}</Text>
@@ -222,10 +208,7 @@ function createStyles(theme) {
     amount: { fontFamily: font.display, fontSize: 38, lineHeight: 42, color: theme.text, ...tabular, flexShrink: 1 },
     currency: { ...type.secondary, color: theme.textSecondary },
     month: { ...type.secondary, color: theme.textSecondary, marginTop: space.sm },
-    buttons: { flexDirection: 'row', gap: space.sm + 2 },
-    button: { flex: 1, height: 52, borderRadius: radius.card, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-    buttonOutline: { backgroundColor: theme.surface, borderWidth: 1.5, borderColor: theme.border },
-    buttonText: { fontFamily: font.display, fontSize: 15, color: theme.text },
+    buttons: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end' },
     empty: { ...type.secondary, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.lg },
   });
 }

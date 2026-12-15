@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import DecideButton from '../buttons/DecideButton';
 import { useSettings } from '../../context/SettingsContext';
 import { useCategories } from '../../context/CategoriesContext';
 import { useToast } from '../Toast';
@@ -8,7 +9,7 @@ import { CATEGORY_PALETTE, shadesFor } from '../../utils/categoryColor';
 import { categoryIcon } from '../../utils/categoryIcon';
 import { listColor } from '../../utils/listLook';
 import { Glyph } from '../category/CategoryTile';
-import { font, HIT } from '../../theme/scale';
+import { font } from '../../theme/scale';
 import ListIcon from './ListIcon';
 import Sheet from './Sheet';
 
@@ -43,8 +44,6 @@ const styles = StyleSheet.create({
   colors: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22 },
   swatch: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 2 },
-  done: { height: HIT + 4, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  doneText: { fontFamily: font.bodySemiBold, fontSize: 15.5, color: '#FFFFFF' },
 });
 
 // "Nova lista", and — given a `list` — that list's icon and colour. The icon
@@ -170,14 +169,12 @@ export default function NewListSheet({ visible, scope, list = null, onDone, onCl
             })}
           </View>
 
-          <Pressable
+          <DecideButton
             onPress={() => save(close)}
-            disabled={!canSave || busy}
-            style={[styles.done, { backgroundColor: canSave ? theme.primary : theme.isDark ? '#2A3A34' : '#BFD3CC' }]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.doneText}>{list ? t('lists.saveLook') : t('lists.createList')}</Text>
-          </Pressable>
+            disabled={!canSave}
+            busy={busy}
+            label={list ? t('lists.saveLook') : t('lists.createList')}
+          />
         </View>
       )}
     </Sheet>

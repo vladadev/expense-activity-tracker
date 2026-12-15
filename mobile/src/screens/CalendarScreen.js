@@ -4,6 +4,8 @@ import { Calendar, LocaleConfig } from 'react-native-calendars';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
+import { IS_DESIGN } from '../theme/variant';
+import AddButton from '../components/buttons/AddButton';
 import { cachedGet } from '../api/cachedGet';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
@@ -437,6 +439,15 @@ export default function CalendarScreen({ navigation }) {
               )}
             </View>
 
+            {IS_DESIGN ? (
+              <View style={styles.addRow}>
+                <AddButton
+                  label={t('home.addExpenseShort')}
+                  onPress={() => navigation.navigate('ExpenseForm', { date: selected })}
+                />
+                <AddButton label={t('home.addPlan')} filled onPress={() => navigation.navigate('EventForm', { date: selected })} />
+              </View>
+            ) : (
             <View style={styles.quickActions}>
               <TouchableOpacity
                 style={styles.quickAction}
@@ -455,6 +466,7 @@ export default function CalendarScreen({ navigation }) {
                 <Text style={styles.quickActionText}>{t('nav.activityPlan')}</Text>
               </TouchableOpacity>
             </View>
+            )}
           </View>
         </ScrollView>
       )}
@@ -589,6 +601,7 @@ function createStyles(theme) {
     emptyDay: { ...type.secondary, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.lg },
 
     quickActions: { flexDirection: 'row', gap: space.sm + 2, paddingVertical: space.sm + 2 },
+    addRow: { flexDirection: 'row', gap: space.sm, justifyContent: 'flex-end', paddingVertical: space.sm + 2 },
     quickAction: {
       flex: 1,
       flexDirection: 'row',

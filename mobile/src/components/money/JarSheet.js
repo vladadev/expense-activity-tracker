@@ -11,6 +11,7 @@ import AmountField from '../form/AmountField';
 import { CURRENCIES } from '../../config/categories';
 import { cleanAmount } from '../../utils/amountInput';
 import { lastAmount, quickAmounts } from '../../utils/jars';
+import DecideButton from '../buttons/DecideButton';
 import { localDateString } from '../../utils/money';
 import { formatLongDate } from '../../i18n/dateFormat';
 import { JarGlyph, Plain, savingsGold, tint } from './parts';
@@ -238,20 +239,19 @@ export default function JarSheet({ visible, onClose, jars, entries, startKey, st
             />
           )}
 
-          <Pressable
+          <DecideButton
+            style={{ marginTop: space.xs }}
             onPress={() => save(close)}
-            disabled={!valid || saving}
-            style={[styles.save, { backgroundColor: gold, opacity: valid && !saving ? 1 : 0.45 }]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.saveText}>
-              {entry
+            disabled={!valid}
+            busy={saving}
+            label={
+              entry
                 ? t('jar.saveChanges')
                 : valid
                   ? t(deposit ? 'jar.depositAmount' : 'jar.withdrawAmount', { amount: formatPlain(value) })
-                  : t(deposit ? 'jar.deposit' : 'jar.withdraw')}
-            </Text>
-          </Pressable>
+                  : t(deposit ? 'jar.deposit' : 'jar.withdraw')
+            }
+          />
         </View>
       )}
     </Sheet>
@@ -307,7 +307,5 @@ function createStyles(theme) {
       paddingHorizontal: space.sm + 4,
       height: HIT,
     },
-    save: { height: 52, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center', marginTop: space.xs },
-    saveText: { fontFamily: font.display, fontSize: 16, color: '#14201C' },
   });
 }

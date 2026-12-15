@@ -66,6 +66,15 @@ export const type = {
 // themselves for.
 export const HIT = 48;
 
+// Every button in the redesign is one of two kinds, by what it does (see
+// docs/REDESIGN.md, "One button system"): `add` starts something new, `decide`
+// finishes a form or a sheet. The shape lives here alone, so squarer corners
+// are two numbers, not a hunt through the screens.
+export const button = {
+  add: { height: 44, radius: 22 },
+  decide: { height: 52, radius: 26 },
+};
+
 // Durations, in milliseconds. Short enough that the app never feels like it is
 // performing, long enough that a change is seen rather than discovered.
 export const motion = {

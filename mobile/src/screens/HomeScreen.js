@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cachedGet } from '../api/cachedGet';
 import { dropMemory } from '../api/memoryCache';
@@ -9,6 +8,7 @@ import { inRange, leadingCurrency } from '../utils/money';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
+import AddButton from '../components/buttons/AddButton';
 import { useHouseholds } from '../context/HouseholdContext';
 import { usePersonColor, useHouseholdPeople } from '../context/PersonColorsContext';
 import { monthByPerson } from '../utils/monthByPerson';
@@ -327,24 +327,18 @@ export default function HomeScreen({ navigation }) {
               the calendar had not been opened yet: no back arrow, and the
               Calendar tab showed the form from then on. */}
           <View style={styles.addRow}>
-            <Pressable
-              style={({ pressed }) => [styles.add, styles.addPlan, pressed && { opacity: 0.85 }]}
-              onPress={() => navigation.navigate('EventForm', { date: todayKey })}
-              accessibilityRole="button"
+            <AddButton
+              label={t('home.addPlan')}
+              icon="calendar"
               accessibilityLabel={t('nav.activityPlan')}
-            >
-              <Ionicons name="calendar-outline" size={16} color={theme.primary} />
-              <Text style={[styles.addText, { color: theme.primary }]}>{t('home.addPlan')}</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.add, styles.addExpense, pressed && { opacity: 0.85 }]}
-              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
-              accessibilityRole="button"
+              onPress={() => navigation.navigate('EventForm', { date: todayKey })}
+            />
+            <AddButton
+              label={t('home.addExpenseShort')}
+              filled
               accessibilityLabel={t('nav.addExpense')}
-            >
-              <Ionicons name="add" size={19} color={theme.isDark ? '#06201A' : '#FFFFFF'} />
-              <Text style={styles.addText}>{t('home.addExpenseShort')}</Text>
-            </Pressable>
+              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
+            />
           </View>
         </View>
       </ScrollView>
@@ -407,9 +401,5 @@ function createStyles(theme) {
     },
     tomorrowText: { ...type.secondary, flex: 1, color: theme.text },
     addRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
-    add: { height: 44, borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
-    addExpense: { backgroundColor: theme.primary, paddingLeft: 14, paddingRight: 18 },
-    addPlan: { backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.primary + '8C', paddingHorizontal: 14 },
-    addText: { ...type.section, fontSize: 15, color: theme.isDark ? '#06201A' : '#FFFFFF' },
   });
 }
