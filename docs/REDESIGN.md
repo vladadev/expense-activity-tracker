@@ -50,6 +50,24 @@ detail; this is the queue.
    plan starts with no time and no reminder, which is not what most plans
    want. Redesign so every choice is visible without scrolling and a sensible
    time and reminder are set from the start. Not before item 1.
+   **Proposal drawn 15 December** (canvas row "Plan — vreme i podsetnik bez
+   prevlačenja"): A, segmented time and a reminder switch, the segments under
+   it only while it is on, each choice showing the exact moment; B, two rows
+   that say their value and open a sheet listing each choice with its exact
+   moment; C, two tiles, the reminder tile amber when on. Recommended: A. New
+   plan default proposed: all day, reminder on at 09:00 that day; picking a
+   time moves an untouched reminder to an hour before. Not chosen yet.
+2a. **One button system.** He found the buttons inconsistent across screens:
+   today there are seven shapes (radius 10/12/14/16/22, heights 42-54, tinted
+   tiles, dashed outlines). Proposal drawn 15 December (canvas row "Dugmad —
+   jedan stil, dva tipa po funkciji"): every button a pill in the same green
+   and font, in two kinds by what they do. "Add" (44 high, icon + word,
+   right-aligned, floating over scrolling lists) starts something: Home,
+   Money, Calendar (replaces the two tinted tiles), agenda, jar, Lists, the
+   retry after a failed load. "Decide" (52 high, full width, Cancel 1 : Save
+   2) finishes a form or sheet: the forms, the jar sheet, new list, login,
+   household. Filled = the main action, outlined = the other. Secondary links
+   stay text. Design build only. Not chosen yet.
 3. **Settings, the household, the activity log** (from the gear).
 4. **Notifications.** Proposal drawn 14 December (canvas row "Obaveštenja —
    redizajn, i dodir vodi na stavku", boards NotifList, NotifBurst, NotifTap,
