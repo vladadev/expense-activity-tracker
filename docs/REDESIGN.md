@@ -1209,8 +1209,12 @@ Performance pass, in the order he agreed to take them:
    four tabs opened first: a language change took 257–375 ms before, 123–161
    ms after. Checked that Calendar and Money show the new language as soon as
    they are opened.
-2. Long lists drawn whole (Analysis, Lists, Calendar, savings): draw only the
-   visible rows. Not started.
+2. ~~Long lists drawn whole.~~ Dropped after measuring (16 December). The
+   long lists of the redesign (the Money feed, the agenda, a jar's history,
+   notifications, the activity log) already draw only the visible rows;
+   Analysis is charts, not a list. Timed on the emulator with real data, first
+   render to first paint: Analysis 68 ms, Lists home 93 ms, an open list 31 ms,
+   a calendar day 35 ms. Nothing there for virtualising to win.
 3. Four context providers (auth, notifications, offline queue, wishlist)
    build a new value on every render, so their readers re-render for nothing;
    notifications does it on every poll. Not started.
