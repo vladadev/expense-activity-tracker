@@ -1215,9 +1215,13 @@ Performance pass, in the order he agreed to take them:
    Analysis is charts, not a list. Timed on the emulator with real data, first
    render to first paint: Analysis 68 ms, Lists home 93 ms, an open list 31 ms,
    a calendar day 35 ms. Nothing there for virtualising to win.
-3. Four context providers (auth, notifications, offline queue, wishlist)
-   build a new value on every render, so their readers re-render for nothing;
-   notifications does it on every poll. Not started.
+3. ~~Context providers re-rendering their readers.~~ Dropped after
+   measuring (16 December). The notifications poll sets the same unread count
+   it already has, and React skips a state update to an identical value, so
+   nothing re-renders. Counted on the emulator with render counters on Home,
+   the Money feed and the four providers: 0 renders in 70 s idle on Home and
+   0 in 70 s idle on Money (two polls and four offline-queue retries in each).
+   Returning to a tab costs one render (Home 56 ms, Money feed 45 ms).
 4. The Home scene redraws whenever Home does. Not started.
 
 ## Rules this redesign is held to
