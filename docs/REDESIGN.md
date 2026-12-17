@@ -162,7 +162,23 @@ detail; this is the queue.
      open the record from the lock screen they must carry
      `{ entityType, entityId, household }`. Both are backend changes: ask
      before pushing.
-5. **The login screen.**
+5. **The login screen.** Proposal drawn 17 December (canvas row "Prijava —
+   prvo što svako vidi, tri pravca", boards LoginA, LoginB, LoginC, LoginC2).
+   Today: a wallet icon, the title, a Login/Sign-up switch and three fields on
+   an empty page — it works, but says nothing about the app to someone who
+   just installed it from the store. A, the pond at night: Home's scene and
+   frog on top, the form a sheet rising from the bottom. B, the membership
+   card: the form is a perforated card, the fields lines on paper, the same
+   family as the receipt, the calendar leaf and the Settings card. C, a
+   welcome first (what the app is for, in three rows, then "Napravi nalog" /
+   "Već imam nalog"), the form after it as a sheet; C2 is sign-up with a
+   partner's invite code. For all three: "Unesi pozivnicu" lets a new account
+   join the partner's household at sign-up (today: sign up, then find the
+   household screen, then type the code) — the existing `/households/join`
+   can be called right after register, no server change; showing "Tijana te
+   zove u …" BEFORE the account exists would need a small public preview
+   route (server). No "forgot password": the server cannot send email, which
+   is a separate decision (an email service), not drawn.
 6. **Lists: carrying an item** (reorder, or into another section), owed
    before the move to the real app.
 7. **Onboarding**: empty states that teach, a guided first expense.
