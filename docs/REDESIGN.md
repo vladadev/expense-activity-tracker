@@ -795,8 +795,8 @@ feel like the calendar, not like a different app.
       ("Lists rethought" below), built 11 December: no folder screen, a list
       with sections, an item sheet instead of the item form. Owed before the
       move to the real app: carrying an item (reorder, or into a section).
-- [ ] **From the gear**: settings, the household, the activity log.
-- [ ] **Reached from anywhere**: notifications.
+- [x] **From the gear**: settings, the household, the activity log (built 15 December, queue item 3).
+- [x] **Reached from anywhere**: notifications (built 14 December, queue item 4).
 - [ ] **Before the app**: the login screen, which is the first thing anyone
       ever sees and is currently the last thing on this list.
 
