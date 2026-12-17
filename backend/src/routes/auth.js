@@ -1,5 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
+const { sendMail, isConfigured } = require('../utils/mailer');
 const User = require('../models/User');
 const { signToken } = require('../utils/jwt');
 const requireAuth = require('../middleware/auth');
@@ -73,6 +75,124 @@ router.post('/login', async (req, res) => {
   });
   res.json({
     token,
+    user: { id: user._id, name: user.name, email: user.email, household: user.household },
+  });
+});
+
+// A forgotten password, in two calls. The code is mailed rather than a link,
+// because a link would have to open the app, and a code can be typed into the
+// screen that asked for it.
+const RESET_TTL_MS = 15 * 60 * 1000;
+const RESEND_GAP_MS = 60 * 1000;
+const MAX_RESET_TRIES = 5;
+const hashCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
+
+const RESET_MAIL = {
+  sr: (name, code) => ({
+    subject: 'Kod za novu lozinku',
+    text:
+      `Zdravo ${name},\n\n` +
+      `Tvoj kod za novu lozinku je: ${code}\n\n` +
+      'Važi 15 minuta. Unesi ga u aplikaciju, na ekranu gde si zatražio novu lozinku.\n\n' +
+      'Ako nisi ti tražio novu lozinku, samo ignoriši ovaj mejl. Tvoja lozinka se ne menja.',
+  }),
+  en: (name, code) => ({
+    subject: 'Your code for a new password',
+    text:
+      `Hi ${name},\n\n` +
+      `Your code for a new password is: ${code}\n\n` +
+      'It is good for 15 minutes. Type it into the app, on the screen where you asked for it.\n\n' +
+      'If you did not ask for a new password, ignore this email. Your password stays as it is.',
+  }),
+};
+
+// POST /api/auth/forgot-password { email, lang } — always answers the same,
+// whether or not the account exists, so the form cannot be used to find out
+// who has one.
+router.post('/forgot-password', async (req, res) => {
+  const { email, lang } = req.body;
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return res.status(400).json({ error: 'Enter a valid email address' });
+  }
+  if (!isConfigured()) {
+    return res.status(503).json({ error: 'Email is not set up on the server yet' });
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  const now = Date.now();
+  if (user && !(user.resetCodeSentAt && now - user.resetCodeSentAt.getTime() < RESEND_GAP_MS)) {
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    user.resetCodeHash = hashCode(code);
+    user.resetCodeExpiresAt = new Date(now + RESET_TTL_MS);
+    user.resetCodeSentAt = new Date(now);
+    user.resetAttempts = 0;
+    await user.save();
+
+    const mail = (RESET_MAIL[lang] || RESET_MAIL.sr)(user.name, code);
+    try {
+      await sendMail({ to: user.email, ...mail });
+    } catch (err) {
+      // Let the next request try again straight away.
+      user.resetCodeSentAt = null;
+      await user.save();
+      return res.status(502).json({ error: 'Could not send the email. Try again.' });
+    }
+  }
+  res.json({ ok: true });
+});
+
+// POST /api/auth/reset-password { email, code, password } — sets the new
+// password and signs in, so the person lands in the app rather than back on
+// the login form typing what they have just chosen.
+router.post('/reset-password', async (req, res) => {
+  const { email, code, password } = req.body;
+  if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email, code and new password are required' });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() });
+  const usable =
+    user &&
+    user.resetCodeHash &&
+    user.resetCodeExpiresAt &&
+    user.resetCodeExpiresAt.getTime() > Date.now() &&
+    user.resetAttempts < MAX_RESET_TRIES;
+  if (!usable) {
+    return res.status(400).json({ error: 'The code has expired. Ask for a new one.', code: 'expired' });
+  }
+
+  if (hashCode(code.trim()) !== user.resetCodeHash) {
+    user.resetAttempts += 1;
+    await user.save();
+    const left = MAX_RESET_TRIES - user.resetAttempts;
+    return res.status(400).json({
+      error: left > 0 ? 'That code is not right.' : 'The code has expired. Ask for a new one.',
+      code: left > 0 ? 'wrong' : 'expired',
+      triesLeft: left,
+    });
+  }
+
+  user.passwordHash = await bcrypt.hash(password, 10);
+  user.resetCodeHash = null;
+  user.resetCodeExpiresAt = null;
+  user.resetCodeSentAt = null;
+  user.resetAttempts = 0;
+  await user.save();
+
+  logAction({
+    userId: user._id,
+    userName: user.name,
+    householdId: user.household,
+    action: 'update',
+    entityType: 'auth',
+    details: { change: 'password-reset' },
+  });
+
+  res.json({
+    token: signToken(user),
     user: { id: user._id, name: user.name, email: user.email, household: user.household },
   });
 });

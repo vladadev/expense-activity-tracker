@@ -65,6 +65,8 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 if (process.env.NODE_ENV !== 'test') {
   app.use('/api', apiLimiter);
   app.use('/api/auth/login', loginLimiter);
+  app.use('/api/auth/forgot-password', loginLimiter);
+  app.use('/api/auth/reset-password', loginLimiter);
 }
 app.use('/api/auth', authRoutes);
 app.use('/api/expenses', expenseRoutes);

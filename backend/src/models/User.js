@@ -13,6 +13,12 @@ const userSchema = new mongoose.Schema(
     // When this user last opened the notification bell — used to compute
     // their unread count. Null means "never opened it" (everything unread).
     notificationsSeenAt: { type: Date, default: null },
+    // A forgotten password: a six-digit code mailed to the account, stored
+    // only as a hash, good for 15 minutes and five tries.
+    resetCodeHash: { type: String, default: null },
+    resetCodeExpiresAt: { type: Date, default: null },
+    resetCodeSentAt: { type: Date, default: null },
+    resetAttempts: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
