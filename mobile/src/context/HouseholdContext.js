@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from '../api/client';
 import { cachedGet } from '../api/cachedGet';
-import { setActiveHouseholdId } from '../api/activeHousehold';
+import { setActiveHouseholdId, activeHouseholdKey } from '../api/activeHousehold';
 import { useAuth } from './AuthContext';
 
 // Which households this account belongs to, and which one it is looking at.
@@ -18,7 +18,7 @@ import { useAuth } from './AuthContext';
 
 const HouseholdContext = createContext(null);
 
-const activeKey = (userId) => `active_household:${userId}`;
+const activeKey = activeHouseholdKey;
 
 export function HouseholdProvider({ children }) {
   const { user } = useAuth();

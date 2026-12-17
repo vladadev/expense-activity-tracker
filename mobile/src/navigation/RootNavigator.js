@@ -27,6 +27,8 @@ import NotificationTapHandler from '../components/NotificationTapHandler';
 import NotificationsFeedScreen from '../screens/NotificationsFeedScreen';
 
 import LoginScreen from '../screens/LoginScreen';
+import LoginPondScreen from '../screens/LoginPondScreen';
+import PendingNotice from '../components/PendingNotice';
 import HomeScreen from '../screens/HomeScreen';
 import CalendarScreen from '../screens/CalendarScreen';
 import DayDetailScreen from '../screens/DayDetailScreen';
@@ -252,6 +254,7 @@ function AppStack() {
             {IS_DESIGN && <Stack.Screen name="Settings" component={GUARDED.Settings} />}
           </Stack.Navigator>
           <PendingBanner />
+          <PendingNotice />
           {/* Only the design build opens what a push is about, for now. */}
           {IS_DESIGN && <NotificationTapHandler />}
           </ToastProvider>
@@ -314,6 +317,6 @@ export default function RootNavigator() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navigationTheme}>{user ? <AppStack /> : <LoginScreen />}</NavigationContainer>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>{user ? <AppStack /> : IS_DESIGN ? <LoginPondScreen /> : <LoginScreen />}</NavigationContainer>
   );
 }

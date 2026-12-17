@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import client, { TOKEN_KEY, setAuthToken, clearAuthToken } from '../api/client';
 import { identifyUser, clearUser } from '../utils/errorReporting';
 import { clearOfflineCache } from '../api/cachedGet';
+import { activeHouseholdKey } from '../api/activeHousehold';
 
 const AuthContext = createContext(null);
 
@@ -65,15 +66,43 @@ export function AuthProvider({ children }) {
     setUser(res.data.user);
   }
 
-  async function register(name, email, password) {
+  // An invite code joins the partner's household in the same step. It is
+  // redeemed before `user` is set, so the app's first draw already lands in
+  // that household instead of the empty one every sign-up gets. A code that
+  // fails does not undo the account: the caller gets `joinError` and says so.
+  async function register(name, email, password, inviteCode) {
     const res = await client.post('/auth/register', { name, email, password });
     await AsyncStorage.multiSet([
       [TOKEN_KEY, res.data.token],
       [USER_KEY, JSON.stringify(res.data.user)],
     ]);
     setAuthToken(res.data.token);
+
+    let joined = null;
+    let joinError = null;
+    if (inviteCode) {
+      try {
+        const j = await client.post('/households/join', { code: inviteCode });
+        joined = j.data.household;
+        await AsyncStorage.setItem(activeHouseholdKey(res.data.user.id), String(joined.id));
+      } catch (err) {
+        joinError = err.response?.data?.error || 'network';
+      }
+    }
+
     setUser(res.data.user);
-    return res.data.user;
+    return { user: res.data.user, joined, joinError };
+  }
+
+  // The last step of a forgotten password: the server sets it and signs in.
+  async function resetPassword(email, code, password) {
+    const res = await client.post('/auth/reset-password', { email, code, password });
+    await AsyncStorage.multiSet([
+      [TOKEN_KEY, res.data.token],
+      [USER_KEY, JSON.stringify(res.data.user)],
+    ]);
+    setAuthToken(res.data.token);
+    setUser(res.data.user);
   }
 
   // Called after joining/leaving a household so screens depending on
@@ -99,7 +128,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user, loading, login, register, resetPassword, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

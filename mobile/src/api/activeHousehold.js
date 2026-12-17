@@ -19,3 +19,8 @@ export function getActiveHouseholdId() {
 }
 
 export const HOUSEHOLD_HEADER = 'X-Household-Id';
+
+// Where the chosen household is remembered, per account. Shared with sign-up,
+// which joins a partner's household before the app has drawn anything and has
+// to leave that choice where HouseholdContext will look for it.
+export const activeHouseholdKey = (userId) => `active_household:${userId}`;
