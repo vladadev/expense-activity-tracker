@@ -179,6 +179,32 @@ detail; this is the queue.
    zove u …" BEFORE the account exists would need a small public preview
    route (server). No "forgot password": the server cannot send email, which
    is a separate decision (an email service), not drawn.
+   **Chosen: C, with a forgotten password, built 17 December** (OTA
+   01a28510). `LoginPondScreen` (design build only; the real app keeps
+   `LoginScreen`): the welcome, then sign-in, sign-up and the forgotten
+   password as one sheet over it, the phone's back button closing it. By
+   night the sheet is the raised surface and the fields sink into it.
+   Sign-up takes a partner's invite code (cleaned of case, dashes and
+   spaces, `utils/authForm.js`, tested) and `AuthContext.register` joins
+   that household before `user` is set, so the first draw lands there; the
+   result reaches a toast through `utils/pendingNotice` + `PendingNotice`,
+   because the toast host lives in the signed-in tree. No privacy-policy line
+   yet (its URL does not exist). The household's name is not shown before
+   sign-up (that needs a public preview route).
+   Forgotten password (server commit 3cf7254, **not deployed: waits for his
+   yes and for an email service**): `POST /auth/forgot-password` mails a
+   6-digit code, stored as a hash, good for 15 minutes and five tries, one
+   mail a minute, the same answer whether or not the account exists;
+   `POST /auth/reset-password` sets the password and signs in. Mail goes
+   through any SMTP service (`utils/mailer.js`, nodemailer; `SMTP_HOST`,
+   `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`); without them the
+   server answers "email is not set up". Known gap: a reset does not end
+   sessions already signed in elsewhere (tokens live 30 days).
+   Checked on the emulator, night, through a temporary emulator-only build:
+   the welcome, sign-in, the invite field, the forgot sheet (it reached
+   "email not sent", since the live server has no route yet), back closing
+   the sheet. Not checked: sign-up and sign-in submitted (no test account,
+   no password), the code step, the day theme.
 6. **Lists: carrying an item** (reorder, or into another section), owed
    before the move to the real app.
 7. **Onboarding**: empty states that teach, a guided first expense.

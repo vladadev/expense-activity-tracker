@@ -34,7 +34,8 @@ function Field({ icon, label, error, secure, inputRef, styles, theme, right, ...
       <View
         style={[
           styles.field,
-          { backgroundColor: theme.surface, borderColor: theme.border },
+          // By night the sheet is the raised surface, so a field sinks into it.
+          { backgroundColor: theme.isDark ? theme.background : theme.surface, borderColor: theme.border },
           focused && { borderColor: theme.primary, borderWidth: 1.5 },
           !!error && { borderColor: theme.danger, borderWidth: 1.5 },
         ]}
@@ -278,13 +279,13 @@ export default function LoginPondScreen() {
 
       {sheet && (
         <>
-          <Pressable style={styles.backdrop} onPress={close} accessibilityLabel={t('auth.back')} />
+          <Pressable style={[styles.backdrop, theme.isDark && { backgroundColor: 'rgba(0,0,0,0.6)' }]} onPress={close} accessibilityLabel={t('auth.back')} />
           <Animated.View
             style={[
               styles.sheet,
               {
                 top: insets.top + 56,
-                backgroundColor: theme.background,
+                backgroundColor: theme.isDark ? theme.surface : theme.background,
                 transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) }],
                 opacity: rise,
               },
