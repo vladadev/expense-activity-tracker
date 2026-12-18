@@ -105,7 +105,20 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
   function submit() {
     if (!hasText) return;
     if (!resolved) {
-      onNewList?.();
+      // No list yet: make one, and what was typed goes into it once it
+      // exists. It used to be dropped, so the first thing ever typed on an
+      // empty Lists tab vanished.
+      onNewList?.({
+        payload: {
+          title: parsed.title,
+          price: parsed.price,
+          currency: parsed.price != null ? parsed.currency : null,
+          link: parsed.link || '',
+          reminderEnabled: !!reminder,
+          reminderAt: reminder ? reminder.toISOString() : null,
+        },
+        done: reset,
+      });
       return;
     }
     const category = resolved.section ? resolved.section._id : resolved.list._id;
@@ -291,7 +304,7 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
         ]}
       >
         <Pressable
-          onPress={resolved ? onPickTarget : onNewList}
+          onPress={resolved ? onPickTarget : () => onNewList?.()}
           style={[styles.target, { backgroundColor: shades ? shades.tint : quietGreen }]}
           accessibilityRole="button"
           accessibilityLabel={resolved ? t('lists.addingTo', { where: targetLabel(categories, target) }) : t('lists.newList')}

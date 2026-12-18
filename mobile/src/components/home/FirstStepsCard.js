@@ -10,7 +10,7 @@ import { space, radius, type, HIT } from '../../theme/scale';
 // three steps (two for someone who joined by code), each opening the place
 // that does it. Ticks come from the data, so the order does not matter.
 const STEPS = {
-  income: { icon: 'arrow-up', color: '#E9B949', title: 'firstSteps.income', sub: 'firstSteps.incomeSub' },
+  income: { icon: 'arrow-down', color: '#E9B949', title: 'firstSteps.income', sub: 'firstSteps.incomeSub' },
   expense: { icon: 'card-outline', color: '#3DBE9B', title: 'firstSteps.expense', sub: 'firstSteps.expenseSub' },
   invite: { icon: 'people-outline', color: '#DB2777', title: 'firstSteps.invite', sub: 'firstSteps.inviteSub' },
 };

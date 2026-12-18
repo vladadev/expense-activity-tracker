@@ -42,6 +42,8 @@ const FILTERS = [
   { key: 'savings', label: 'money.filterSavings' },
 ];
 const EMPTY = { income: 0, expenses: 0, netSavings: 0 };
+// What an empty month says under each filter.
+const EMPTY_KIND = { expense: 'empty.monthExpenses', income: 'empty.monthIncome', savings: 'empty.monthSavings' };
 
 // Money, "now", as the redesign has it: the month in one card, the jars in one
 // row, then the list at once — spending, income and savings in one stream.
@@ -77,6 +79,10 @@ export default function MoneyFeedScreen({ navigation }) {
   const keyboard = useKeyboardHeight();
 
   const loaded = !!(lists.expenses && lists.income && lists.savings);
+  // Nothing has ever been entered in this household. The month card, the
+  // jars and the filters would all be zeros and switches over nothing, with
+  // the one useful sentence pushed under them all; one start card says it.
+  const nothingYet = loaded && lists.income.length === 0 && lists.expenses.length === 0 && lists.savings.length === 0;
   const loadFailed = !loaded && KINDS.some((k) => failed[k] && !lists[k]);
   const showSkeleton = useDeferredSkeleton(!loaded && !loadFailed);
 
@@ -213,7 +219,14 @@ export default function MoneyFeedScreen({ navigation }) {
     ...(partner ? [{ key: 'partner', node: <Initial name={partner.name} color={personColor(partner.name)} size={20} /> }] : []),
   ];
 
-  const header = loaded ? (
+  const header = nothingYet ? (
+    <View style={styles.startCard}>
+      <EmptyState text={t('empty.moneyStart')}>
+        <AddButton label={t('money.addIncome')} icon="arrowDown" onPress={() => navigation.navigate('IncomeForm')} />
+        <AddButton label={t('money.addExpense')} filled accessibilityLabel={t('nav.addExpense')} onPress={() => navigation.navigate('ExpenseForm', { date: today })} />
+      </EmptyState>
+    </View>
+  ) : loaded ? (
     <View style={{ gap: space.sm + 4, paddingBottom: space.xs }}>
       <View style={styles.monthRow}>
         <Pressable onPress={() => setMonthOffset((o) => o - 1)} style={styles.monthArrow} accessibilityRole="button" accessibilityLabel={t('money.prevMonth')}>
@@ -271,9 +284,13 @@ export default function MoneyFeedScreen({ navigation }) {
           <Text style={styles.heroCurrency}>{currency}</Text>
         </View>
         <View style={styles.bar}>
+          {month.income === 0 && month.expenses === 0 && month.netSavings === 0 ? null : (
+          <>
           <View style={{ flex: spentPart, backgroundColor: theme.isDark ? '#C9D3CE' : '#5C6B65' }} />
           {savedPart > 0 && <View style={{ flex: savedPart, backgroundColor: gold, marginLeft: 2 }} />}
           <View style={{ flex: Math.max(0, 1 - spentPart - savedPart), backgroundColor: theme.primary, marginLeft: 2 }} />
+          </>
+          )}
         </View>
         <View style={styles.figures}>
           {[
@@ -377,13 +394,13 @@ export default function MoneyFeedScreen({ navigation }) {
             stickySectionHeadersEnabled={false}
             ListHeaderComponent={header}
             ListEmptyComponent={
-              searchOpen && query.trim() ? (
+              nothingYet ? null : searchOpen && query.trim() ? (
                 <Text style={styles.empty}>{t('finance.noMatches')}</Text>
               ) : (
-                <EmptyState text={t('empty.money')} />
+                <EmptyState compact text={t(EMPTY_KIND[kind] || 'money.monthEmpty')} />
               )
             }
-            ListFooterComponent={<Text style={styles.hint}>{t('expenseStats.hint')}</Text>}
+            ListFooterComponent={sections.length > 0 ? <Text style={styles.hint}>{t('expenseStats.hint')}</Text> : null}
             // Room under the last row for the buttons floating over the list.
             contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: 76 }}
             keyboardShouldPersistTaps="handled"
@@ -392,7 +409,7 @@ export default function MoneyFeedScreen({ navigation }) {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           />
           {/* Out of the way while typing a search; the keyboard needs the room. */}
-          {keyboard === 0 && (
+          {keyboard === 0 && !nothingYet && (
           <View style={styles.addRow} pointerEvents="box-none">
             <AddButton label={t('money.addIncome')} icon="arrowDown" floating onPress={() => navigation.navigate('IncomeForm')} />
             <AddButton
@@ -492,6 +509,13 @@ function createStyles(theme) {
     dayLabel: { ...type.label, color: theme.textSecondary },
     dayTotal: { fontFamily: font.displayMedium, fontSize: 12, color: theme.textSecondary, ...tabular },
     empty: { ...type.secondary, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.lg },
+    startCard: {
+      marginTop: space.md,
+      backgroundColor: theme.surface,
+      borderRadius: radius.card + 4,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
     hint: { ...type.secondary, fontSize: 12, color: theme.textSecondary, textAlign: 'center', marginTop: space.md },
 
     // Two slim pills floating at the bottom right, over the list: no bar

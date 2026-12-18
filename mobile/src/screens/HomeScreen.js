@@ -26,8 +26,9 @@ import LoadFailed from '../components/LoadFailed';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import FirstStepsCard from '../components/home/FirstStepsCard';
-import { decideFirstSteps, stepsDone, firstStepsKey } from '../utils/firstSteps';
-import { space, radius, type } from '../theme/scale';
+import { decideFirstSteps, stepsDone, stepsSince, firstStepsKey } from '../utils/firstSteps';
+import { space, radius, type, HIT } from '../theme/scale';
+import { Ionicons } from '@expo/vector-icons';
 
 // The screen the app opens on.
 //
@@ -112,7 +113,7 @@ export default function HomeScreen({ navigation }) {
         const decision = decideFirstSteps({ stored, joinedAt: active.joinedAt, memberCount: active.memberCount });
         if (decision.store) AsyncStorage.setItem(stepsKey, decision.store).catch(() => {});
         if (!decision.show) return setSteps(null);
-        const since = await cachedGet('/expenses', { params: { from: new Date(active.joinedAt).toISOString() } });
+        const since = await cachedGet('/expenses', { params: { from: stepsSince(active.joinedAt) } });
         const done = stepsDone({
           variant: decision.variant,
           viewerId,
@@ -276,7 +277,7 @@ export default function HomeScreen({ navigation }) {
             ) : (
               <View style={styles.card} />
             )
-          ) : steps ? (
+          ) : steps && !(steps.done.income && steps.done.expense) ? (
             <FirstStepsCard
               variant={steps.variant}
               done={steps.done}
@@ -338,6 +339,24 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
+          {/* Income and the first expense are in, so the month card is back:
+              what is left of the steps is one quiet row, not a card that
+              keeps the figures hidden. */}
+          {loaded && steps && steps.variant === 'creator' && steps.done.income && steps.done.expense && !steps.done.invite && (
+            <View style={styles.inviteRow}>
+              <Pressable onPress={() => openStep('invite')} style={styles.inviteMain} accessibilityRole="button">
+                <View style={styles.inviteBadge}>
+                  <Ionicons name="people-outline" size={17} color="#DB2777" />
+                </View>
+                <Text style={styles.inviteText} numberOfLines={2}>{t('firstSteps.inviteOnly')}</Text>
+                <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+              </Pressable>
+              <Pressable onPress={hideSteps} hitSlop={8} style={styles.inviteClose} accessibilityRole="button" accessibilityLabel={t('firstSteps.hide')}>
+                <Ionicons name="close" size={18} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          )}
+
           <View style={styles.sectionHead}>
             <Text style={styles.section}>{t('home.today')}</Text>
             <View style={{ flex: 1 }} />
@@ -351,9 +370,17 @@ export default function HomeScreen({ navigation }) {
               {showSkeleton ? <SkeletonBlock width="70%" height={14} y={320} /> : <Text style={styles.sublabel}> </Text>}
             </View>
           ) : today.length === 0 ? (
-            <View style={styles.card}>
-              <Text style={styles.sublabel}>{t('home.nothingToday')}</Text>
-            </View>
+            // The line under the greeting already says the day is empty, so
+            // this says what to do about it.
+            <Pressable
+              onPress={() => navigation.navigate('EventForm', { date: todayKey })}
+              style={({ pressed }) => [styles.card, styles.todayEmpty, pressed && { opacity: 0.75 }]}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.sublabel, { flex: 1 }]}>
+                {t('empty.today')} <Text style={styles.link}>›</Text>
+              </Text>
+            </Pressable>
           ) : (
             <View style={styles.list}>
               {today.slice(0, 3).map((e, i) => (
@@ -461,5 +488,18 @@ function createStyles(theme) {
     },
     tomorrowText: { ...type.secondary, flex: 1, color: theme.text },
     addRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
+    todayEmpty: { paddingVertical: space.md },
+    inviteRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.surface,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    inviteMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm + 4, minHeight: HIT + 8, paddingLeft: space.md - 2 },
+    inviteBadge: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(219,39,119,0.14)' },
+    inviteText: { ...type.bodyStrong, fontSize: 14, lineHeight: 19, flex: 1, color: theme.text },
+    inviteClose: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
   });
 }

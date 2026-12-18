@@ -17,6 +17,7 @@ import { useHouseholds } from './HouseholdContext';
 
 const WishlistItemsContext = createContext(null);
 
+import { mergeRefreshed, settleAdded } from '../utils/itemMerge';
 let tempSeq = 0;
 
 export function WishlistItemsProvider({ children }) {
@@ -30,6 +31,10 @@ export function WishlistItemsProvider({ children }) {
   const [staleAt, setStaleAt] = useState(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  // Stand-in ids whose save is on its way right now.
+  const inFlight = useRef(new Set());
+  const householdRef = useRef(activeId);
+  householdRef.current = activeId;
 
   // Revalidate without clearing: screens keep showing what they have while
   // the fresh copy is on its way, so returning to a tab never blanks it.
@@ -37,7 +42,7 @@ export function WishlistItemsProvider({ children }) {
     setRefreshing(true);
     try {
       const res = await cachedGet('/wishlist/items');
-      setItems(res.data.items);
+      setItems((prev) => mergeRefreshed(prev, res.data.items, inFlight.current));
       setStaleAt(res.stale ? res.at : null);
       setLoaded(true);
     } catch (err) {
@@ -77,11 +82,16 @@ export function WishlistItemsProvider({ children }) {
       ...payload,
     };
     setItems((prev) => [...prev, optimistic]);
+    inFlight.current.add(tempId);
+    const household = householdRef.current;
     try {
       const res = await client.post('/wishlist/items', payload);
-      setItems((prev) => prev.map((i) => (i._id === tempId ? res.data.item : i)));
+      inFlight.current.delete(tempId);
+      // Switched households while it was saving: it belongs to the other one.
+      if (householdRef.current === household) setItems((prev) => settleAdded(prev, tempId, res.data.item));
       return res.data.item;
     } catch (err) {
+      inFlight.current.delete(tempId);
       // A write the queue has taken over has NOT failed — it has not been sent yet.
       // Rolling it back here would undo a change in front of someone whose only
       // mistake was being out of signal.

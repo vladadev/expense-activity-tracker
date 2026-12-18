@@ -289,6 +289,29 @@ detail; this is the queue.
    really new household and the "joined" variant (would need a new
    household or a second account), the day theme, the empty Lists starters
    (the test household has lists).
+   **Walk through a brand-new household ("Test #2", 18 December, OTA
+   01a2885d)**, after he found the Money empty message under a page of
+   zeros. Fixed: Money with nothing ever entered is one start card (frog,
+   sentence, Prihod + Trošak) instead of zeros, jars and filters, and the
+   floating buttons step aside; the month bar is an empty track, not full
+   green, when there is nothing; an empty month says per filter what is
+   missing. The first expense entered today did not tick its step (counted
+   from the exact moment of joining, and an expense is stored at midnight of
+   its day; `stepsSince`, tested). Once income and an expense are in, the
+   month card returns and only a slim "Pozovi partnera" row with ✕ is left.
+   "Danas" on Home no longer repeats the line under the greeting: it is a
+   row that opens a new plan. Lists: what was typed before any list existed
+   is put in the list made for it (it was dropped), and an item added just
+   before a reload no longer vanishes until the next one (`itemMerge`,
+   tested; only saves in flight survive a reload, so an offline-queued item
+   cannot show twice, and a household switch mid-save drops it). The empty
+   agenda points at "Nov plan"; an open empty list gets the frog; activity
+   and notifications hide their filters while empty; Serbian titles in
+   sentence case ("Dodaj trošak"). The income step's icon matches Money's
+   (arrow down). Checked on the emulator in Test #2 end to end (income,
+   guided expense, card ticks and steps aside, Money start card after
+   deleting both, list made from the bar with its item); everything entered
+   was deleted again. Not checked: the day theme.
 8. **The mascot** beyond Home.
 9. **A name** to replace "Pond".
 

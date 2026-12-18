@@ -13,6 +13,8 @@ import { useToast } from '../components/Toast';
 import LoadFailed from '../components/LoadFailed';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import { tapLight } from '../utils/haptics';
+import EmptyState from '../components/EmptyState';
+import { IS_DESIGN } from '../theme/variant';
 import { space, radius, type, font, tabular, HIT } from '../theme/scale';
 
 // Plain numbers on purpose, like the folder card on Lists: the drag hit-test
@@ -293,7 +295,14 @@ export default function AgendaScreen({ navigation }) {
         ))}
       </View>
     ) : null;
-  } else listEmpty = <Text style={styles.emptyText}>{emptyText}</Text>;
+  } else
+    listEmpty = IS_DESIGN ? (
+      // In the redesign "Nov plan" is on this very screen, so the sentence
+      // points at it rather than back at the calendar.
+      <EmptyState text={filter === 'past' ? t('empty.agendaPast') : t('empty.agenda')} style={{ marginTop: space.lg }} />
+    ) : (
+      <Text style={styles.emptyText}>{emptyText}</Text>
+    );
 
   return (
     <View style={styles.container}>

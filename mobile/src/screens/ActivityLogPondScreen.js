@@ -195,7 +195,8 @@ export default function ActivityLogPondScreen({ navigation }) {
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={
           <View>
-            <FilterTiles filters={tiles} counts={counts} value={filter} onChange={setFilter} />
+            {/* Five tiles of zeros say nothing; with no history yet there is nothing to filter. */}
+            {logs.length > 0 && <FilterTiles filters={tiles} counts={counts} value={filter} onChange={setFilter} />}
             <StaleNotice at={staleAt} />
           </View>
         }

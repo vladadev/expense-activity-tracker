@@ -250,7 +250,7 @@ export default function NotificationsFeedScreen({ navigation }) {
         renderItem={renderItem}
         renderSectionHeader={renderSectionHeader}
         stickySectionHeadersEnabled={false}
-        ListHeaderComponent={chips}
+        ListHeaderComponent={notifications.length > 0 ? chips : null}
         contentContainerStyle={styles.content}
         initialNumToRender={12}
         windowSize={7}

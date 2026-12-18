@@ -8,6 +8,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useOnQueueFlushed, useOfflineQueue } from '../context/OfflineQueueContext';
 import { space, font, tabular, HIT } from '../theme/scale';
 import Screen from '../components/Screen';
+import EmptyState from '../components/EmptyState';
 import StaleNotice from '../components/StaleNotice';
 import Money from '../components/AmountText';
 import { useToast, useToastLift } from '../components/Toast';
@@ -544,9 +545,7 @@ export default function ListScreen({ navigation, route }) {
           {root.open.length > 0 && <View style={styles.card}>{rows(root.open, root.id)}</View>}
           {hintUnder === root.id && <CarryHint onClose={dismissCarryHint} />}
           {nothingOpen && parts.length === 0 && loaded && (
-            <Text style={styles.empty}>
-              {t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')}
-            </Text>
+            <EmptyState compact text={t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')} />
           )}
 
           {parts.map((section) => {

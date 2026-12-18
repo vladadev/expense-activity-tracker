@@ -19,7 +19,7 @@ export default function GuideHint({ children, arrowLeft = 28, arrow = true, styl
   const ink = theme.isDark ? '#0B1A15' : '#F4F2EC';
   return (
     <View style={[styles.wrap, { backgroundColor: bg }, style]} accessibilityRole="text">
-      {arrow && <View style={[styles.arrow, { backgroundColor: bg }, { top: -5, left: arrowLeft }]} />}
+      {arrow && <View style={[styles.arrow, { backgroundColor: bg }, { top: -5, left: arrowLeft, marginLeft: typeof arrowLeft === 'string' ? -5 : 0 }]} />}
       <Text style={[styles.text, { color: ink }]}>{children}</Text>
     </View>
   );

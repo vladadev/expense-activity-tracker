@@ -1,4 +1,4 @@
-import { decideFirstSteps, stepsDone, FRESH_DAYS } from '../src/utils/firstSteps';
+import { decideFirstSteps, stepsDone, stepsSince, FRESH_DAYS } from '../src/utils/firstSteps';
 
 const NOW = new Date('2026-12-18T10:00:00Z');
 const daysAgo = (n) => new Date(NOW.getTime() - n * 86400000).toISOString();
@@ -44,5 +44,12 @@ describe('stepsDone', () => {
   it('alone with nothing entered, nothing is done', () => {
     const r = stepsDone({ variant: 'creator', viewerId: me, memberCount: 1, income: [], expenses: [] });
     expect(r).toEqual({ income: false, expense: false, invite: false, count: 0, total: 3, all: false });
+  });
+});
+
+describe('stepsSince', () => {
+  it('counts from the start of the joining day, so an expense dated today counts', () => {
+    const joined = new Date(2026, 11, 18, 9, 47).toISOString();
+    expect(stepsSince(joined)).toBe('2026-12-18');
   });
 });

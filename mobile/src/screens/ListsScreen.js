@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, Animated } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSettings } from '../context/SettingsContext';
@@ -39,7 +39,7 @@ export default function ListsScreen({ navigation }) {
   const toast = useToast();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const { wishlistCategories, todoCategories, refresh: refreshCategories, reorderCategories, addCategory } = useCategories();
-  const { items, loaded, refresh: refreshItems, togglePurchased, staleAt } = useWishlistItems();
+  const { items, loaded, refresh: refreshItems, togglePurchased, addItem, staleAt } = useWishlistItems();
   const [scope, setScope] = useState('wishlist');
   const [showFinished, setShowFinished] = useState(false);
   const [pickingTarget, setPickingTarget] = useState(false);
@@ -98,7 +98,11 @@ export default function ListsScreen({ navigation }) {
     if (resolved) navigation.navigate('WishlistFolder', { folder: resolved.list, sectionId: resolved.section?._id ?? null });
   }
 
-  function newList() {
+  // What was typed in the bar before any list existed, to go into the list
+  // being made for it.
+  const waiting = useRef(null);
+  function newList(pending) {
+    waiting.current = pending && pending.payload ? pending : null;
     setCreating(true);
   }
 
@@ -133,6 +137,14 @@ export default function ListsScreen({ navigation }) {
   // A new list becomes where the bar adds, and opens.
   function created(list) {
     if (!list?._id || String(list._id).startsWith('temp-')) return;
+    const pending = waiting.current;
+    waiting.current = null;
+    if (pending) {
+      pending.done();
+      addItem({ ...pending.payload, category: list._id }).catch((err) => {
+        if (!err?.queued) toast.error(t('toast.saveFailed'));
+      });
+    }
     setSavedTarget(targetOf(list));
     openList(list);
   }

@@ -144,7 +144,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
               currencies={CURRENCIES}
               onPickCurrency={setCurrency}
             />
-            {guided && <GuideHint arrowLeft={140}>{t('firstSteps.hintAmount')}</GuideHint>}
+            {guided && <GuideHint arrowLeft="50%">{t('firstSteps.hintAmount')}</GuideHint>}
             <Perforation />
             <View style={styles.forHead}>
               <ReceiptCaption>{t('receipt.for').toUpperCase()}</ReceiptCaption>

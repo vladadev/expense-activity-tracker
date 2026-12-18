@@ -42,3 +42,12 @@ export function stepsDone({ variant, viewerId, memberCount, income, expenses }) 
   const count = keys.filter((k) => done[k]).length;
   return { ...done, count, total: keys.length, all: count === keys.length };
 }
+
+// Where "since you joined" starts, as a day. An expense is stored under its
+// day (midnight), so counting from the exact moment of joining left out an
+// expense entered for that same day: the first one, in practice.
+export function stepsSince(joinedAt) {
+  const d = new Date(joinedAt);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
