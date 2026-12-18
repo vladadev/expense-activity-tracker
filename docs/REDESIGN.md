@@ -251,6 +251,21 @@ detail; this is the queue.
    tested — which fixes it on every screen with the quick-add bar).
    Not checked: auto-scroll on a long list (no list long enough), To-Do.
 7. **Onboarding**: empty states that teach, a guided first expense.
+   Proposed 18 December, row "Uvod za nove korisnike (stavka 7)" on the
+   canvas. A: a "Prva tri koraka" card on Home in place of the month card
+   for a new household — add income, the first expense, invite the partner —
+   ticked from the data itself (any income, any expense, a second member),
+   in any order; "Sakrij" ends it; when all are done the month card returns.
+   The first expense gets three short hints on the receipt, once, without
+   dimming; for a one-person household "Čije" is Lično with no switch. A
+   partner who joins by code sees two steps and a line on what is already
+   there. C: every empty screen gets the sitting frog, one sentence on what
+   goes there and one action (Novac list, jar, a calendar day, the first
+   list with one-tap starters, Analiza); a failed read keeps "Nije
+   učitano". B, a dimmed tour of five bubbles, drawn only to compare.
+   Recommended A + C. On-the-spot hints stay at three, and exist already.
+   The old three-slide intro goes: the welcome before sign-in says it. The
+   server needs nothing.
 8. **The mascot** beyond Home.
 9. **A name** to replace "Pond".
 
