@@ -230,6 +230,26 @@ detail; this is the queue.
    Bought items are not carried. A first-time hint, as on the jars. The
    server needs nothing new: `PUT /items/reorder` and the item's category.
    Compared and not recommended: an edit mode from ⋯ with grip handles.
+   **Built 18 December** (OTA 01a2881e): `utils/carryItem.js` decides where a
+   drop lands and what it does (tested), `components/lists/useCarryItems.js`
+   carries the row as a copy over the list, `CarryHint` is the first-time
+   hint. Two differences from the drawing: in another section a green line
+   marks the place instead of the rows parting (the card would have to grow
+   under the finger); a folded section does not open while hovering — the
+   item lands at its end and the section stays folded.
+   Checked on the emulator in "Test domacinstvo": a reorder in one section;
+   a move into a new section (lit heading, "Sapun → Kupatilo · Vrati", Vrati
+   puts it back where it was); a move out of a section into the list itself;
+   "Po ceni" (moving in place snaps back with the message); the hint gone
+   after the first carry. Probe section deleted, order restored.
+   Found and fixed while checking: dropping among another section's rows
+   crashed the app (the line position read a row that was not there; now
+   `lineAt`, tested); the drop stuck after switching to "Po ceni" (the
+   gesture kept the old order); toasts fell behind the tab bar after
+   leaving another screen (a screen left behind reset the toast's height
+   after the new one set it; now only the latest claim may — `liftClaims`,
+   tested — which fixes it on every screen with the quick-add bar).
+   Not checked: auto-scroll on a long list (no list long enough), To-Do.
 7. **Onboarding**: empty states that teach, a guided first expense.
 8. **The mascot** beyond Home.
 9. **A name** to replace "Pond".

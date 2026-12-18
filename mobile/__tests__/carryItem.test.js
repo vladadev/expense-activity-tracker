@@ -1,4 +1,4 @@
-import { dropTarget, carryOutcome, shiftInSection } from '../src/utils/carryItem';
+import { dropTarget, carryOutcome, shiftInSection, lineAt } from '../src/utils/carryItem';
 
 // Root (no heading) holds r1; then Kuhinja (k1 k2 k3), Kupatilo (p1), Dnevna (folded).
 const heads = [
@@ -97,5 +97,25 @@ describe('shiftInSection', () => {
     expect([0, 1, 2].map((p) => shiftInSection(p, 3, 1))).toEqual([0, 1, 1]);
     // carried at 0, target 2: rows 1 and 2 move up
     expect([1, 2, 3].map((p) => shiftInSection(p, 0, 2))).toEqual([-1, -1, 0]);
+  });
+});
+
+describe('lineAt', () => {
+  const layout = { rows, heads };
+  it('marks the top of the row it would land before, in another section', () => {
+    expect(lineAt(layout, { sectionId: 'root', index: 0, onHeader: false }, 'k2')).toBe(39);
+  });
+  it('after the last row, marks its bottom', () => {
+    expect(lineAt(layout, { sectionId: 'kup', index: 1, onHeader: false }, 'k2')).toBe(431);
+  });
+  it('over a heading there is no line: the heading lights up instead', () => {
+    expect(lineAt(layout, { sectionId: 'kup', index: 1, onHeader: true }, 'k2')).toBeNull();
+  });
+  it('an empty section gets the line under its heading', () => {
+    const bare = { rows: rows.filter((r) => r.sectionId !== 'kup'), heads };
+    expect(lineAt(bare, { sectionId: 'kup', index: 0, onHeader: false }, 'k2')).toBe(384);
+  });
+  it('the carried row itself is not counted', () => {
+    expect(lineAt(layout, { sectionId: 'kuh', index: 1, onHeader: false }, 'k1')).toBe(271);
   });
 });

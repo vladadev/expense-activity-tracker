@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createLiftClaims } from '../utils/liftClaims';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -33,6 +34,7 @@ export function ToastProvider({ children }) {
   // Extra height a screen asks for while it is in front, so a toast clears
   // something that sits at the bottom of it (the Lists quick-add bar).
   const [lift, setLift] = useState(0);
+  const liftClaims = useMemo(() => createLiftClaims(setLift), []);
   const anim = useRef(new Animated.Value(0)).current;
   const countdown = useRef(new Animated.Value(1)).current;
   const hideTimer = useRef(null);
@@ -90,9 +92,10 @@ export function ToastProvider({ children }) {
       // A word of explanation; nothing happened and nothing failed.
       info: (message) => show({ kind: 'info', message }),
       setLift,
+      claimLift: liftClaims.claim,
       dismiss,
     }),
-    [show, dismiss]
+    [show, dismiss, liftClaims]
   );
 
   useEffect(() => () => clearTimeout(hideTimer.current), []);
@@ -183,13 +186,8 @@ function ToastView({ toast, anim, countdown, onDismiss, lift }) {
 
 // While the calling screen is in front, toasts sit `px` higher.
 export function useToastLift(px) {
-  const { setLift } = useToast();
-  useFocusEffect(
-    useCallback(() => {
-      setLift(px);
-      return () => setLift(0);
-    }, [setLift, px])
-  );
+  const { claimLift } = useToast();
+  useFocusEffect(useCallback(() => claimLift(px), [claimLift, px]));
 }
 
 export function useToast() {

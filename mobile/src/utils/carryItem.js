@@ -65,3 +65,17 @@ export function shiftInSection(position, start, target) {
   if (position > start) return position - 1 < target ? -1 : 0;
   return 0;
 }
+
+// Where the line goes when it would land among another section's rows: the
+// top of the row it lands before, or the bottom of the last one; in an empty
+// section just under its heading. Over a heading there is none — the heading
+// itself lights up.
+export function lineAt({ rows, heads }, target, carriedId) {
+  if (target.onHeader) return null;
+  const here = rows.filter((r) => r.sectionId === target.sectionId && r.id !== String(carriedId));
+  if (target.index < here.length) return here[target.index].top - 1;
+  if (here.length > 0) return here[here.length - 1].top + here[here.length - 1].height - 1;
+  const head = heads.find((h) => h.sectionId === target.sectionId);
+  if (head) return head.top + head.height + 6;
+  return heads.length > 0 ? heads[0].top - 4 : 0;
+}

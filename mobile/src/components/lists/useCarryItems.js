@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Animated, PanResponder } from 'react-native';
 import { tapLight } from '../../utils/haptics';
-import { dropTarget, carryOutcome, shiftInSection } from '../../utils/carryItem';
+import { dropTarget, carryOutcome, shiftInSection, lineAt } from '../../utils/carryItem';
 
 // Carrying an item on an open list: a long press picks it up, the finger
 // carries it, letting go puts it — in a new place in its own section, or into
@@ -34,6 +34,11 @@ export default function useCarryItems({ sections, collapsed, sortBy, onDrop, onP
   collapsedRef.current = collapsed;
   const onDropRef = useRef(onDrop);
   onDropRef.current = onDrop;
+  // Read through a ref: the gesture handlers are made once per row and would
+  // otherwise keep the order the list had when the row was first drawn —
+  // switching to "Po ceni" afterwards was not seen, and the drop stuck.
+  const sortByRef = useRef(sortBy);
+  sortByRef.current = sortBy;
 
   const contentRef = useRef(null);
   const scrollRef = useRef(null);
@@ -122,18 +127,6 @@ export default function useCarryItems({ sections, collapsed, sortBy, onDrop, onP
     return { rows, heads };
   }
 
-  // Where the line goes when it would land among another section's rows.
-  function lineFor(t) {
-    if (t.onHeader) return null;
-    const { rows, heads } = layout.current;
-    const here = rows.filter((r) => r.sectionId === t.sectionId && r.id !== meta.current.id);
-    if (t.index < here.length) return here[t.index].top - 1;
-    if (here.length > 0) return here[here.length - 1].top + here[here.length - 1].height - 1;
-    const head = heads.find((h) => h.sectionId === t.sectionId);
-    if (head) return head.top + head.height + 6;
-    return heads.length > 0 ? heads[0].top - 4 : 0;
-  }
-
   function update() {
     const m = meta.current;
     if (!m || !layout.current) return;
@@ -151,13 +144,16 @@ export default function useCarryItems({ sections, collapsed, sortBy, onDrop, onP
     m.target = t;
 
     const own = t.sectionId === m.sectionId && !t.onHeader;
+    // By price the place in its own section is not the person's to choose,
+    // so the rows do not part to offer one.
+    const parting = own && sortByRef.current !== 'price';
     const mine = layout.current.rows.filter((r) => r.sectionId === m.sectionId);
     mine.forEach((r, position) => {
       if (r.id === m.id) return;
-      const step = own ? shiftInSection(position, m.start, t.index) : 0;
+      const step = parting ? shiftInSection(position, m.start, t.index) : 0;
       Animated.timing(shiftFor(r.id), { toValue: step * m.height, duration: 130, useNativeDriver: false }).start();
     });
-    setTarget({ sectionId: t.sectionId, onHeader: t.onHeader, own, lineY: own ? null : lineFor(t) });
+    setTarget({ sectionId: t.sectionId, onHeader: t.onHeader, own, lineY: own ? null : lineAt(layout.current, t, m.id) });
   }
 
   function maybeAutoScroll(touchY) {
@@ -184,7 +180,7 @@ export default function useCarryItems({ sections, collapsed, sortBy, onDrop, onP
     if (!m) return;
     meta.current = null;
     const t = m.target || { sectionId: m.sectionId, index: m.start, onHeader: false };
-    const outcome = carryOutcome(sectionsRef.current, m.id, t, sortBy);
+    const outcome = carryOutcome(sectionsRef.current, m.id, t, sortByRef.current);
 
     if (outcome.kind === 'none' || outcome.kind === 'byPrice') {
       Animated.parallel([
@@ -207,7 +203,7 @@ export default function useCarryItems({ sections, collapsed, sortBy, onDrop, onP
       const index = outcome.ids.indexOf(m.id);
       landing = first.top + mine.slice(0, index).reduce((sum, r) => sum + r.height, 0);
     } else if (!t.onHeader) {
-      landing = lineFor(t) ?? m.top;
+      landing = lineAt(layout.current, t, m.id) ?? m.top;
     }
     Animated.parallel([
       Animated.timing(overlayY, { toValue: landing, duration: LAND_MS, useNativeDriver: false }),
@@ -215,10 +211,21 @@ export default function useCarryItems({ sections, collapsed, sortBy, onDrop, onP
       ...(outcome.kind === 'move' ? [Animated.timing(overlayOpacity, { toValue: 0, duration: LAND_MS + 40, useNativeDriver: false })] : []),
     ]).start(() => {
       pendingReset.current = true;
-      Promise.resolve(onDropRef.current(outcome, m.item)).catch(() => {
-        pendingReset.current = false;
-        reset();
-      });
+      Promise.resolve(onDropRef.current(outcome, m.item))
+        .then(() => {
+          // The new order normally clears the carry in its own commit. If the
+          // list looks the same afterwards, that commit never comes: clear it
+          // on the next frame rather than leave the copy hanging.
+          requestAnimationFrame(() => {
+            if (!pendingReset.current) return;
+            pendingReset.current = false;
+            reset();
+          });
+        })
+        .catch(() => {
+          pendingReset.current = false;
+          reset();
+        });
     });
   }
 
