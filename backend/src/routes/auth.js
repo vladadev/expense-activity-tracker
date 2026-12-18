@@ -180,6 +180,7 @@ router.post('/reset-password', async (req, res) => {
   user.resetCodeExpiresAt = null;
   user.resetCodeSentAt = null;
   user.resetAttempts = 0;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 
   logAction({
@@ -219,6 +220,8 @@ router.post('/change-password', requireAuth, async (req, res) => {
   }
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);
+  // Signs out every other phone; this one gets a fresh token below.
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 
   logAction({
@@ -231,7 +234,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
     details: { change: 'password' },
   });
 
-  res.json({ ok: true });
+  res.json({ ok: true, token: signToken(user) });
 });
 
 // Stateless JWT — logout is a client-side token clear. This endpoint exists

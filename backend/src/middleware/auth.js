@@ -40,10 +40,13 @@ async function requireAuth(req, res, next) {
   // requests at once and they all ask the same two questions. Any write to a
   // user or a membership empties it, so this is never older than the data.
   const user = await authCache.remember(`user:${payload.sub}`, () =>
-    User.findById(payload.sub).select('name household').lean()
+    User.findById(payload.sub).select('name household tokenVersion').lean()
   );
   if (!user) {
     return res.status(401).json({ error: 'Account no longer exists' });
+  }
+  if ((payload.tv || 0) !== (user.tokenVersion || 0)) {
+    return res.status(401).json({ error: 'The password was changed. Sign in again.', code: 'password-changed' });
   }
 
   req.userId = user._id;

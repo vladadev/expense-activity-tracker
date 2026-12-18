@@ -19,6 +19,8 @@ const userSchema = new mongoose.Schema(
     resetCodeExpiresAt: { type: Date, default: null },
     resetCodeSentAt: { type: Date, default: null },
     resetAttempts: { type: Number, default: 0 },
+    // Raised by every new password; tokens carrying an older one are refused.
+    tokenVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
