@@ -34,7 +34,7 @@ function host(link) {
 // the price, or when a task is due; and whose it is, in their colour.
 // In "Kupljeno" (`bought`), the line under the name says who bought it, when.
 
-export default function ItemRow({ item, scope, fresh = false, ticked = false, bought = false, onToggle, onPress, onLongPress, last }) {
+export default function ItemRow({ item, scope, fresh = false, ticked = false, bought = false, onToggle, onPress, onLongPress, onPressOut, last }) {
   const { theme } = useTheme();
   const { t, language } = useSettings();
   const colorOf = usePersonColor();
@@ -62,6 +62,7 @@ export default function ItemRow({ item, scope, fresh = false, ticked = false, bo
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      onPressOut={onPressOut}
       delayLongPress={300}
       style={({ pressed }) => [
         styles.row,

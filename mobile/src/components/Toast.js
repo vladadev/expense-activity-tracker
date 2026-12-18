@@ -26,7 +26,7 @@ const ToastContext = createContext(null);
 // the API so only it re-renders when a toast comes and goes.
 const ToastVisibleContext = createContext(false);
 
-const DURATION = { success: 2200, error: 4000, undo: 5000 };
+const DURATION = { success: 2200, error: 4000, undo: 5000, moved: 5000, info: 3500 };
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null);
@@ -84,6 +84,11 @@ export function ToastProvider({ children }) {
       undo: (message, onUndo) => show({ kind: 'undo', message, actionLabel: 'undo', onAction: onUndo }),
       // Says where something went and offers to go there.
       added: (message, onOpen) => show({ kind: 'success', message, actionLabel: 'open', onAction: onOpen }),
+      // Something was done that can be taken back, and nothing was lost:
+      // the success mark, with Undo.
+      moved: (message, onUndo) => show({ kind: 'moved', message, actionLabel: 'undo', onAction: onUndo }),
+      // A word of explanation; nothing happened and nothing failed.
+      info: (message) => show({ kind: 'info', message }),
       setLift,
       dismiss,
     }),
@@ -119,9 +124,15 @@ function ToastView({ toast, anim, countdown, onDismiss, lift }) {
   if (!toast) return null;
 
   const tone =
-    toast.kind === 'error' ? theme.danger : toast.kind === 'undo' ? theme.textSecondary : theme.success;
+    toast.kind === 'error' ? theme.danger : toast.kind === 'undo' || toast.kind === 'info' ? theme.textSecondary : theme.success;
   const icon =
-    toast.kind === 'error' ? 'alert-circle' : toast.kind === 'undo' ? 'trash-outline' : 'checkmark-circle';
+    toast.kind === 'error'
+      ? 'alert-circle'
+      : toast.kind === 'undo'
+        ? 'trash-outline'
+        : toast.kind === 'info'
+          ? 'information-circle'
+          : 'checkmark-circle';
 
   return (
     <Animated.View

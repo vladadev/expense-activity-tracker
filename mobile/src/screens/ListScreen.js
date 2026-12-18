@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Alert } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Alert, Animated } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSettings } from '../context/SettingsContext';
 import { useCategories } from '../context/CategoriesContext';
@@ -15,6 +15,9 @@ import { Glyph } from '../components/category/CategoryTile';
 import ListIcon from '../components/lists/ListIcon';
 import ItemRow from '../components/lists/ItemRow';
 import SectionHeader from '../components/lists/SectionHeader';
+import CarryHint from '../components/lists/CarryHint';
+import useCarryItems from '../components/lists/useCarryItems';
+import useOnceHint from '../utils/useOnceHint';
 import QuickAddBar from '../components/lists/QuickAddBar';
 import TargetSheet from '../components/lists/TargetSheet';
 import ItemSheet from '../components/lists/ItemSheet';
@@ -101,6 +104,19 @@ function createStyles(theme) {
       fontSize: 14,
       color: theme.danger,
     },
+    carried: {
+      position: 'absolute',
+      top: 0,
+      borderRadius: 16,
+      borderWidth: 1.5,
+      overflow: 'hidden',
+      elevation: 10,
+      shadowColor: '#000',
+      shadowOpacity: 0.28,
+      shadowRadius: 14,
+      shadowOffset: { width: 0, height: 10 },
+    },
+    dropLine: { position: 'absolute', height: 3, borderRadius: 2 },
     more: {
       width: HIT,
       height: HIT,
@@ -127,7 +143,7 @@ export default function ListScreen({ navigation, route }) {
     reorderCategories,
     deleteCategory,
   } = useCategories();
-  const { items, loaded, refresh: refreshItems, togglePurchased, deleteItem, updateItem, dropItemsIn, staleAt } = useWishlistItems();
+  const { items, loaded, refresh: refreshItems, togglePurchased, deleteItem, updateItem, reorderItems, dropItemsIn, staleAt } = useWishlistItems();
 
   const asked = route.params?.folder;
   const scope = asked?.scope === 'todo' || todoCategories.some((c) => String(c._id) === String(asked?._id)) ? 'todo' : 'wishlist';
@@ -179,6 +195,17 @@ export default function ListScreen({ navigation, route }) {
   const sections = useMemo(() => (list ? sectionsOf(list, categories, visible, sortBy, homeCurrency) : []), [list, categories, visible, sortBy, homeCurrency]);
   const bought = useMemo(() => (list ? boughtOf(list, categories, visible) : []), [list, categories, visible]);
   const summary = useMemo(() => (list ? listSummary(list, categories, visible, { preferred: homeCurrency }) : null), [list, categories, visible, homeCurrency]);
+
+  const [carryHint, dismissCarryHint] = useOnceHint('listCarry');
+  const carry = useCarryItems({
+    sections,
+    collapsed,
+    sortBy,
+    onDrop: dropCarried,
+    onPickUp: () => {
+      if (carryHint) dismissCarryHint();
+    },
+  });
 
   // Whatever arrives while the list is open glows for a moment, so the eye
   // finds where it went. Everything there on opening is simply there.
@@ -403,23 +430,68 @@ export default function ListScreen({ navigation, route }) {
     }
   }
 
-  function rows(itemsHere) {
-    return itemsHere.map((item, i) => (
-      <ItemRow
-        key={item._id}
-        item={item}
-        scope={scope}
-        fresh={fresh.has(String(item._id))}
-        ticked={!!ticking[item._id]}
-        last={i === itemsHere.length - 1}
-        onToggle={() => tick(item)}
-        onPress={() => setOpenItem(item)}
-      />
-    ));
+  // A carried item lands: a new place in its section, or another section.
+  // A move says where it went and can be taken back; a reorder shows itself.
+  function dropCarried(outcome, item) {
+    if (outcome.kind === 'byPrice') {
+      toast.info(t('lists.byPrice'));
+      return undefined;
+    }
+    if (outcome.kind === 'reorder') {
+      return reorderItems(outcome.ids).catch((err) => {
+        failed(err);
+        throw err;
+      });
+    }
+    const nameOf = (id) => (String(id) === String(list._id) ? list.name : categories.find((c) => String(c._id) === String(id))?.name || '');
+    const moving = updateItem(item._id, { category: outcome.toSectionId });
+    if (outcome.ids) reorderItems(outcome.ids).catch(failed);
+    toast.moved(t('lists.movedTo', { item: item.title, section: nameOf(outcome.toSectionId) }), () => {
+      updateItem(item._id, { category: outcome.fromSectionId }).catch(failed);
+      if (outcome.fromIds) {
+        const back = [...outcome.fromIds];
+        back.splice(outcome.fromIndex, 0, String(item._id));
+        reorderItems(back).catch(failed);
+      }
+    });
+    return moving.catch((err) => {
+      failed(err);
+      throw err;
+    });
+  }
+
+  function rows(itemsHere, sectionId) {
+    return itemsHere.map((item, i) => {
+      // Not yet on the server: it cannot be moved by an id it does not have.
+      const carriable = !String(item._id).startsWith('temp-');
+      return (
+        <Animated.View key={item._id} {...carry.rowProps(item._id)}>
+          <ItemRow
+            item={item}
+            scope={scope}
+            fresh={fresh.has(String(item._id))}
+            ticked={!!ticking[item._id]}
+            last={i === itemsHere.length - 1}
+            onToggle={() => tick(item)}
+            onPress={() => setOpenItem(item)}
+            onLongPress={carriable ? () => carry.pickUp(item, sectionId) : undefined}
+            onPressOut={carry.letGo}
+          />
+        </Animated.View>
+      );
+    });
   }
 
   const root = sections[0];
   const parts = sections.slice(1);
+  // The hint goes under the first card with rows in it, and only where there
+  // is something to carry.
+  const hintUnder =
+    carryHint && summary.open >= 2
+      ? root.open.length > 0
+        ? root.id
+        : parts.find((p) => !collapsed[p.id] && p.open.length > 0)?.id || null
+      : null;
   const nothingOpen = summary.open === 0;
 
   const summaryLine = [
@@ -445,7 +517,9 @@ export default function ListScreen({ navigation, route }) {
     >
       <View style={{ flex: 1 }}>
         <StaleNotice at={staleAt} />
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={{ flex: 1 }} {...carry.boxProps}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" {...carry.scrollProps}>
+          <View {...carry.contentProps}>
           <View style={styles.hero}>
             <ListIcon list={list} lists={lists} size={48} progress={summary.total ? summary.progress : 0} />
             <View style={styles.heroText}>
@@ -467,7 +541,8 @@ export default function ListScreen({ navigation, route }) {
             </View>
           </View>
 
-          {root.open.length > 0 && <View style={styles.card}>{rows(root.open)}</View>}
+          {root.open.length > 0 && <View style={styles.card}>{rows(root.open, root.id)}</View>}
+          {hintUnder === root.id && <CarryHint onClose={dismissCarryHint} />}
           {nothingOpen && parts.length === 0 && loaded && (
             <Text style={styles.empty}>
               {t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')}
@@ -478,21 +553,25 @@ export default function ListScreen({ navigation, route }) {
             const folded = !!collapsed[section.id];
             return (
               <View key={section.id}>
-                <SectionHeader
-                  section={section}
-                  collapsed={folded}
-                  scope={scope}
-                  onPress={() => setCollapsed((prev) => ({ ...prev, [section.id]: !folded }))}
-                  onLongPress={() => setSectionMenu(categories.find((c) => String(c._id) === section.id) || null)}
-                />
+                <View {...carry.headProps(section.id)}>
+                  <SectionHeader
+                    section={section}
+                    collapsed={folded}
+                    scope={scope}
+                    dropHere={!!carry.target && !carry.target.own && carry.target.sectionId === section.id}
+                    onPress={() => setCollapsed((prev) => ({ ...prev, [section.id]: !folded }))}
+                    onLongPress={() => setSectionMenu(categories.find((c) => String(c._id) === section.id) || null)}
+                  />
+                </View>
                 {!folded &&
                   (section.open.length > 0 ? (
-                    <View style={styles.card}>{rows(section.open)}</View>
+                    <View style={styles.card}>{rows(section.open, section.id)}</View>
                   ) : (
                     <View style={styles.card}>
                       <Text style={styles.emptySection}>{t('lists.emptySection')}</Text>
                     </View>
                   ))}
+                {hintUnder === section.id && <CarryHint onClose={dismissCarryHint} />}
               </View>
             );
           })}
@@ -533,7 +612,27 @@ export default function ListScreen({ navigation, route }) {
               )}
             </>
           )}
+          {carry.target?.lineY != null && carry.overlay && (
+            <View
+              pointerEvents="none"
+              style={[styles.dropLine, { top: carry.target.lineY - 1.5, left: carry.overlay.left, width: carry.overlay.width, backgroundColor: theme.primary }]}
+            />
+          )}
+          {carry.overlay && (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                styles.carried,
+                { left: carry.overlay.left, width: carry.overlay.width, backgroundColor: theme.surface, borderColor: theme.primary },
+                carry.overlay.style,
+              ]}
+            >
+              <ItemRow item={carry.carried.item} scope={scope} last />
+            </Animated.View>
+          )}
+          </View>
         </ScrollView>
+        </View>
         <QuickAddBar scope={scope} target={target} onPickTarget={() => setPickingTarget(true)} onOpen={openFromToast} />
       </View>
       <TargetSheet
