@@ -191,8 +191,9 @@ detail; this is the queue.
    because the toast host lives in the signed-in tree. No privacy-policy line
    yet (its URL does not exist). The household's name is not shown before
    sign-up (that needs a public preview route).
-   Forgotten password (server commit 3cf7254, **not deployed: waits for his
-   yes and for an email service**): `POST /auth/forgot-password` mails a
+   Forgotten password (server commit 3cf7254, deployed 17 December; mail
+   through Gmail SMTP with an app password, set in Render's Environment on
+   18 December, and a real code reached his inbox the same day): `POST /auth/forgot-password` mails a
    6-digit code, stored as a hash, good for 15 minutes and five tries, one
    mail a minute, the same answer whether or not the account exists;
    `POST /auth/reset-password` sets the password and signs in. Mail goes

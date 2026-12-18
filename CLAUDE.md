@@ -77,7 +77,8 @@ https://claude.ai/artifact/FZPPbbmEo6aRk3ub8v7CgQ
 
 ## Secrets — never in git
 
-`backend/.env` (`MONGODB_URI`, `JWT_SECRET`, `PORT`, `SENTRY_DSN`) and
+`backend/.env` (`MONGODB_URI`, `JWT_SECRET`, `PORT`, `SENTRY_DSN`, and `SMTP_*` +
+`MAIL_FROM` for the password-reset mail) and
 `mobile/.env.local` (`SENTRY_AUTH_TOKEN`) are copied by hand onto each machine
 from his backup. The Android signing key lives on the EAS servers. If one of
 these is missing on the current machine, say so rather than working around it.
