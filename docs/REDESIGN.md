@@ -219,6 +219,17 @@ detail; this is the queue.
    no password), the code step, the day theme.
 6. **Lists: carrying an item** (reorder, or into another section), owed
    before the move to the real app.
+   Proposed 18 December, row "Liste — prenošenje stavke (stavka 6)" on the
+   canvas: a long press picks the row up (no handle, as the lists on the
+   Lists home), the other rows part to show where it lands; over another
+   section's heading the heading lights up with "Pusti ovde" and a drop there
+   puts it at that section's end; a folded section opens after about half a
+   second; above the first heading means no section. Moving to another
+   section shows "… → Kupatilo · Vrati"; a reorder inside one does not. In
+   "Po ceni" only a move between sections is possible (the price places it).
+   Bought items are not carried. A first-time hint, as on the jars. The
+   server needs nothing new: `PUT /items/reorder` and the item's category.
+   Compared and not recommended: an edit mode from ⋯ with grip handles.
 7. **Onboarding**: empty states that teach, a guided first expense.
 8. **The mascot** beyond Home.
 9. **A name** to replace "Pond".
