@@ -21,6 +21,7 @@ import SoonList from '../components/lists/SoonList';
 import QuickAddBar from '../components/lists/QuickAddBar';
 import TargetSheet from '../components/lists/TargetSheet';
 import NewListSheet from '../components/lists/NewListSheet';
+import EmptyState from '../components/EmptyState';
 import useDragReorder from '../components/lists/useDragReorder';
 import { useHouseholds } from '../context/HouseholdContext';
 import useLastTarget from '../utils/useLastTarget';
@@ -37,7 +38,7 @@ export default function ListsScreen({ navigation }) {
   const { theme } = useTheme();
   const toast = useToast();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const { wishlistCategories, todoCategories, refresh: refreshCategories, reorderCategories } = useCategories();
+  const { wishlistCategories, todoCategories, refresh: refreshCategories, reorderCategories, addCategory } = useCategories();
   const { items, loaded, refresh: refreshItems, togglePurchased, staleAt } = useWishlistItems();
   const [scope, setScope] = useState('wishlist');
   const [showFinished, setShowFinished] = useState(false);
@@ -99,6 +100,34 @@ export default function ListsScreen({ navigation }) {
 
   function newList() {
     setCreating(true);
+  }
+
+  // One tap on an empty Lists tab makes a ready list and opens it. The names
+  // are written in the language of the moment and stay as typed after, like
+  // any list name.
+  const STARTERS = {
+    wishlist: [
+      { key: 'lists.starterGroceries', icon: 'cart', color: '#10B981' },
+      { key: 'lists.starterHome', icon: 'home', color: '#F59E0B' },
+      { key: 'lists.starterGifts', icon: 'gift', color: '#DB2777' },
+    ],
+    todo: [
+      { key: 'lists.starterChores', icon: 'home', color: '#10B981' },
+      { key: 'lists.starterErrands', icon: 'car', color: '#3B82F6' },
+    ],
+  };
+  const [starting, setStarting] = useState(false);
+  async function startList(s) {
+    if (starting) return;
+    setStarting(true);
+    try {
+      const list = await addCategory(scope, t(s.key), null, { icon: s.icon, color: s.color });
+      created(list);
+    } catch (err) {
+      if (!err?.queued) toast.error(t('toast.saveFailed'));
+    } finally {
+      setStarting(false);
+    }
   }
 
   // A new list becomes where the bar adds, and opens.
@@ -216,7 +245,11 @@ export default function ListsScreen({ navigation }) {
                 ))}
               </View>
             ) : lists.length === 0 && loaded ? (
-              <Text style={styles.empty}>{t(scope === 'todo' ? 'lists.noTodoLists' : 'lists.noLists')}</Text>
+              <EmptyState text={t(scope === 'todo' ? 'empty.todo' : 'empty.lists')}>
+                {STARTERS[scope === 'todo' ? 'todo' : 'wishlist'].map((s) => (
+                  <AddButton key={s.key} label={t(s.key)} onPress={() => startList(s)} />
+                ))}
+              </EmptyState>
             ) : active.length > 0 ? (
               <View style={[styles.card, drag.activeId && { overflow: 'visible' }]}>{rowsOf(active, { draggable: true })}</View>
             ) : null}

@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, useWindowDimensions, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cachedGet } from '../api/cachedGet';
 import { dropMemory } from '../api/memoryCache';
@@ -24,6 +25,8 @@ import Money from '../components/AmountText';
 import LoadFailed from '../components/LoadFailed';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
+import FirstStepsCard from '../components/home/FirstStepsCard';
+import { decideFirstSteps, stepsDone, firstStepsKey } from '../utils/firstSteps';
 import { space, radius, type } from '../theme/scale';
 
 // The screen the app opens on.
@@ -67,7 +70,7 @@ export default function HomeScreen({ navigation }) {
   const { t, formatPlain, currency: preferredCurrency } = useSettings();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { activeId } = useHouseholds();
+  const { activeId, active } = useHouseholds();
   const personColor = usePersonColor();
   const people = useHouseholdPeople();
   const insets = useSafeAreaInsets();
@@ -88,11 +91,57 @@ export default function HomeScreen({ navigation }) {
   const [loadFailed, setLoadFailed] = useState(false);
   const [staleAt, setStaleAt] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  // The first-steps card: { variant, done } while it is wanted, else null.
+  const [steps, setSteps] = useState(null);
 
   const now = new Date();
   const { from, to, daysLeft } = monthRange(now);
   const todayKey = localDay(now);
   const tomorrowKey = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+
+  const viewerId = user?.id ?? user?._id;
+  const stepsKey = viewerId && active ? firstStepsKey(viewerId, active.id) : null;
+  // Whether this household is new to the person looking, and how far they
+  // are. Read after the month, never before it: the card must not hold the
+  // screen up, and a failure here only means the card is not shown.
+  const loadSteps = useCallback(
+    async (income) => {
+      if (!stepsKey || !active) return setSteps(null);
+      try {
+        const stored = await AsyncStorage.getItem(stepsKey);
+        const decision = decideFirstSteps({ stored, joinedAt: active.joinedAt, memberCount: active.memberCount });
+        if (decision.store) AsyncStorage.setItem(stepsKey, decision.store).catch(() => {});
+        if (!decision.show) return setSteps(null);
+        const since = await cachedGet('/expenses', { params: { from: new Date(active.joinedAt).toISOString() } });
+        const done = stepsDone({
+          variant: decision.variant,
+          viewerId,
+          memberCount: active.memberCount,
+          income,
+          expenses: since.data.expenses || [],
+        });
+        if (done.all) {
+          AsyncStorage.setItem(stepsKey, 'done').catch(() => {});
+          return setSteps(null);
+        }
+        setSteps({ variant: decision.variant, done });
+      } catch (e) {
+        setSteps(null);
+      }
+    },
+    [stepsKey, active, viewerId]
+  );
+
+  function hideSteps() {
+    setSteps(null);
+    if (stepsKey) AsyncStorage.setItem(stepsKey, 'done').catch(() => {});
+  }
+
+  function openStep(key) {
+    if (key === 'income') navigation.navigate('IncomeForm');
+    else if (key === 'expense') navigation.navigate('ExpenseForm', { date: todayKey, guided: true });
+    else navigation.navigate('Settings', { screen: 'Household', params: { invite: true } });
+  }
 
   const load = useCallback(async () => {
     try {
@@ -122,6 +171,7 @@ export default function HomeScreen({ navigation }) {
       setStaleAt(expensesRes.stale ? expensesRes.at : null);
       setLoaded(true);
       setLoadFailed(false);
+      loadSteps(incomeRes.data.entries || []);
     } catch (err) {
       // A read that failed is not an empty month. Saying "nothing spent" when
       // the figure could not be fetched is the lie this app has already been
@@ -129,7 +179,7 @@ export default function HomeScreen({ navigation }) {
       console.log('Failed to load home:', err.message);
       setLoadFailed(true);
     }
-  }, [from, to, todayKey, tomorrowKey, activeId, preferredCurrency]);
+  }, [from, to, todayKey, tomorrowKey, activeId, preferredCurrency, loadSteps]);
 
   useFocusEffect(
     useCallback(() => {
@@ -226,6 +276,16 @@ export default function HomeScreen({ navigation }) {
             ) : (
               <View style={styles.card} />
             )
+          ) : steps ? (
+            <FirstStepsCard
+              variant={steps.variant}
+              done={steps.done}
+              householdName={active?.name}
+              onStep={openStep}
+              onHide={hideSteps}
+              already={records.expenses.filter((e) => String(e.owner?._id ?? e.owner) !== String(viewerId)).length}
+              onAlready={() => navigation.navigate('Finances')}
+            />
           ) : (
             <View style={styles.card}>
               <View style={styles.cardHead}>
@@ -337,7 +397,7 @@ export default function HomeScreen({ navigation }) {
               label={t('home.addExpenseShort')}
               filled
               accessibilityLabel={t('nav.addExpense')}
-              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey })}
+              onPress={() => navigation.navigate('ExpenseForm', { date: todayKey, guided: !!steps && !steps.done.expense })}
             />
           </View>
         </View>

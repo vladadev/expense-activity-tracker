@@ -18,6 +18,7 @@ import { describe, FeedRow, createFeedStyles } from '../components/feed/FeedRow'
 import { formatDayHeader, formatTime, formatShortDateTime } from '../i18n/dateFormat';
 import { groupNotifications, filterRows, sectionRows, notificationTarget, previousAmount, localDayKey } from '../utils/notificationFeed';
 import { openNotificationTarget } from '../utils/openNotification';
+import EmptyState from '../components/EmptyState';
 import { space, radius, type, font } from '../theme/scale';
 
 // The bell, redesigned: rows in Money's style, one person's burst folded into
@@ -255,10 +256,7 @@ export default function NotificationsFeedScreen({ navigation }) {
         windowSize={7}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="notifications-off-outline" size={28} color={theme.textSecondary} />
-            <Text style={styles.emptyText}>{t(filter === 'all' ? 'notif.empty' : 'notif.emptyFilter')}</Text>
-          </View>
+          <EmptyState text={t(filter === 'all' ? 'notif.empty' : 'notif.emptyFilter')} />
         }
       />
     );

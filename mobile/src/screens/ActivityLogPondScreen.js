@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, SectionList, RefreshControl, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
 import { cachedGet } from '../api/cachedGet';
 import { useAuth } from '../context/AuthContext';
@@ -22,6 +21,7 @@ import { formatDayHeader, formatTime } from '../i18n/dateFormat';
 import { ACTIVITY_FILTERS, filterActivity, countActivity, daySections, isOpenable } from '../utils/activityFeed';
 import { localDayKey, notificationTarget, previousAmount } from '../utils/notificationFeed';
 import { openNotificationTarget } from '../utils/openNotification';
+import EmptyState from '../components/EmptyState';
 import { space, radius, type } from '../theme/scale';
 
 // Everything done in the household, newest first, in the bell's row style.
@@ -205,10 +205,7 @@ export default function ActivityLogPondScreen({ navigation }) {
         windowSize={7}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name={LOOK[filter].icon} size={28} color={theme.textSecondary} />
-            <Text style={styles.emptyText}>{t(filter === 'all' ? 'activityLog.empty' : 'activity.emptyFilter')}</Text>
-          </View>
+          <EmptyState text={t(filter === 'all' ? 'activityLog.empty' : 'activity.emptyFilter')} />
         }
       />
     );

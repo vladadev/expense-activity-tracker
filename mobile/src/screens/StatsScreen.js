@@ -30,6 +30,10 @@ import {
   summarizeExpenses,
 } from '../utils/money';
 import { space, radius, type, HIT } from '../theme/scale';
+import { IS_DESIGN } from '../theme/variant';
+import EmptyState from '../components/EmptyState';
+import AddButton from '../components/buttons/AddButton';
+import { localDayKey } from '../utils/notificationFeed';
 
 const CURRENCY_ORDER = ['RSD', 'EUR', 'USD'];
 const KINDS = ['expenses', 'income', 'savings'];
@@ -477,7 +481,15 @@ export default function StatsScreen({ navigation, embedded = false }) {
           ) : !hasData ? (
             // The list has been read, so this period really is empty rather
             // than not read yet — and the message says which of the three.
-            <Text style={styles.emptyText}>{t(EMPTY_MESSAGE[dataType])}</Text>
+            IS_DESIGN ? (
+              <EmptyState compact text={t(EMPTY_MESSAGE[dataType])}>
+                {dataType === 'expenses' && navigation && (
+                  <AddButton label={t('empty.addExpense')} filled onPress={() => navigation.navigate('ExpenseForm', { date: localDayKey(new Date()) })} />
+                )}
+              </EmptyState>
+            ) : (
+              <Text style={styles.emptyText}>{t(EMPTY_MESSAGE[dataType])}</Text>
+            )
           ) : active ? (
             <>
               {/* The answer first. Everything under this is the working. */}

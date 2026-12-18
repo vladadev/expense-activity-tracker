@@ -16,6 +16,7 @@ import useFormSubmit from '../components/form/useFormSubmit';
 import Receipt, { Perforation, Dashes, ReceiptCaption, paperColor } from '../components/receipt/Receipt';
 import MonthLine from '../components/receipt/MonthLine';
 import WhoseRow from '../components/receipt/WhoseRow';
+import GuideHint from '../components/receipt/GuideHint';
 import CategoryGrid from '../components/category/CategoryGrid';
 import CategorySheet from '../components/category/CategorySheet';
 import { peekHistory, loadHistory } from '../api/history';
@@ -27,7 +28,10 @@ import { space, type, font } from '../theme/scale';
 
 export default function ExpenseFormScreen({ route, navigation }) {
   const { isSolo } = useHouseholds();
-  const { date, expense } = route.params;
+  const { date, expense, guided: guidedParam } = route.params;
+  // The household's first expense, opened from the first-steps card: three
+  // short notes on the receipt. Never when editing.
+  const guided = IS_DESIGN && !!guidedParam && !expense;
   const { t, language, currency: defaultCurrency } = useSettings();
   const { emit } = useDataEvents();
   const { expenseCategories } = useCategories();
@@ -94,7 +98,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
 
   const { submitting, submit } = useFormSubmit({
     run,
-    success: isEditing ? t('toast.expenseSaved') : t('toast.expenseAdded'),
+    success: isEditing ? t('toast.expenseSaved') : guided ? t('firstSteps.firstExpense') : t('toast.expenseAdded'),
     navigation,
     errorMessage: t('expenseForm.saveError'),
   });
@@ -140,6 +144,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
               currencies={CURRENCIES}
               onPickCurrency={setCurrency}
             />
+            {guided && <GuideHint arrowLeft={140}>{t('firstSteps.hintAmount')}</GuideHint>}
             <Perforation />
             <View style={styles.forHead}>
               <ReceiptCaption>{t('receipt.for').toUpperCase()}</ReceiptCaption>
@@ -147,6 +152,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
                 <Text style={styles.manageText}>{t('receipt.edit')}</Text>
               </Pressable>
             </View>
+            {guided && <GuideHint>{t('firstSteps.hintFor')}</GuideHint>}
             <View style={styles.gridWrap}>
               <CategoryGrid
                 shown={shown}
@@ -158,7 +164,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
                 moreLabel={t('receipt.more', { n: more })}
               />
             </View>
-            {!!category && (
+            {!!category && !guided && (
               <MonthLine category={category} date={date} current={month.current} adding={parseFloat(cleanAmount(amount)) || 0} />
             )}
             {/* Alone there is no "ours"; see below. */}
@@ -169,6 +175,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
               </>
             )}
           </Receipt>
+          {guided && <GuideHint arrow={false} style={{ marginHorizontal: 0, marginTop: space.md }}>{t('firstSteps.hintSave')}</GuideHint>}
           <CategorySheet
             visible={sheetOpen}
             names={ranked}

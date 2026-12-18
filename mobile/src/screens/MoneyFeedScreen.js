@@ -15,6 +15,7 @@ import Screen from '../components/Screen';
 import AddButton from '../components/buttons/AddButton';
 import StaleNotice from '../components/StaleNotice';
 import LoadFailed from '../components/LoadFailed';
+import EmptyState from '../components/EmptyState';
 import FinancesSkeleton from '../components/FinancesSkeleton';
 import { useDeferredSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -376,7 +377,11 @@ export default function MoneyFeedScreen({ navigation }) {
             stickySectionHeadersEnabled={false}
             ListHeaderComponent={header}
             ListEmptyComponent={
-              <Text style={styles.empty}>{searchOpen && query.trim() ? t('finance.noMatches') : t('money.monthEmpty')}</Text>
+              searchOpen && query.trim() ? (
+                <Text style={styles.empty}>{t('finance.noMatches')}</Text>
+              ) : (
+                <EmptyState text={t('empty.money')} />
+              )
             }
             ListFooterComponent={<Text style={styles.hint}>{t('expenseStats.hint')}</Text>}
             // Room under the last row for the buttons floating over the list.

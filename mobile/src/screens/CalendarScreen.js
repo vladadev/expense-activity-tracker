@@ -20,6 +20,7 @@ import { BlurredText } from '../components/AmountText';
 import AgendaScreen from './AgendaScreen';
 import { usePersonColor } from '../context/PersonColorsContext';
 import WeekRow from '../components/WeekRow';
+import EmptyState from '../components/EmptyState';
 import { space, radius, type, font, tabular, HIT } from '../theme/scale';
 import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
 
@@ -435,7 +436,11 @@ export default function CalendarScreen({ navigation }) {
               {!dayReady && loadFailed && <LoadFailed onRetry={load} />}
 
               {dayReady && totalEntries.length === 0 && dayEvents.length === 0 && (
-                <Text style={styles.emptyDay}>{t('dayDetail.nothingPlanned')}</Text>
+                IS_DESIGN ? (
+                  <EmptyState compact text={t('empty.day')} />
+                ) : (
+                  <Text style={styles.emptyDay}>{t('dayDetail.nothingPlanned')}</Text>
+                )
               )}
             </View>
 

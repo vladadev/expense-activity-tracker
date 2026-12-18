@@ -78,6 +78,7 @@ function HomeStack() {
       <Stack.Screen name="HomeMain" component={HomeScreen} />
       <Stack.Screen name="ExpenseForm" component={ExpenseFormScreen} />
       <Stack.Screen name="EventForm" component={EventFormScreen} />
+      <Stack.Screen name="IncomeForm" component={IncomeFormScreen} />
       <Stack.Screen name="ManageCategories" component={ManageCategoriesScreen} />
     </Stack.Navigator>
   );
@@ -311,8 +312,10 @@ export default function RootNavigator() {
   };
 
   // Onboarding sits outside the navigator: it's a one-time gate, not a
-  // destination you can navigate back to.
-  if (user && onboarded === false) {
+  // destination you can navigate back to. Not in the redesign: the welcome
+  // screen before sign-in already says what the app is for, and Home's first
+  // three steps take over from the slides.
+  if (!IS_DESIGN && user && onboarded === false) {
     return <OnboardingScreen onDone={() => setOnboarded(true)} />;
   }
 

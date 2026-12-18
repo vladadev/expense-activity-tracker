@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, TextInput, Share, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,7 +24,7 @@ import { font, space, type } from '../theme/scale';
 // The household in the redesign: which one you are looking at, who is in it,
 // the invite printed as a ticket, and leaving set apart at the bottom.
 
-export default function HouseholdPondScreen() {
+export default function HouseholdPondScreen({ route }) {
   const personColor = usePersonColor();
   const { t } = useSettings();
   const { theme } = useTheme();
@@ -64,6 +64,29 @@ export default function HouseholdPondScreen() {
       load();
     }, [load])
   );
+
+  // Opened from the first-steps card ("Pozovi partnera"): make a code if
+  // there is no live one, then go straight to sending it. Once per visit.
+  const inviteAsked = useRef(!!route?.params?.invite);
+  useEffect(() => {
+    if (!inviteAsked.current || !household) return;
+    inviteAsked.current = false;
+    (async () => {
+      let code = household.inviteCode;
+      const live = code && household.inviteCodeExpiresAt && new Date(household.inviteCodeExpiresAt) > new Date();
+      try {
+        if (!live) {
+          await client.post('/households/invite');
+          const res = await cachedGet('/households/mine');
+          setHousehold(res.data.household);
+          code = res.data.household.inviteCode;
+        }
+        if (code) await Share.share({ message: `${t('household.shareThisCode')}: ${code}` });
+      } catch {
+        // Dismissed, or the code could not be made: the screen shows why.
+      }
+    })();
+  }, [household, t]);
 
   async function generateCode() {
     setBusy(true);

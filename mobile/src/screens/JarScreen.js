@@ -14,6 +14,7 @@ import { useDeferredSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
 import FeedRow from '../components/money/FeedRow';
 import JarSheet from '../components/money/JarSheet';
+import EmptyState from '../components/EmptyState';
 import useJars from '../components/money/useJars';
 import { JarGlyph, Pair, Plain, savingsGold, tint } from '../components/money/parts';
 import { jarHistory, jarKeyOf } from '../utils/jars';
@@ -138,7 +139,7 @@ export default function JarScreen({ route }) {
         data={history}
         keyExtractor={(r) => r.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={<Text style={styles.empty}>{t('jar.noHistory')}</Text>}
+        ListEmptyComponent={<EmptyState compact text={t('empty.jar')} />}
         renderItem={({ item, index }) => (
           <FeedRow
             row={{ ...item, subtitle: [formatDayHeader(item.date, language), item.subtitle].filter(Boolean).join(' · ') }}

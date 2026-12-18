@@ -266,6 +266,29 @@ detail; this is the queue.
    Recommended A + C. On-the-spot hints stay at three, and exist already.
    The old three-slide intro goes: the welcome before sign-in says it. The
    server needs nothing.
+   **Built 18 December, A + C (OTA 01a2884b).** "New" means the person joined
+   this household in the last 14 days (`utils/firstSteps.js`, tested): the
+   card is decided once per person and household and remembered on the
+   phone, so "Vladimir & Tijana" and any older household never see it.
+   Steps count what the viewer entered since joining; invite is done once
+   anyone else is a member. "Pozovi partnera" makes a code if none is valid
+   and opens sharing. The three hints sit inside the receipt, light at night
+   and dark by day (dark on dark was unreadable); the save message reads
+   "Prvi trošak je upisan". Empty states: `EmptyState` (frog, sentence,
+   action) on Money, the jar, a calendar day, notifications, the activity
+   log, Analiza ("Upiši trošak") and an empty Lists tab (one-tap Namirnice /
+   Za stan / Pokloni; To-Do: Kućni poslovi / Obaveze). The old slides are
+   skipped in Pond. Differs from the drawing: no faint row outlines on an
+   empty Money list (the floating buttons already say it), the first-expense
+   message is the normal toast with new words, no waving frog yet.
+   Checked on the emulator in Test domacinstvo, night, with a temporary
+   build that forced the card there (the household is older than 14 days):
+   the card with income ticked, the guided form (left with Otkaži, nothing
+   saved), "Pozovi partnera" (made a code, sharing opened), "Sakrij", and
+   the empty Troškovi filter, jar, Analiza and calendar day. Not checked: a
+   really new household and the "joined" variant (would need a new
+   household or a second account), the day theme, the empty Lists starters
+   (the test household has lists).
 8. **The mascot** beyond Home.
 9. **A name** to replace "Pond".
 
@@ -912,7 +935,7 @@ water. The pond is the place you come back to, not the wallpaper.
 
 ## The rest, which is not screens
 
-- [ ] **Onboarding**: empty states that teach, one guided first expense, at
+- [x] **Onboarding**: empty states that teach, one guided first expense, at
       most three coachmarks on the screens they belong to.
 - [~] **The mascot.** The frog exists and is on Home, sitting on its pad. It
       is drawn in code rather than generated as a picture, because it has to
