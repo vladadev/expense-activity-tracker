@@ -199,8 +199,19 @@ detail; this is the queue.
    `POST /auth/reset-password` sets the password and signs in. Mail goes
    through any SMTP service (`utils/mailer.js`, nodemailer; `SMTP_HOST`,
    `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`); without them the
-   server answers "email is not set up". Known gap: a reset does not end
-   sessions already signed in elsewhere (tokens live 30 days).
+   server answers "email is not set up". A new password (reset or change)
+   ends every other session, 18 December: the token carries the account's
+   `tokenVersion`, a new password raises it, `requireAuth` refuses an older
+   one with `code: 'password-changed'`; tokens from before carry none and
+   count as 0, so nobody was signed out by the deploy. Change-password hands
+   the changing phone a fresh token (`AuthContext.changePassword`, with
+   `pauseRevocation` so its own background requests cannot sign it out in
+   between). Any refused token mid-session now signs out on the spot
+   (`api/sessionRevoked.js`, tested) instead of leaving every screen on "could
+   not load" until the next launch; the Pond sign-in opens with the address
+   filled in and says why. The real app gets none of the app side until the
+   redesign moves across: there, changing the password signs that same phone
+   out at its next launch.
    Checked on the emulator, night, through a temporary emulator-only build:
    the welcome, sign-in, the invite field, the forgot sheet (it reached
    "email not sent", since the live server has no route yet), back closing

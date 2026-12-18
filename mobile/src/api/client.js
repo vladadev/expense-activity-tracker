@@ -5,6 +5,7 @@ import { reportError } from '../utils/errorReporting';
 import { offerToQueue } from './offlineHooks';
 import { getActiveHouseholdId, HOUSEHOLD_HEADER } from './activeHousehold';
 import { dropMemory } from './memoryCache';
+import { isRevocation, notifyRevoked, revocationPaused } from './sessionRevoked';
 
 export const TOKEN_KEY = 'auth_token';
 
@@ -75,6 +76,16 @@ client.interceptors.response.use(
   },
   (error) => {
     const status = error.response?.status;
+
+    const sent = error.config?.headers?.Authorization;
+    const revoked = isRevocation({
+      status,
+      url: error.config?.url,
+      sentToken: typeof sent === 'string' ? sent.replace(/^Bearer /, '') : null,
+      currentToken: memToken,
+      paused: revocationPaused(),
+    });
+    if (revoked) notifyRevoked(error.response?.data?.code);
     const isServerFault = status >= 500;
     const isUnexpected = !status && error.code !== 'ECONNABORTED' && error.message !== 'Network Error';
 

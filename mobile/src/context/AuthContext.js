@@ -4,6 +4,7 @@ import client, { TOKEN_KEY, setAuthToken, clearAuthToken } from '../api/client';
 import { identifyUser, clearUser } from '../utils/errorReporting';
 import { clearOfflineCache } from '../api/cachedGet';
 import { activeHouseholdKey } from '../api/activeHousehold';
+import { onSessionRevoked, pauseRevocation } from '../api/sessionRevoked';
 
 const AuthContext = createContext(null);
 
@@ -14,10 +15,29 @@ const USER_KEY = 'auth_user';
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  // Set when the server signed this phone out because the password was
+  // changed somewhere else: { email }. The sign-in screen opens on it with a
+  // word of explanation and the address filled in.
+  const [endedByPassword, setEndedByPassword] = useState(null);
 
   useEffect(() => {
     restoreSession();
   }, []);
+
+  // A refused token mid-session ends it on the spot. Without this every
+  // screen just said "could not load" until the app was next opened.
+  useEffect(
+    () =>
+      onSessionRevoked(async (reason) => {
+        const email = user?.email || null;
+        await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
+        clearAuthToken();
+        await clearOfflineCache();
+        setEndedByPassword(reason === 'password-changed' ? { email } : null);
+        setUser(null);
+      }),
+    [user]
+  );
 
   // Tags crash reports with an opaque account id — never a name or email —
   // so one person hitting a bug 40 times is distinguishable from 40 people.
@@ -63,6 +83,7 @@ export function AuthProvider({ children }) {
       [USER_KEY, JSON.stringify(res.data.user)],
     ]);
     setAuthToken(res.data.token);
+    setEndedByPassword(null);
     setUser(res.data.user);
   }
 
@@ -90,6 +111,7 @@ export function AuthProvider({ children }) {
       }
     }
 
+    setEndedByPassword(null);
     setUser(res.data.user);
     return { user: res.data.user, joined, joinError };
   }
@@ -102,6 +124,7 @@ export function AuthProvider({ children }) {
       [USER_KEY, JSON.stringify(res.data.user)],
     ]);
     setAuthToken(res.data.token);
+    setEndedByPassword(null);
     setUser(res.data.user);
   }
 
@@ -111,6 +134,21 @@ export function AuthProvider({ children }) {
     const res = await client.get('/auth/me');
     setUser(res.data.user);
     return res.data.user;
+  }
+
+  // Changing the password here signs out every other phone, and this one's
+  // old token with them; the server hands back a fresh one.
+  async function changePassword(currentPassword, newPassword) {
+    const release = pauseRevocation();
+    try {
+      const res = await client.post('/auth/change-password', { currentPassword, newPassword });
+      if (res.data?.token) {
+        await AsyncStorage.setItem(TOKEN_KEY, res.data.token);
+        setAuthToken(res.data.token);
+      }
+    } finally {
+      release();
+    }
   }
 
   async function logout() {
@@ -124,11 +162,22 @@ export function AuthProvider({ children }) {
     await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
     clearAuthToken();
     await clearOfflineCache();
+    setEndedByPassword(null);
     setUser(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, resetPassword, logout, refreshUser }}>
+    <AuthContext.Provider value={{
+        user,
+        loading,
+        login,
+        register,
+        resetPassword,
+        changePassword,
+        endedByPassword,
+        logout,
+        refreshUser,
+      }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import client from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import FormScreen from '../components/form/FormScreen';
 import TextField from '../components/form/TextField';
@@ -9,6 +9,7 @@ const MIN_LENGTH = 8;
 
 export default function ChangePasswordScreen({ navigation }) {
   const { t } = useSettings();
+  const { changePassword } = useAuth();
 
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -25,7 +26,7 @@ export default function ChangePasswordScreen({ navigation }) {
 
   const run = useCallback(async () => {
     try {
-      await client.post('/auth/change-password', { currentPassword: current, newPassword: next });
+      await changePassword(current, next);
     } catch (err) {
       // A wrong current password belongs on that field, not on a toast and not
       // in a banner at the top of a form the person has to scroll back up to.
@@ -38,7 +39,7 @@ export default function ChangePasswordScreen({ navigation }) {
       }
       throw err;
     }
-  }, [current, next, t]);
+  }, [current, next, t, changePassword]);
 
   const { submitting, submit } = useFormSubmit({
     run,
