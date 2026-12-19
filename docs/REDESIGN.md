@@ -369,6 +369,34 @@ detail; this is the queue.
      the app goes to the background, and stays still with reduced motion on.
      Cheering plays once per event. Canvas: "Žaba · sedam poza",
      "Prazan ekran · velika i male".
+   - [x] **Built 19 December 2026** (OTA 01a28c8e), checked on the emulator in
+     "Test #2" and "Test domacinstvo", night and day:
+     - `PoseFrog` / `PeekFrog` (`components/pond/`): one clock per frog
+       (`useFrogClock`), every moving part an interpolation of it on the
+       native driver; the clock stops on blur, in the background and with
+       reduced motion. Poses, faces and key frames live in `frogPoses.js`
+       and are tested (13 tests), plus a render test of every pose in both
+       themes (16).
+     - `EmptyState`: full (Lokvanj), compact and row (peeking frog). Wired
+       into Money (start card, month, search), Analysis, the jar, Lists and a
+       single list (cheering when all is bought), the agenda, a calendar day,
+       the day screen, notifications, the activity log, and "Nije učitano"
+       (puzzled frog, design build only).
+     - Calendar: the day card says the quiet day itself with the sleeping
+       frog peeking over it; the old empty block under it is gone.
+     - Home's "Danas" row has **no frog**: the scene frog is already on that
+       screen, and one frog per screen is the rule.
+     - Welcome screen and the first-steps card: waving frog on a pad. First
+       expense: the message carries the cheering frog. When the last first
+       step goes in, a one-time row "Sve je spremno" with the cheering frog
+       replaces the card until the app is next opened.
+     - Fixed while checking: the sleeping frog's z's were cut at the top of
+       the water (the frog now draws past it); compact titles lose their
+       full stop; the no-results line no longer suggests "the whole period",
+       since search already covers every month.
+     - Not checked: "Nije učitano" (needs a failed read), the welcome screen
+       (needs signing out), the "Sve je spremno" row (needs a new household
+       finishing its steps), and whether the motion is smooth on his phone.
 9. **A name** to replace "Pond".
 10. **The loading animation**, redesigned in the new look or removed — he
     asked on 19 December 2026 for this to come after everything above, with

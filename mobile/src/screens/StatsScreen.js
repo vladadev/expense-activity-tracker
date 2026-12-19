@@ -31,7 +31,7 @@ import {
 } from '../utils/money';
 import { space, radius, type, HIT } from '../theme/scale';
 import { IS_DESIGN } from '../theme/variant';
-import EmptyState from '../components/EmptyState';
+import EmptyState, { COMPACT_ACTION } from '../components/EmptyState';
 import AddButton from '../components/buttons/AddButton';
 import { localDayKey } from '../utils/notificationFeed';
 
@@ -482,11 +482,21 @@ export default function StatsScreen({ navigation, embedded = false }) {
             // The list has been read, so this period really is empty rather
             // than not read yet — and the message says which of the three.
             IS_DESIGN ? (
-              <EmptyState compact text={t(EMPTY_MESSAGE[dataType])}>
-                {dataType === 'expenses' && navigation && (
-                  <AddButton label={t('empty.addExpense')} filled onPress={() => navigation.navigate('ExpenseForm', { date: localDayKey(new Date()) })} />
-                )}
-              </EmptyState>
+              <EmptyState
+                size="compact"
+                title={t(EMPTY_MESSAGE[dataType]).replace(/\.$/, '')}
+                text={t('empty.statsSub')}
+                action={
+                  dataType === 'expenses' && navigation ? (
+                    <AddButton
+                      label={t('empty.addExpense')}
+                      filled
+                      style={COMPACT_ACTION}
+                      onPress={() => navigation.navigate('ExpenseForm', { date: localDayKey(new Date()) })}
+                    />
+                  ) : null
+                }
+              />
             ) : (
               <Text style={styles.emptyText}>{t(EMPTY_MESSAGE[dataType])}</Text>
             )

@@ -256,7 +256,11 @@ export default function NotificationsFeedScreen({ navigation }) {
         windowSize={7}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
-          <EmptyState text={t(filter === 'all' ? 'notif.empty' : 'notif.emptyFilter')} />
+          filter === 'all' ? (
+            <EmptyState pose="sleep" title={t('emptyT.notif')} text={t('empty.notif')} />
+          ) : (
+            <EmptyState size="compact" title={t('notif.emptyFilter')} text={t('empty.filterSub')} />
+          )
         }
       />
     );

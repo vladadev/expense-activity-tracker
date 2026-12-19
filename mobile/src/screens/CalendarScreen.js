@@ -20,11 +20,16 @@ import { BlurredText } from '../components/AmountText';
 import AgendaScreen from './AgendaScreen';
 import { usePersonColor } from '../context/PersonColorsContext';
 import WeekRow from '../components/WeekRow';
-import EmptyState from '../components/EmptyState';
+import { PeekFrog } from '../components/pond/PoseFrog';
+import { peekGeometry } from '../components/pond/frogPoses';
+
 import { space, radius, type, font, tabular, HIT } from '../theme/scale';
 import { ON_WATER, waterVeil, WATER_LABEL } from '../components/pond/onWater';
 
 const ACTIVITY_COLOR = '#F59E0B';
+
+// The frog asleep over an empty day.
+const QUIET_FROG = 76;
 
 // How many of a day's entries the panel shows before it stops and says how
 // many more there are. Three, because a panel that shows everything has to
@@ -218,6 +223,7 @@ export default function CalendarScreen({ navigation }) {
   }
   const totalEntries = Object.entries(totalsByCurrency);
 
+  const quietDay = IS_DESIGN && dayReady && totalEntries.length === 0 && dayEvents.length === 0;
   const relativeLabel =
     selected === today
       ? t('agenda.today')
@@ -377,19 +383,37 @@ export default function CalendarScreen({ navigation }) {
           {/* The space under a month grid is otherwise dead — filling it with
               the tapped day's summary removes a whole navigation step. */}
           <View style={styles.dayPanel}>
-            <TouchableOpacity
-              style={styles.dayPanelHeader}
-              onPress={() => navigation.navigate('DayDetail', { date: selected })}
-              activeOpacity={0.7}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.dayPanelTitle}>
-                  {relativeLabel || formatLongDate(selected, language)}
-                </Text>
-                {relativeLabel && <Text style={styles.dayPanelDate}>{formatLongDate(selected, language)}</Text>}
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-            </TouchableOpacity>
+            {/* An empty day is said by the day card itself, with the frog
+                asleep over it: a separate block under it fell below the tab
+                bar on a phone and was never seen. */}
+            <View style={quietDay ? { paddingTop: peekGeometry(QUIET_FROG).above } : null}>
+              <TouchableOpacity
+                style={styles.dayPanelHeader}
+                onPress={() => navigation.navigate('DayDetail', { date: selected })}
+                activeOpacity={0.7}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.dayPanelTitle}>
+                    {relativeLabel || formatLongDate(selected, language)}
+                    {quietDay ? ` · ${t('calendar.quietDay')}` : ''}
+                  </Text>
+                  {(relativeLabel || quietDay) && (
+                    <Text style={styles.dayPanelDate}>
+                      {relativeLabel ? formatLongDate(selected, language) : ''}
+                      {quietDay ? `${relativeLabel ? ' · ' : ''}${t('calendar.quietDaySub')}` : ''}
+                    </Text>
+                  )}
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
+              </TouchableOpacity>
+              {quietDay ? (
+                <PeekFrog
+                  pose="sleep"
+                  width={QUIET_FROG}
+                  style={{ position: 'absolute', right: 44, top: -peekGeometry(QUIET_FROG).headTop }}
+                />
+              ) : null}
+            </View>
 
             {/* No scroll in here. A scrolling box inside a scrolling screen
                 is a fight between two gestures that the finger cannot see, and
@@ -435,12 +459,8 @@ export default function CalendarScreen({ navigation }) {
 
               {!dayReady && loadFailed && <LoadFailed onRetry={load} />}
 
-              {dayReady && totalEntries.length === 0 && dayEvents.length === 0 && (
-                IS_DESIGN ? (
-                  <EmptyState compact text={t('empty.day')} />
-                ) : (
-                  <Text style={styles.emptyDay}>{t('dayDetail.nothingPlanned')}</Text>
-                )
+              {dayReady && totalEntries.length === 0 && dayEvents.length === 0 && !IS_DESIGN && (
+                <Text style={styles.emptyDay}>{t('dayDetail.nothingPlanned')}</Text>
               )}
             </View>
 

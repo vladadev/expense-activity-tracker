@@ -9,6 +9,8 @@ import { useTheme } from '../context/ThemeContext';
 import { formatLongDate, formatTime } from '../i18n/dateFormat';
 import Screen from '../components/Screen';
 import LoadFailed from '../components/LoadFailed';
+import EmptyState from '../components/EmptyState';
+import { IS_DESIGN } from '../theme/variant';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import PersonTag from '../components/PersonTag';
@@ -116,7 +118,14 @@ export default function DayDetailScreen({ route, navigation }) {
     return (
       <>
         <Text style={styles.label}>{t('dayDetail.spent')}</Text>
-        {currencies.length === 0 ? (
+        {currencies.length === 0 && IS_DESIGN ? (
+          <EmptyState
+            size="row"
+            text={t('emptyRow.noExpenses')}
+            link={t('emptyRow.add')}
+            onPress={() => navigation.navigate('ExpenseForm', { date })}
+          />
+        ) : currencies.length === 0 ? (
           <View style={styles.quietCard}>
             <Text style={styles.emptyText}>{t('expenseStats.noneYet')}</Text>
           </View>
@@ -166,7 +175,17 @@ export default function DayDetailScreen({ route, navigation }) {
           {sortedEvents.length > 0 && <Text style={styles.count}>{sortedEvents.length}</Text>}
         </View>
 
-        {sortedEvents.length === 0 ? (
+        {sortedEvents.length === 0 && IS_DESIGN ? (
+          // One frog per screen: it is already over the expenses if those
+          // are empty too.
+          <EmptyState
+            size="row"
+            frog={currencies.length > 0}
+            text={t('emptyRow.noPlans')}
+            link={t('emptyRow.add')}
+            onPress={() => navigation.navigate('EventForm', { date })}
+          />
+        ) : sortedEvents.length === 0 ? (
           <View style={styles.quietCard}>
             <Text style={styles.emptyText}>{t('dayDetail.nothingPlanned')}</Text>
           </View>

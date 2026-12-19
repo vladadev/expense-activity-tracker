@@ -257,7 +257,7 @@ export default function ListsScreen({ navigation }) {
                 ))}
               </View>
             ) : lists.length === 0 && loaded ? (
-              <EmptyState text={t(scope === 'todo' ? 'empty.todo' : 'empty.lists')}>
+              <EmptyState pose="list" title={t(scope === 'todo' ? 'emptyT.todo' : 'emptyT.lists')} text={t(scope === 'todo' ? 'empty.todo' : 'empty.lists')}>
                 {STARTERS[scope === 'todo' ? 'todo' : 'wishlist'].map((s) => (
                   <AddButton key={s.key} label={t(s.key)} onPress={() => startList(s)} />
                 ))}

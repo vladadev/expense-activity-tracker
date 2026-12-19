@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import DuoLoader from './duo/DuoLoader';
 import { IS_DESIGN } from '../theme/variant';
 import AddButton from './buttons/AddButton';
+import EmptyState, { COMPACT_ACTION } from './EmptyState';
 
 // "Nothing here yet" and "I could not find out" are different sentences, and
 // showing the first when the second is true is the app telling the user their
@@ -25,6 +26,31 @@ export default function LoadFailed({ onRetry }) {
     } finally {
       setTimeout(() => setTrying(false), Math.max(0, 900 - (Date.now() - started)));
     }
+  }
+
+  if (IS_DESIGN) {
+    // The same card as an empty part, with the puzzled frog — and never the
+    // same words as "empty", because the records are not gone.
+    return (
+      <EmptyState
+        size="compact"
+        pose="oops"
+        title={t('offline.cannotLoad')}
+        text={t('offline.cannotLoadShort')}
+        style={styles.card}
+        action={
+          onRetry ? (
+            trying ? (
+              <View style={styles.trying}>
+                <DuoLoader size={18} />
+              </View>
+            ) : (
+              <AddButton label={t('offline.retry')} icon="refresh" filled onPress={retry} style={COMPACT_ACTION} />
+            )
+          ) : null
+        }
+      />
+    );
   }
 
   return (
@@ -48,6 +74,8 @@ export default function LoadFailed({ onRetry }) {
 function createStyles(theme) {
   return StyleSheet.create({
     wrap: { alignItems: 'center', paddingVertical: 44, paddingHorizontal: 32, gap: 10 },
+    card: { marginVertical: 16 },
+    trying: { height: 36, minWidth: 72, alignItems: 'center', justifyContent: 'center' },
     title: { fontSize: 15, fontWeight: '700', color: theme.text, marginTop: 4 },
     body: { fontSize: 13, color: theme.textSecondary, textAlign: 'center', lineHeight: 19 },
     button: {

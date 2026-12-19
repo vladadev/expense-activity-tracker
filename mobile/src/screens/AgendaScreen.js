@@ -299,7 +299,11 @@ export default function AgendaScreen({ navigation }) {
     listEmpty = IS_DESIGN ? (
       // In the redesign "Nov plan" is on this very screen, so the sentence
       // points at it rather than back at the calendar.
-      <EmptyState text={filter === 'past' ? t('empty.agendaPast') : t('empty.agenda')} style={{ marginTop: space.lg }} />
+      filter === 'past' ? (
+        <EmptyState size="compact" title={t('emptyT.agendaPast')} text={t('empty.agendaPastSub')} style={{ marginTop: space.md }} />
+      ) : (
+        <EmptyState pose="list" title={t('emptyT.agenda')} text={t('empty.agenda')} style={{ marginTop: space.md }} />
+      )
     ) : (
       <Text style={styles.emptyText}>{emptyText}</Text>
     );

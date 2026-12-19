@@ -101,6 +101,8 @@ export default function ExpenseFormScreen({ route, navigation }) {
     success: isEditing ? t('toast.expenseSaved') : guided ? t('firstSteps.firstExpense') : t('toast.expenseAdded'),
     navigation,
     errorMessage: t('expenseForm.saveError'),
+    // The first expense of a new household gets the frog, cheering, once.
+    celebrate: !isEditing && guided,
   });
 
   function handleSave() {

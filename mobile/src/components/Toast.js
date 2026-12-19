@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { createLiftClaims } from '../utils/liftClaims';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import PoseFrog from './pond/PoseFrog';
 import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
@@ -55,7 +56,7 @@ export function ToastProvider({ children }) {
       // who deliberately deleted something is nagging.
       if (next.kind === 'error') notifyError();
       else if (next.kind === 'success') notifySuccess();
-      const life = DURATION[next.kind] || DURATION.success;
+      const life = next.life || DURATION[next.kind] || DURATION.success;
       anim.setValue(0);
       countdown.setValue(1);
       Animated.spring(anim, { toValue: 1, useNativeDriver: true, friction: 9, tension: 70 }).start();
@@ -81,6 +82,8 @@ export function ToastProvider({ children }) {
     () => ({
       isShowing: () => showing.current,
       success: (message) => show({ kind: 'success', message }),
+      // A success worth a moment: the frog cheers instead of the tick.
+      celebrate: (message) => show({ kind: 'success', message, frog: true, life: 3600 }),
       error: (message, onRetry) => show({ kind: 'error', message, actionLabel: 'retry', onAction: onRetry }),
       // `onUndo` runs if the user taps; nothing happens otherwise.
       undo: (message, onUndo) => show({ kind: 'undo', message, actionLabel: 'undo', onAction: onUndo }),
@@ -150,7 +153,7 @@ function ToastView({ toast, anim, countdown, onDismiss, lift }) {
       ]}
     >
       <View style={[styles.toast, { borderLeftColor: tone }]}>
-        <Ionicons name={icon} size={18} color={tone} />
+        {toast.frog ? <PoseFrog pose="cheer" size={40} style={styles.frog} /> : <Ionicons name={icon} size={18} color={tone} />}
         <Text style={styles.message} numberOfLines={2}>
           {toast.message}
         </Text>
@@ -198,6 +201,7 @@ export function useToast() {
 
 function createStyles(theme) {
   return StyleSheet.create({
+    frog: { marginVertical: -8, marginLeft: -4 },
     wrap: {
       position: 'absolute',
       // Clear of the tab bar, so it never covers the thing you just tapped.

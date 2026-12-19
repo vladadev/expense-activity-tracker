@@ -139,7 +139,7 @@ export default function JarScreen({ route }) {
         data={history}
         keyExtractor={(r) => r.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyState compact text={t('empty.jar')} />}
+        ListEmptyComponent={<EmptyState size="compact" title={t('emptyT.jar')} text={t('empty.jar')} />}
         renderItem={({ item, index }) => (
           <FeedRow
             row={{ ...item, subtitle: [formatDayHeader(item.date, language), item.subtitle].filter(Boolean).join(' · ') }}

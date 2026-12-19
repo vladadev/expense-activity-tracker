@@ -8,7 +8,7 @@ import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import FormError from '../components/FormError';
 import DecideButton from '../components/buttons/DecideButton';
-import Frog from '../components/pond/Frog';
+import { PondPad } from '../components/EmptyState';
 import { tint } from '../components/money/parts';
 import { font, type, HIT } from '../theme/scale';
 import { isEmail, cleanInviteCode, cleanResetCode, resetFailure } from '../utils/authForm';
@@ -253,9 +253,8 @@ export default function LoginPondScreen() {
     <View style={[styles.root, { backgroundColor: theme.background }]}>
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.welcome} keyboardShouldPersistTaps="handled">
-          <View style={[styles.frog, { backgroundColor: tint(theme.primary, theme.isDark ? 0.16 : 0.12) }]}>
-            <Frog size={124} style={{ marginTop: 10 }} />
-          </View>
+          {/* On its lily pad, waving: the first thing anyone sees. */}
+          <PondPad pose="wave" height={150} frogSize={124} radius={22} />
           <Text style={[styles.heroTitle, { color: theme.text }]}>{t('welcome.title')}</Text>
           <Text style={[styles.lead, { color: theme.textSecondary }]}>{t('welcome.lead')}</Text>
           <View style={{ marginTop: 22 }}>
@@ -501,7 +500,6 @@ function createStyles() {
   return StyleSheet.create({
     root: { flex: 1 },
     welcome: { flexGrow: 1, paddingHorizontal: 26, paddingTop: 40, paddingBottom: 18 },
-    frog: { width: 116, height: 116, borderRadius: 58, overflow: 'hidden', alignSelf: 'center', alignItems: 'center' },
     heroTitle: { fontFamily: font.display, fontSize: 29, lineHeight: 34, textAlign: 'center', marginTop: 20 },
     lead: { ...type.body, fontSize: 14.5, lineHeight: 21, textAlign: 'center', marginTop: 8 },
     promise: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 9 },

@@ -206,7 +206,11 @@ export default function ActivityLogPondScreen({ navigation }) {
         windowSize={7}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
-          <EmptyState text={t(filter === 'all' ? 'activityLog.empty' : 'activity.emptyFilter')} />
+          <EmptyState
+            size="compact"
+            title={t(filter === 'all' ? 'emptyT.activity' : 'activity.emptyFilter')}
+            text={t(filter === 'all' ? 'empty.activity' : 'empty.filterSub')}
+          />
         }
       />
     );

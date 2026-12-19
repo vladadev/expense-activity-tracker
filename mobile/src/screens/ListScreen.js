@@ -545,7 +545,12 @@ export default function ListScreen({ navigation, route }) {
           {root.open.length > 0 && <View style={styles.card}>{rows(root.open, root.id)}</View>}
           {hintUnder === root.id && <CarryHint onClose={dismissCarryHint} />}
           {nothingOpen && parts.length === 0 && loaded && (
-            <EmptyState compact text={t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')} />
+            <EmptyState
+              size="compact"
+              pose={summary.done > 0 ? 'cheer' : 'list'}
+              title={t(summary.done > 0 ? 'emptyT.allBought' : scope === 'todo' ? 'emptyT.todoHere' : 'emptyT.listHere')}
+              text={t(summary.done > 0 ? 'lists.allBoughtHere' : scope === 'todo' ? 'lists.emptyTodoHere' : 'lists.emptyHere')}
+            />
           )}
 
           {parts.map((section) => {

@@ -15,7 +15,7 @@ import Screen from '../components/Screen';
 import AddButton from '../components/buttons/AddButton';
 import StaleNotice from '../components/StaleNotice';
 import LoadFailed from '../components/LoadFailed';
-import EmptyState from '../components/EmptyState';
+import EmptyState, { COMPACT_ACTION } from '../components/EmptyState';
 import FinancesSkeleton from '../components/FinancesSkeleton';
 import { useDeferredSkeleton } from '../components/Skeleton';
 import { useToast } from '../components/Toast';
@@ -44,6 +44,7 @@ const FILTERS = [
 const EMPTY = { income: 0, expenses: 0, netSavings: 0 };
 // What an empty month says under each filter.
 const EMPTY_KIND = { expense: 'empty.monthExpenses', income: 'empty.monthIncome', savings: 'empty.monthSavings' };
+const EMPTY_TEXT = { expense: 'empty.monthExpensesSub', income: 'empty.monthIncomeSub', savings: 'empty.monthSavingsSub' };
 
 // Money, "now", as the redesign has it: the month in one card, the jars in one
 // row, then the list at once — spending, income and savings in one stream.
@@ -221,7 +222,7 @@ export default function MoneyFeedScreen({ navigation }) {
 
   const header = nothingYet ? (
     <View style={styles.startCard}>
-      <EmptyState text={t('empty.moneyStart')}>
+      <EmptyState pose="wave" title={t('emptyT.moneyStart')} text={t('empty.moneyStart')}>
         <AddButton label={t('money.addIncome')} icon="arrowDown" onPress={() => navigation.navigate('IncomeForm')} />
         <AddButton label={t('money.addExpense')} filled accessibilityLabel={t('nav.addExpense')} onPress={() => navigation.navigate('ExpenseForm', { date: today })} />
       </EmptyState>
@@ -395,9 +396,19 @@ export default function MoneyFeedScreen({ navigation }) {
             ListHeaderComponent={header}
             ListEmptyComponent={
               nothingYet ? null : searchOpen && query.trim() ? (
-                <Text style={styles.empty}>{t('finance.noMatches')}</Text>
+                <EmptyState
+                  size="compact"
+                  pose="search"
+                  title={t('emptyT.search', { query: query.trim() })}
+                  text={t('empty.search')}
+                  action={<AddButton label={t('empty.clearSearch')} icon={null} onPress={() => setQuery('')} style={COMPACT_ACTION} />}
+                />
               ) : (
-                <EmptyState compact text={t(EMPTY_KIND[kind] || 'money.monthEmpty')} />
+                <EmptyState
+                  size="compact"
+                  title={t(EMPTY_KIND[kind] || 'money.monthEmpty')}
+                  text={t(EMPTY_TEXT[kind] || 'empty.monthAll')}
+                />
               )
             }
             ListFooterComponent={sections.length > 0 ? <Text style={styles.hint}>{t('expenseStats.hint')}</Text> : null}
@@ -508,7 +519,6 @@ function createStyles(theme) {
     dayHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingTop: space.md - 2, paddingBottom: 6, paddingHorizontal: 2 },
     dayLabel: { ...type.label, color: theme.textSecondary },
     dayTotal: { fontFamily: font.displayMedium, fontSize: 12, color: theme.textSecondary, ...tabular },
-    empty: { ...type.secondary, color: theme.textSecondary, textAlign: 'center', paddingVertical: space.lg },
     startCard: {
       marginTop: space.md,
       backgroundColor: theme.surface,

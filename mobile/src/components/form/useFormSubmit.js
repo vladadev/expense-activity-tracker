@@ -14,7 +14,7 @@ import { useSettings } from '../../context/SettingsContext';
 // The third ending — a real error, with a response behind it — keeps the form
 // open with its values intact and offers the retry on the toast, because the
 // thing to do about "the server said no" is almost always "try that again".
-export default function useFormSubmit({ run, success, navigation, errorMessage }) {
+export default function useFormSubmit({ run, success, navigation, errorMessage, celebrate = false }) {
   const [submitting, setSubmitting] = useState(false);
   const toast = useToast();
   const { t } = useSettings();
@@ -34,7 +34,8 @@ export default function useFormSubmit({ run, success, navigation, errorMessage }
     setSubmitting(true);
     try {
       await run();
-      toast.success(success);
+      if (celebrate) toast.celebrate(success);
+      else toast.success(success);
       navigation.goBack();
     } catch (err) {
       if (err.queued) {
@@ -46,7 +47,7 @@ export default function useFormSubmit({ run, success, navigation, errorMessage }
     } finally {
       if (alive.current) setSubmitting(false);
     }
-  }, [run, success, errorMessage, navigation, submitting, toast, t]);
+  }, [run, success, errorMessage, navigation, submitting, toast, t, celebrate]);
 
   self.current = submit;
 

@@ -221,6 +221,20 @@ export function palette(night) {
       tongue: '#A05259',
       ground: '#02100C',
       pad: '#E8D9A8',
+      // The poses' own parts.
+      rim: '#6E4A10',
+      ink: '#1E1408',
+      blush: '#D97A6A',
+      paper: '#ECE7D6',
+      paperInk: '#8FA49C',
+      check: '#3DBE9B',
+      lensRim: '#55665F',
+      lensGlass: 'rgba(210,245,235,0.22)',
+      zz: '#8FB3A6',
+      qmark: '#E9B949',
+      drop: '#7FC4E0',
+      dropEdge: '#2F7FA0',
+      wave: '#3DBE9B',
     };
   }
   return {
@@ -245,5 +259,18 @@ export function palette(night) {
     tongue: '#D97C84',
     ground: '#063029',
     pad: '#FFF1C4',
+    rim: '#9A6A14',
+    ink: '#1E1408',
+    blush: '#F2907F',
+    paper: '#FFFDF4',
+    paperInk: '#9FB4AC',
+    check: '#0E7C66',
+    lensRim: '#2C3A35',
+    lensGlass: 'rgba(210,245,235,0.32)',
+    zz: '#7FA99A',
+    qmark: '#D9A21F',
+    drop: '#8FD3EE',
+    dropEdge: '#2F7FA0',
+    wave: '#2FA383',
   };
 }

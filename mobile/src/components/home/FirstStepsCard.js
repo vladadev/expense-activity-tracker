@@ -3,7 +3,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSettings } from '../../context/SettingsContext';
 import { useTheme } from '../../context/ThemeContext';
-import Frog from '../pond/Frog';
+import { PondPad } from '../EmptyState';
 import { space, radius, type, HIT } from '../../theme/scale';
 
 // In place of the month card while a household is new to the person looking:
@@ -26,7 +26,7 @@ export default function FirstStepsCard({ variant, done, householdName, onStep, o
       <View style={styles.card}>
         <View style={styles.head}>
           <View style={styles.frog}>
-            <Frog size={50} still style={{ marginTop: 4 }} />
+            <PondPad pose="wave" height={48} frogSize={50} radius={12} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title} numberOfLines={2}>
@@ -104,14 +104,7 @@ function createStyles(theme) {
       elevation: theme.isDark ? 0 : 6,
     },
     head: { flexDirection: 'row', alignItems: 'center', gap: space.sm + 4 },
-    frog: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      overflow: 'hidden',
-      alignItems: 'center',
-      backgroundColor: theme.isDark ? 'rgba(61,190,155,0.14)' : '#E3F1EC',
-    },
+    frog: { width: 56, height: 48 },
     title: { ...type.section, fontSize: 17, lineHeight: 22, color: theme.text },
     count: { ...type.secondary, fontSize: 12, color: theme.textSecondary, marginTop: 1 },
     hide: { minHeight: HIT, justifyContent: 'center', paddingLeft: space.sm },

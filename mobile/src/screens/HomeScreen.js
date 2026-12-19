@@ -23,6 +23,7 @@ import NotificationBell from '../components/NotificationBell';
 import ProfileButton from '../components/ProfileButton';
 import Money from '../components/AmountText';
 import LoadFailed from '../components/LoadFailed';
+import EmptyState, { PondPad } from '../components/EmptyState';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import FirstStepsCard from '../components/home/FirstStepsCard';
@@ -67,6 +68,10 @@ function greetingKey(hour) {
   return 'home.greetEvening';
 }
 
+
+// Households whose last first step went in during this session: they get the
+// cheering row until the app is opened again.
+const CELEBRATED = new Set();
 export default function HomeScreen({ navigation }) {
   const { t, formatPlain, currency: preferredCurrency } = useSettings();
   const { theme } = useTheme();
@@ -112,7 +117,7 @@ export default function HomeScreen({ navigation }) {
         const stored = await AsyncStorage.getItem(stepsKey);
         const decision = decideFirstSteps({ stored, joinedAt: active.joinedAt, memberCount: active.memberCount });
         if (decision.store) AsyncStorage.setItem(stepsKey, decision.store).catch(() => {});
-        if (!decision.show) return setSteps(null);
+        if (!decision.show) return setSteps(CELEBRATED.has(stepsKey) ? { celebrate: true, done: { income: true, expense: true } } : null);
         const since = await cachedGet('/expenses', { params: { from: stepsSince(active.joinedAt) } });
         const done = stepsDone({
           variant: decision.variant,
@@ -122,8 +127,12 @@ export default function HomeScreen({ navigation }) {
           expenses: since.data.expenses || [],
         });
         if (done.all) {
+          // The last step just went in: say so once, with the frog cheering,
+          // for the rest of this session. Stored as done, so the next time
+          // the app opens it is the plain month card again.
           AsyncStorage.setItem(stepsKey, 'done').catch(() => {});
-          return setSteps(null);
+          CELEBRATED.add(stepsKey);
+          return setSteps({ variant: decision.variant, done, celebrate: true });
         }
         setSteps({ variant: decision.variant, done });
       } catch (e) {
@@ -135,6 +144,7 @@ export default function HomeScreen({ navigation }) {
 
   function hideSteps() {
     setSteps(null);
+    if (stepsKey) CELEBRATED.delete(stepsKey);
     if (stepsKey) AsyncStorage.setItem(stepsKey, 'done').catch(() => {});
   }
 
@@ -339,10 +349,27 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
+          {loaded && steps?.celebrate && (
+            <View style={styles.inviteRow}>
+              <View style={[styles.inviteMain, { paddingLeft: space.sm }]}>
+                <View style={{ width: 56, height: 48 }}>
+                  <PondPad pose="cheer" height={48} frogSize={50} radius={12} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.inviteText}>{t('firstSteps.allDone')}</Text>
+                  <Text style={styles.sublabel} numberOfLines={1}>{t('firstSteps.allDoneSub')}</Text>
+                </View>
+              </View>
+              <Pressable onPress={hideSteps} hitSlop={8} style={styles.inviteClose} accessibilityRole="button" accessibilityLabel={t('firstSteps.hide')}>
+                <Ionicons name="close" size={18} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+          )}
+
           {/* Income and the first expense are in, so the month card is back:
               what is left of the steps is one quiet row, not a card that
               keeps the figures hidden. */}
-          {loaded && steps && steps.variant === 'creator' && steps.done.income && steps.done.expense && !steps.done.invite && (
+          {loaded && steps && !steps.celebrate && steps.variant === 'creator' && steps.done.income && steps.done.expense && !steps.done.invite && (
             <View style={styles.inviteRow}>
               <Pressable onPress={() => openStep('invite')} style={styles.inviteMain} accessibilityRole="button">
                 <View style={styles.inviteBadge}>
@@ -372,15 +399,15 @@ export default function HomeScreen({ navigation }) {
           ) : today.length === 0 ? (
             // The line under the greeting already says the day is empty, so
             // this says what to do about it.
-            <Pressable
+            // The same row as every other empty part, but without its frog:
+            // Home's frog is already in the pond above, and one is enough.
+            <EmptyState
+              size="row"
+              frog={false}
+              text={t('emptyRow.today')}
+              link={t('emptyRow.addPlan')}
               onPress={() => navigation.navigate('EventForm', { date: todayKey })}
-              style={({ pressed }) => [styles.card, styles.todayEmpty, pressed && { opacity: 0.75 }]}
-              accessibilityRole="button"
-            >
-              <Text style={[styles.sublabel, { flex: 1 }]}>
-                {t('empty.today')} <Text style={styles.link}>›</Text>
-              </Text>
-            </Pressable>
+            />
           ) : (
             <View style={styles.list}>
               {today.slice(0, 3).map((e, i) => (
@@ -488,7 +515,6 @@ function createStyles(theme) {
     },
     tomorrowText: { ...type.secondary, flex: 1, color: theme.text },
     addRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.sm },
-    todayEmpty: { paddingVertical: space.md },
     inviteRow: {
       flexDirection: 'row',
       alignItems: 'center',
