@@ -312,8 +312,43 @@ detail; this is the queue.
    guided expense, card ticks and steps aside, Money start card after
    deleting both, list made from the bar with its item); everything entered
    was deleted again. Not checked: the day theme.
-8. **The mascot** beyond Home.
+8. **One empty state everywhere, and the mascot beyond Home** — drawn 19
+   December 2026, waiting for his pick. He found the empty day in the
+   calendar below the fold on his phone and unlike the Money start card, and
+   asked for one component, better than the current one, visible without
+   scrolling on every screen. Canvas row "Prazan ekran · …" / "Žaba · …":
+   - Three directions for the component: **A · Lokvanj** (the frog on a lily
+     pad in a lit patch of water, title, one line, at most one action;
+     recommended), B · Proviruje (the frog peeks over the card's edge),
+     C · Listić (receipt family: perforation, frog as a stamp).
+   - A comes in three sizes and two states: full (a screen with nothing on it
+     yet, its zero headers not drawn), compact (92 high, the rest of the
+     screen exists), row (56, inside a card that already has a title), no
+     results (search, filter) and not loaded (never the same as empty).
+   - Rules: the title says the state and the line says what goes here; an
+     action only when the screen does not already show it (when it is in the
+     card, the floating button hides while empty); always in the first
+     screen, where the first row would be; loading shows skeletons, failure
+     shows "Nije učitano".
+   - Calendar: the month stays open, so an empty day is said by the day card
+     itself (sleeping frog, "Danas · miran dan · ni plana ni troška") with
+     "Trošak" and "Plan" right under it; 86 high instead of 64 + 150.
+   - All 15 empty places are drawn on "Prazan ekran · svuda".
+   - The frog gets seven poses of one drawing — sit, wave, cheer, holding a
+     list, asleep, magnifier, puzzled — changing only arms, eyes, mouth and
+     one prop. Optimised: no pictures and no animation library (OTA, no new
+     build); still on empty screens (no blink timers); a simplified frog
+     under 48 px (about 40% fewer shapes); motion only once and only when
+     something starts or ends (cheer hops once, wave waves twice), transform
+     and opacity on the native driver, skipped when the phone has reduced
+     motion on; a unique gradient id per frog (Android collides them).
+   - Outside empty screens: waving on the welcome screen and the first-steps
+     card, cheering in the first-expense message and when all three steps
+     are done.
 9. **A name** to replace "Pond".
+10. **The loading animation**, redesigned in the new look or removed — he
+    asked on 19 December 2026 for this to come after everything above, with
+    the name.
 
 On him, not design: the Google Play account (25 USD), 12 testers, GitHub
 Pages for the privacy policy.
