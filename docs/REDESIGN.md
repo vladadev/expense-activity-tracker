@@ -345,6 +345,30 @@ detail; this is the queue.
    - Outside empty screens: waving on the welcome screen and the first-steps
      card, cheering in the first-expense message and when all three steps
      are done.
+   - **His pick, 19 December 2026: A · Lokvanj for full empty screens; the
+     small sizes take B's peek.** Compact cards and rows get the frog looking
+     over the card's top edge — head above, hands resting on the edge, body
+     "behind" the card — at the right end, over the action; text runs the full
+     width. Compact: card 64 + frog 39 above = 103 (was 92); row: 50 + 29 = 79;
+     the calendar's empty day card 64 + 26 = 90. One frog per screen: when a
+     day has no plans and no expenses, only the first row gets it.
+   - **A face per pose, and every pose moves** (he asked for both): calm sit
+     (closed smile, blinks), happy wave (open grin, blush, arm waves twice,
+     head tilts), delighted cheer (eyes ^ ^, laughing, hop, confetti), focused
+     list (lids lowered, eyes down to the slip, tongue out while it ticks,
+     then looks up), asleep (lids with lashes, mouth opening and closing with
+     each breath, z's rising, head drooping), curious search (one eye wide,
+     the other squinting, mouth "o", lens sweeping, eyes following), puzzled
+     (inner lids lowered, wavy mouth, head rocking, eyes darting, a sweat
+     drop sliding). The see-through brows that blurred into the background
+     over closed eyes are gone: feeling is carried by lids, mouth and cheeks,
+     and every line is a solid colour. In the app the motion runs the way the
+     Home frog's does — parts in their own layers, transforms and opacity
+     only, on the native driver — starts when the empty place appears,
+     repeats calmly while it is on screen, stops when the screen is left or
+     the app goes to the background, and stays still with reduced motion on.
+     Cheering plays once per event. Canvas: "Žaba · sedam poza",
+     "Prazan ekran · velika i male".
 9. **A name** to replace "Pond".
 10. **The loading animation**, redesigned in the new look or removed — he
     asked on 19 December 2026 for this to come after everything above, with
