@@ -1030,8 +1030,8 @@ feel like the calendar, not like a different app.
       move to the real app: carrying an item (reorder, or into a section).
 - [x] **From the gear**: settings, the household, the activity log (built 15 December, queue item 3).
 - [x] **Reached from anywhere**: notifications (built 14 December, queue item 4).
-- [ ] **Before the app**: the login screen, which is the first thing anyone
-      ever sees and is currently the last thing on this list.
+- [x] **Before the app**: the login screen, which is the first thing anyone
+      ever sees. Built 17 December 2026 as Login C (welcome, then a sheet).
 
 **Settled, 4 October 2026: no pond on these.** The horizon stays on the four
 tab roots and nowhere else. A tab is a place you switch to, arrive at and look
@@ -1117,21 +1117,20 @@ seen, not yet decided, his call:
   picking another day (Android dropped the corner radius when the fill was
   added to a view that had none). The circle is now redrawn when it changes;
   checked on the emulator, update `01a26402`.
-- Neither form says which day it is adding to. Adding from the calendar for
-  6 December gives no sign of the date anywhere on the form, and the canvas
-  does not draw one either.
+- ~~Neither form says which day it is adding to.~~ Resolved below.
 - ~~"76% less than last month" compares nine days of December with the whole
   of November.~~ Fixed 10 December (update `01a26177`): a month or year still
   running is set against the one before up to the same day, and the sentence
   says so — "58% više nego od 1. do 10. novembra". A finished period still
   compares with the whole one before. The shorter month stops at its last day
   (31 March against 1–28 February). `comparableRange` in `utils/money.js`.
-- A list's card counts its subfolders ("54 stavke · 51 kupljeno") and the list
+- ~~A list's card counts its subfolders~~ ("54 stavke · 51 kupljeno") and the list
   itself does not ("39 od 41 kupljeno"). Folded into the Lists rethink
   (11 December): with subfolders as sections inside the list, the home row
   and the list header count the same items by construction.
-- Settings is still in the old style; it is on the list above. (The
-  Personal/Together switch went with the receipt form, 10 December.)
+- ~~Settings is still in the old style.~~ Built 16 December 2026 as Settings C,
+  the member card. (The Personal/Together switch went with the receipt form,
+  10 December.)
 - ~~Neither form says which day it is adding to.~~ The two forms were the
   expense form and the plan form, both opened from a chosen day. The expense
   form prints its day at the top of the receipt (10 December); the plan form
