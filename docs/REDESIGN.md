@@ -424,6 +424,26 @@ detail; this is the queue.
 10. **The loading animation**, redesigned in the new look or removed — he
     asked on 19 December 2026 for this to come after everything above, with
     the name.
+    - **Drawn 21 December 2026** (canvas rows "Učitavanje · …", below the
+      empty-state row). Today a cold start of Pond shows three screens in
+      three colours: the green Android splash (`app.config.js`), a blank navy
+      `#0C447C` while the font loads (`App.js`), then the blue-and-rose "Duo"
+      mark and name for about 2.6 s (`DuoSplash`). None of it is the pond.
+      The small spinner (`DuoLoader`) re-renders through React every frame
+      (`useClock` sets state per animation frame) exactly while the app is
+      busiest.
+    - Three directions: **A · Izron** (the frog surfaces onto its pad and
+      waves, ~1.8 s), **B · Tri skoka** (the frog hops in over two small pads,
+      ~2 s), **C · Kap i list** (a drop falls on still water, rings, a lily
+      leaf with a notch opens — the app's mark — and the name, ~1.2 s).
+      Recommended: C — shortest, becomes one mark used for the icon, the tab
+      bar leaf and the loader, and the Android splash can show the same leaf
+      on the same dark green so there is no colour jump. The frog already
+      greets on Home and the welcome screen.
+    - The small loader becomes that leaf turning (native driver), 64 / 18 /
+      16 px; skeletons for screens stay as they are. The font and intro
+      deadlines (2.5 s, 6 s) stay in every direction.
+    - The name in the drafts is still "Duo Tracker"; item 9 replaces it.
 
 On him, not design: the Google Play account (25 USD), 12 testers, GitHub
 Pages for the privacy policy.
