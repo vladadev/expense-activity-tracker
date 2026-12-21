@@ -1,10 +1,12 @@
 import { useMemo, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import Svg, { Rect, Ellipse, Defs, RadialGradient, LinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../context/ThemeContext';
 import PoseFrog, { PeekFrog } from './pond/PoseFrog';
 import { fullGeometry, peekGeometry } from './pond/frogPoses';
 import { Glyph } from './category/CategoryTile';
+import useFrogClock from './pond/useFrogClock';
+import { ringPhase } from './pondMotion';
 import { space, font, type } from '../theme/scale';
 
 // An empty place that teaches: a title that says the state, one sentence that
@@ -27,9 +29,41 @@ let padSeq = 0;
 
 const PEEK_W = { compact: 100, row: 74 };
 
+// The water moves too, the way it does around the pad on Home: three rings
+// leave the pad one after another and fade, and the pad rides the surface with
+// the frog on it. One clock for the rings and one for the bob, both on the
+// native driver and both stopped with the frog's (blur, background, motion off).
+const RING_MS = 5200;
+const BOB_MS = 4300;
+
+function PadRing({ clock, offset, w, h, top, colour }) {
+  const life = clock.interpolate(ringPhase(offset));
+  return (
+    <Animated.View
+      testID="pad-ring"
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top,
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+        opacity: life.interpolate({ inputRange: [0, 0.12, 1], outputRange: [0, 0.5, 0] }),
+        transform: [{ scale: life.interpolate({ inputRange: [0, 1], outputRange: [0.62, 1.55] }) }],
+      }}
+    >
+      <Svg width={w} height={h}>
+        <Ellipse cx={w / 2} cy={h / 2} rx={w / 2 - 1} ry={h / 2 - 1} fill="none" stroke={colour} strokeWidth={1.3} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 export function PondPad({ height = 118, frogSize = 109, pose = 'sit', still = false, radius = 16 }) {
   const { theme } = useTheme();
   const id = useRef(`pad${(padSeq += 1)}`).current;
+  const rings = useFrogClock(RING_MS, { still });
+  const bobT = useFrogClock(BOB_MS, { still });
   const f = frogSize / 1.24;
   const pw = f * 1.18;
   const ph = f * 0.2;
@@ -37,34 +71,46 @@ export function PondPad({ height = 118, frogSize = 109, pose = 'sit', still = fa
   const g = fullGeometry(frogSize);
   const top = padY - 2 - g.Y(188);
   const water = theme.isDark ? '61,190,155' : '47,163,131';
+  const ringW = pw * 1.25;
+  const ringH = ph * 1.9;
+  const bob = bobT.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -1.4, 0, 1.1, 0] });
   return (
     // The water is cut to its rounded corners; the frog is not, so its z's
     // and confetti can rise past the top of the water.
     <View style={{ height }}>
       <View style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
-      <Svg width="100%" height={height}>
-        <Defs>
-          <RadialGradient id={`${id}w`} cx="50%" cy="100%" rx="62%" ry="95%" fx="50%" fy="100%">
-            <Stop offset="0" stopColor={`rgb(${water})`} stopOpacity={theme.isDark ? 0.26 : 0.2} />
-            <Stop offset="0.55" stopColor={`rgb(${water})`} stopOpacity={0.07} />
-            <Stop offset="0.8" stopColor={`rgb(${water})`} stopOpacity={0.02} />
-            <Stop offset="1" stopColor={`rgb(${water})`} stopOpacity={0} />
-          </RadialGradient>
-          <LinearGradient id={`${id}p`} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={theme.isDark ? '#3E8A62' : '#5FAF84'} />
-            <Stop offset="1" stopColor={theme.isDark ? '#24553D' : '#3B8462'} />
-          </LinearGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height={height} fill={`url(#${id}w)`} />
-        <Ellipse cx="50%" cy={height - f * 0.04 - f * 0.18} rx={pw * 0.85} ry={f * 0.18} fill="none" stroke={`rgb(${water})`} strokeOpacity={0.22} />
-        <Ellipse cx="50%" cy={height - f * 0.09 - f * 0.125} rx={pw * 0.625} ry={f * 0.125} fill="none" stroke={`rgb(${water})`} strokeOpacity={0.3} />
-        <Ellipse cx="50%" cy={padY} rx={pw / 2} ry={ph / 2} fill={`url(#${id}p)`} />
-        <Ellipse cx="50%" cy={padY - 1} rx={pw / 2 - 3} ry={ph / 2 - 2} fill="none" stroke="#FFFFFF" strokeOpacity={0.12} />
-      </Svg>
+        <Svg width="100%" height={height}>
+          <Defs>
+            <RadialGradient id={`${id}w`} cx="50%" cy="100%" rx="62%" ry="95%" fx="50%" fy="100%">
+              <Stop offset="0" stopColor={`rgb(${water})`} stopOpacity={theme.isDark ? 0.26 : 0.2} />
+              <Stop offset="0.55" stopColor={`rgb(${water})`} stopOpacity={0.07} />
+              <Stop offset="0.8" stopColor={`rgb(${water})`} stopOpacity={0.02} />
+              <Stop offset="1" stopColor={`rgb(${water})`} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height={height} fill={`url(#${id}w)`} />
+          {/* The shadow the pad casts stays put while the pad rides above it. */}
+          <Ellipse cx="50%" cy={padY + 3} rx={pw / 2 + 2} ry={ph / 2 + 1} fill="#000000" fillOpacity={theme.isDark ? 0.22 : 0.1} />
+        </Svg>
+        {[0, 1 / 3, 2 / 3].map((o) => (
+          <PadRing key={o} clock={rings} offset={o} w={ringW} h={ringH} top={padY - ringH / 2} colour={`rgb(${water})`} />
+        ))}
       </View>
-      <View style={{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }}>
-        <PoseFrog pose={pose} size={frogSize} still={still} />
-      </View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: bob }] }]}>
+        <Svg width="100%" height={height} style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id={`${id}p`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={theme.isDark ? '#3E8A62' : '#5FAF84'} />
+              <Stop offset="1" stopColor={theme.isDark ? '#24553D' : '#3B8462'} />
+            </LinearGradient>
+          </Defs>
+          <Ellipse cx="50%" cy={padY} rx={pw / 2} ry={ph / 2} fill={`url(#${id}p)`} />
+          <Ellipse cx="50%" cy={padY - 1} rx={pw / 2 - 3} ry={ph / 2 - 2} fill="none" stroke="#FFFFFF" strokeOpacity={0.12} />
+        </Svg>
+        <View style={{ position: 'absolute', left: 0, right: 0, top, alignItems: 'center' }}>
+          <PoseFrog pose={pose} size={frogSize} still={still} />
+        </View>
+      </Animated.View>
     </View>
   );
 }

@@ -7,6 +7,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '../context/ThemeContext';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import { notifyError, notifySuccess } from '../utils/haptics';
+import { IS_DESIGN } from '../theme/variant';
+import ToastPond from './ToastPond';
 
 // Every action the user takes gets an answer.
 //
@@ -39,6 +41,7 @@ export function ToastProvider({ children }) {
   const anim = useRef(new Animated.Value(0)).current;
   const countdown = useRef(new Animated.Value(1)).current;
   const hideTimer = useRef(null);
+  const lifeMs = useRef(0);
 
   const dismiss = useCallback(() => {
     clearTimeout(hideTimer.current);
@@ -57,6 +60,7 @@ export function ToastProvider({ children }) {
       if (next.kind === 'error') notifyError();
       else if (next.kind === 'success') notifySuccess();
       const life = next.life || DURATION[next.kind] || DURATION.success;
+      lifeMs.current = life;
       anim.setValue(0);
       countdown.setValue(1);
       Animated.spring(anim, { toValue: 1, useNativeDriver: true, friction: 9, tension: 70 }).start();
@@ -70,6 +74,29 @@ export function ToastProvider({ children }) {
     },
     [anim, countdown, dismiss]
   );
+
+  // A finger on the toast holds its timer; letting go without throwing it
+  // gives back the time that was left.
+  const pause = useCallback(() => {
+    clearTimeout(hideTimer.current);
+    countdown.stopAnimation();
+  }, [countdown]);
+
+  const resume = useCallback(() => {
+    countdown.stopAnimation((v) => {
+      const left = Math.max(400, v * lifeMs.current);
+      Animated.timing(countdown, { toValue: 0, duration: left, easing: Easing.linear, useNativeDriver: true }).start();
+      clearTimeout(hideTimer.current);
+      hideTimer.current = setTimeout(dismiss, left);
+    });
+  }, [countdown, dismiss]);
+
+  // Thrown away: it has already left the screen under the finger.
+  const remove = useCallback(() => {
+    clearTimeout(hideTimer.current);
+    anim.setValue(0);
+    setToast(null);
+  }, [anim]);
 
   const showing = useRef(false);
   showing.current = toast != null;
@@ -107,7 +134,19 @@ export function ToastProvider({ children }) {
     <ToastContext.Provider value={api}>
       <ToastVisibleContext.Provider value={toast != null}>
         {children}
-        <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} lift={lift} />
+        {IS_DESIGN ? (
+          <ToastPond
+            toast={toast}
+            anim={anim}
+            countdown={countdown}
+            onDismiss={dismiss}
+            onPause={pause}
+            onResume={resume}
+            onRemove={remove}
+          />
+        ) : (
+          <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} lift={lift} />
+        )}
       </ToastVisibleContext.Provider>
     </ToastContext.Provider>
   );

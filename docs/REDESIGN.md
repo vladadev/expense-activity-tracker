@@ -397,6 +397,29 @@ detail; this is the queue.
      - Not checked: "Nije učitano" (needs a failed read), the welcome screen
        (needs signing out), the "Sve je spremno" row (needs a new household
        finishing its steps), and whether the motion is smooth on his phone.
+   - **Follow-up, 21 December 2026 (OTA 01a29646).** He confirmed the day
+     theme and the poses on his phone, and asked for two things:
+     - The lily pad under the full-size frog stood still and its rings did
+       not move. Now the pad rides the water with the frog on it (4.3 s bob)
+       and three rings leave it one after another and fade (5.2 s), the way
+       the pad on Home does. Its shadow stays put. Both run on the frog's
+       clock rules: stopped on blur, in the background and with reduced
+       motion. `PondPad` in `EmptyState.js`, `ringPhase` in `pondMotion.js`.
+     - The toast's draining bar ran past the card's rounded corners. In the
+       redesign the toast is now `ToastPond.js`: the bar sits inside the card
+       and is cut by its corners; an icon in a tinted circle, semibold text,
+       the action as a small pill and ✕ always at the right. It can be thrown
+       off left, right or up (`swipeOutcome`), and its timer waits while a
+       finger holds it.
+     - **Moved to the top** of the screen, under the status bar — our call,
+       he asked for a better place if there is one. At the bottom it covered
+       Sačuvaj, the floating Trošak/Prihod and the Lists quick-add bar for up
+       to five seconds, exactly when the next action is due; at the top it
+       also never has to dodge the keyboard. The pending banner no longer
+       lifts for it in the redesign. The real app keeps the old toast.
+     - Checked on the emulator in Test #2 / Test domacinstvo: rings move,
+       toast at the top, thrown right and pushed up. Not checked: the day
+       theme of the new toast, and an undo toast.
 9. **A name** to replace "Pond".
 10. **The loading animation**, redesigned in the new look or removed — he
     asked on 19 December 2026 for this to come after everything above, with
