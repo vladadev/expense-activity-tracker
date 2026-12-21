@@ -444,6 +444,26 @@ detail; this is the queue.
       16 px; skeletons for screens stay as they are. The font and intro
       deadlines (2.5 s, 6 s) stay in every direction.
     - The name in the drafts is still "Duo Tracker"; item 9 replaces it.
+    - **21 December, his answer:** the leaf loader is approved; A and B are
+      rejected ("užas"); C is the direction but must be far more finished and
+      realistic — moving water, the night mirrored in it, a lily pad of a
+      different quality. **C, second version** drawn the same day (boards
+      "Učitavanje · C · …"): a night sky with twinkling stars, a moon with
+      halo, craters and thin drifting cloud; far hills and a pine shore;
+      mist over the water. The water mirrors all of it — shore, moon and the
+      name — and the reflection wobbles; a moon glade of flickering streaks,
+      faint crests drifting, denser toward the horizon. The drop accelerates
+      and stretches while its reflection rises to meet it; a crown of nine
+      droplets, a jet and a falling bead; six perspective rings, lit edge and
+      dark edge. The pad surfaces dark and wet, opens with a turn and a small
+      overshoot, then bobs; a second pad follows. Reeds sway at the edges,
+      a few fireflies. Drop to name ≈ 2 s in the app.
+    - How it would be built (board "lokvanj i slojevi"): SVG layers moved by
+      the native driver only; the wobbling reflection, done on the canvas by
+      a browser filter that react-native-svg lacks, becomes thin horizontal
+      strips of the reflection sliding at their own pace. The Android still
+      image before the app becomes the scene's first frame — the one part
+      that needs a new APK; the rest goes by OTA.
 
 On him, not design: the Google Play account (25 USD), 12 testers, GitHub
 Pages for the privacy policy.
