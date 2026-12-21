@@ -19,6 +19,8 @@ import { HouseholdProvider } from './src/context/HouseholdContext';
 import { PersonColorsProvider } from './src/context/PersonColorsContext';
 import { initErrorReporting, reportError } from './src/utils/errorReporting';
 import DuoSplash from './src/components/duo/DuoSplash';
+import PondIntro, { INTRO_BG } from './src/components/intro/PondIntro';
+import { IS_DESIGN } from './src/theme/variant';
 import useAppUpdates from './src/utils/useAppUpdates';
 
 // Started before the tree renders so a crash during startup is still caught.
@@ -35,9 +37,10 @@ const FONT_DEADLINE_MS = 2500;
 // callback firing — if it ever does not, this hands over anyway.
 const INTRO_DEADLINE_MS = 6000;
 
-function ThemedStatusBar() {
+function ThemedStatusBar({ intro = false }) {
   const { theme } = useTheme();
-  return <StatusBar style={theme.statusBarStyle} />;
+  // While the night pond is on top, light icons whatever the theme.
+  return <StatusBar style={intro ? 'light' : theme.statusBarStyle} />;
 }
 
 export default function App() {
@@ -90,6 +93,23 @@ export default function App() {
     if (fontError) reportError(fontError, { stage: 'font-load' });
   }, [fontError]);
 
+  // The redesign: the pond plays on top while the app loads underneath, so
+  // the hand-over is a fade straight into a ready screen. The scene needs no
+  // font until the name appears, so it starts at once.
+  if (IS_DESIGN) {
+    return (
+      <SafeAreaProvider>
+        <View style={{ flex: 1, backgroundColor: INTRO_BG }}>
+          {fontSettled ? <AppTree intro={!introDone} /> : null}
+          {!introDone ? (
+            <PondIntro onFinish={() => setIntroDone(true)} fontFamily={fontsLoaded ? 'Outfit_600SemiBold' : undefined} />
+          ) : null}
+          {!fontSettled ? <StatusBar style="light" /> : null}
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   if (!introDone && !fontSettled) {
     return (
       <SafeAreaProvider>
@@ -119,29 +139,35 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      {/* The outer boundary catches what the per-tab ones cannot: a provider
-          or the navigator itself throwing. Without it such an error unmounts
-          everything and the app vanishes off the screen. */}
-      <ErrorBoundary name="app">
-        {/* AuthProvider must wrap Theme/Settings — both personalize their
-            storage per logged-in account, so they need to know who's logged in. */}
-        <AuthProvider>
-          <ThemeProvider>
-            <SettingsProvider>
-              {/* Households before colours: a member's colour is their place in
-                  the household being looked at, so the colours have to know
-                  which one that is. Both sit inside AuthProvider, since both
-                  belong to the signed-in account and must go on sign out. */}
-              <HouseholdProvider>
-                <PersonColorsProvider>
-                  <RootNavigator />
-                </PersonColorsProvider>
-              </HouseholdProvider>
-              <ThemedStatusBar />
-            </SettingsProvider>
-          </ThemeProvider>
-        </AuthProvider>
-      </ErrorBoundary>
+      <AppTree />
     </SafeAreaProvider>
+  );
+}
+
+// The outer boundary catches what the per-tab ones cannot: a provider or the
+// navigator itself throwing. Without it such an error unmounts everything and
+// the app vanishes off the screen.
+function AppTree({ intro = false }) {
+  return (
+    <ErrorBoundary name="app">
+      {/* AuthProvider must wrap Theme/Settings — both personalize their
+          storage per logged-in account, so they need to know who's logged in. */}
+      <AuthProvider>
+        <ThemeProvider>
+          <SettingsProvider>
+            {/* Households before colours: a member's colour is their place in
+                the household being looked at, so the colours have to know
+                which one that is. Both sit inside AuthProvider, since both
+                belong to the signed-in account and must go on sign out. */}
+            <HouseholdProvider>
+              <PersonColorsProvider>
+                <RootNavigator />
+              </PersonColorsProvider>
+            </HouseholdProvider>
+            <ThemedStatusBar intro={intro} />
+          </SettingsProvider>
+        </ThemeProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

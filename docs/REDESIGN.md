@@ -464,6 +464,24 @@ detail; this is the queue.
       strips of the reflection sliding at their own pace. The Android still
       image before the app becomes the scene's first frame — the one part
       that needs a new APK; the rest goes by OTA.
+    - **Built 21 December 2026 (OTA 01a29675).** `src/components/intro/`:
+      `pondIntroScene.js` (geometry and timeline, pure and tested) and
+      `PondIntro.js`. One story clock (3.4 s) plus two loops, all on the
+      native driver; dots and streaks are plain Views, SVG only for
+      gradients and curves (each SVG is a bitmap on Android). The reflection
+      is 18 strips of the mirrored shore plus 8 for the name, each sliding on
+      its own phase. In `App.js` (design only) the pond plays **on top of
+      the app, which loads underneath**, and fades out at 2.45 s into a
+      ready screen; status bar stays light while it shows; the 6 s ceiling
+      still applies. Motion turned off: the finished scene, 0.9 s, then the
+      app. `LeafLoader` replaces the duo spinner everywhere in Pond through
+      `DuoLoader`; the real app keeps the old one.
+      Checked on the emulator: drop, splash, rings, both pads, name and its
+      reflection, the fade into Home. Not checked: motion turned off, the
+      loader in its real places (retry, list actions), and smoothness on a
+      phone. Before the scene, Android still shows the flat #07382F for the
+      time it takes to load the app (about 2 s on the emulator); making that
+      the pond's first frame needs a new APK.
 
 On him, not design: the Google Play account (25 USD), 12 testers, GitHub
 Pages for the privacy policy.

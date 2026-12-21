@@ -6,10 +6,17 @@
 import React from 'react';
 import Svg, { Path, G } from 'react-native-svg';
 import { BLUE, ROSE, D_BLUE, D_ROSE, useClock } from './duoAnimation';
+import { IS_DESIGN } from '../../theme/variant';
+import LeafLoader from './LeafLoader';
 
 const LOOP = 1.5; // sekunde po jednom krugu
 
-export default function DuoLoader({ size = 48, swing = false, speed = 1 }) {
+// The redesign waits with the turning lily pad; the real app keeps the duo mark.
+export default function DuoLoader(props) {
+  return IS_DESIGN ? <LeafLoader size={props.size ?? 48} /> : <DuoSpinner {...props} />;
+}
+
+function DuoSpinner({ size = 48, swing = false, speed = 1 }) {
   const T = useClock(LOOP / speed, true);
   const phase = (T % (LOOP / speed)) / (LOOP / speed);
 
