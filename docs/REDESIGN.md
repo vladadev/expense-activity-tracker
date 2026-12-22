@@ -1181,26 +1181,30 @@ water. The pond is the place you come back to, not the wallpaper.
       the icon: "Pond Keep (test)". Canvas board "Ikonica · Pond Keep".
       Takes a new Pond APK (EAS profile `design`); the real app keeps its
       icon until the switch.
-- [ ] **Home as realistic as the opening, frog included** (asked 22 December:
-      "brutalno realisticno, kao na ucitavanju"). Drawn on the canvas, not
-      built: boards "Početna · realistično · noć", "… · dan" and "Žaba ·
-      realistično", in a row at y 38200.
-      - Scene: the opening's pond behind Home — ranges with snow, a pine
-        bank, mist, water that mirrors all of it and ripples, the moon's
-        (sun's) glinting path, the C leaves with veins and beads, slow
-        rings round the perch pad, reeds; fireflies by night, a dragonfly
-        by day. The month card and every figure stay off the scene.
-      - Frog: redrawn from anatomy instead of the mascot — front view, wide
-        head, domed gold eyes with a horizontal pupil and half-lowered
-        lids, eardrums, folded banded thighs, webbed feet, pale throat,
-        textured wet skin. Breathes, throat pulses, blinks.
-      - Build note: the skin texture is a noise filter that react-native-svg
-        cannot draw on the phone, so the frog would ship as pre-rendered
-        image layers (body, lids, throat) moved by the native driver.
-        Not checked on a device yet.
-      - Open: the seven cartoon poses (empty states, onboarding, avatar)
-        either move to this style or stay cartoon on purpose — two
-        different frogs in one app would read as a mistake.
+- [x] **Home's pond as realistic as the opening — the frog unchanged**
+      (asked 22 December). He rejected a redrawn realistic frog outright
+      ("ni slucajno nemoj da si mi zamenio zabu") — it was deleted from the
+      canvas and must not come back; the frog and its poses stay as they are.
+      Built (OTA 01a29ddd), only the surroundings:
+      - day is a blue sky with drifting clouds and snow on the summits;
+        night is the opening's green-black sky with twinkling stars and
+        fireflies by the reeds;
+      - mountains are ridges of summits that run into each other
+        (`ridge`, `snowCaps` in `pond/pondWaterScene.js`), not triangles;
+      - the water is a gradient that mirrors the shore and the ranges in 12
+        strips sliding on their own phases, with the light's path breaking
+        up under the sun or moon, crests drifting, mist on the far edge;
+      - the three cartoon wave bands are gone; the reeds' feet sink into
+        darker near water instead;
+      - pads are the opening's lily leaves (veins, spots, beads), squashed
+        into the same boxes, so the frog sits exactly where it did;
+      - by day the far shore is hazed and a soft shade sits behind the
+        greeting, so "Danas nema ništa u planu" stays readable over it.
+      New layers are in `pond/PondWater.js`; all motion is two
+      `useFrogClock` clocks (stops off-screen, in the background, and with
+      reduce motion). Checked on the emulator by night and by day; not yet
+      checked on his phone for smoothness. Boards "Početna · realistično ·
+      noć / dan (napravljeno)".
 
 ## Not design, and on him
 

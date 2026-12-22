@@ -32,13 +32,13 @@ describe('app.config.js', () => {
   it('makes the design build when APP_VARIANT says design', () => {
     const c = configFor('design');
     expect(c.extra.variant).toBe('design');
-    expect(c.name).toBe('Pond (test)');
+    expect(c.name).toBe('Pond Keep (test)');
   });
 
   it('makes the real app when APP_VARIANT is unset', () => {
     const c = configFor(undefined);
     expect(c.extra.variant).toBe('production');
-    expect(c.name).not.toBe('Pond (test)');
+    expect(c.name).not.toBe('Pond Keep (test)');
   });
 
   it('makes the real app for any other value, rather than guessing', () => {
