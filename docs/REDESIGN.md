@@ -1151,8 +1151,26 @@ water. The pond is the place you come back to, not the wallpaper.
       mode, arms up for a moment worth marking. They wait for the screens they
       belong to, which do not exist yet.
 
-- [ ] **A name.** Pond is a working title he accepted quickly and wants to
+- [~] **A name.** Pond is a working title he accepted quickly and wants to
       better. Nothing is published under it and nothing depends on it.
+      **22 December 2026: "Pond Keep" for now; may change again before the
+      Play Store.** Wanted: English only, one short memorable word if
+      possible (he liked "Pondly" most, like Duolingo). Research notes:
+      plain "Pond" is taken on the App Store (a screen-time app and another
+      "Pond"); "Duo Tracker" no longer fits since a household can be more
+      than two; no app named Pond Keep or Pondly in either store; "PONDLY"
+      has a pending US trademark application in class 1 (chemicals, likely
+      pond care, Blue Harvest Brands) and pondly.com / pondly.app are
+      registered — a lawyer's look before spending on marketing. Serbian
+      names (Lokvanj, Skupa…) rejected.
+      Done (OTA 01a29d9a): the opening scene says Pond Keep (`APP_NAME` in
+      `PondIntro.js`, the one place). Nothing else in Pond showed the name.
+      Still to do, at the big switch, with one new APK: the name under the
+      icon, a lily-pad icon, the Android identifier (today
+      `com.vladimir.expenseactivitytracker`; permanent once on the Play
+      Store — he has not decided whether to change it), `MAIL_FROM` on
+      Render, PRIVACY.md and PLAY_STORE.md. The canvas drawings of the
+      opening still show "Duo Tracker".
 
 ## Not design, and on him
 

@@ -22,6 +22,9 @@ import {
 //
 // Colours are fixed: this plays before the theme is known, and it is night.
 
+// A working name: it may change again before the store, so it lives in one place.
+export const APP_NAME = 'Pond Keep';
+
 export const INTRO_BG = '#07382F'; // the colour of Android's still screen before it
 
 const styles = StyleSheet.create({
@@ -486,7 +489,7 @@ function Name({ story, fontFamily }) {
   const sc = story.interpolate(keyed([[T.nameStart, 1.06], [T.nameDone, 1]]));
   return (
     <Animated.View style={[styles.name, { opacity, transform: [{ translateY: y }, { scale: sc }] }]}>
-      <Text style={[styles.nameText, fontFamily ? { fontFamily } : styles.nameFallback]}>Duo Tracker</Text>
+      <Text style={[styles.nameText, fontFamily ? { fontFamily } : styles.nameFallback]}>{APP_NAME}</Text>
     </Animated.View>
   );
 }
@@ -501,7 +504,7 @@ function NameReflection({ strips, clock, story, fontFamily }) {
           <Animated.View style={{ transform: [{ translateX: clock.interpolate(sineRange(st.phase, st.amp * 0.55)) }] }}>
             <View style={{ position: 'absolute', top: -st.top, left: 0, width: W, height: H }}>
               <View style={[styles.name, { top: 2 * HZ - 318 - 2, transform: [{ scaleY: -1 }] }]}>
-                <Text style={[styles.nameText, fontFamily ? { fontFamily } : styles.nameFallback]}>Duo Tracker</Text>
+                <Text style={[styles.nameText, fontFamily ? { fontFamily } : styles.nameFallback]}>{APP_NAME}</Text>
               </View>
             </View>
           </Animated.View>

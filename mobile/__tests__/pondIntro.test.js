@@ -22,6 +22,9 @@ describe('the opening', () => {
     const onFinish = jest.fn();
     const tree = mount(<PondIntro onFinish={onFinish} />);
     expect(tree.toJSON()).toBeTruthy();
+    // The working name, in the scene and in its reflection.
+    const names = tree.root.findAll((n) => n.type === 'Text' && n.props.children === 'Pond Keep');
+    expect(names.length).toBeGreaterThanOrEqual(2);
     await act(async () => {
       for (let i = 0; i < 6; i += 1) await Promise.resolve();
       jest.advanceTimersByTime(4000);

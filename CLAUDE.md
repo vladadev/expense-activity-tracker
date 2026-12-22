@@ -30,7 +30,7 @@ household of two and is being taken to the Google Play Store, possibly paid.
     `PRIVACY.md`, `BACKUP.md`, `ERROR_REPORTING.md`.
 - GitHub: https://github.com/vladadev/expense-activity-tracker (branch `main`).
 
-## The redesign ("Pond", a working name)
+## The redesign ("Pond"; the app's working name is now "Pond Keep")
 
 The redesign is built on `main` but shipped privately: a second Android app,
 **Pond (test)** (`com.vladimir.expenseactivitytracker.design`), installed beside
