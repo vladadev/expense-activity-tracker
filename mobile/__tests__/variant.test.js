@@ -41,6 +41,21 @@ describe('app.config.js', () => {
     expect(c.name).not.toBe('Pond Keep (test)');
   });
 
+  it('makes the real app Pond Keep, with the lily-pad icon, on its own package', () => {
+    const c = configFor(undefined);
+    expect(c.name).toBe('Pond Keep');
+    expect(c.icon).toBe('./assets/pond/icon.png');
+    expect(c.android.adaptiveIcon.foregroundImage).toBe('./assets/pond/android-icon-foreground.png');
+    // The same package as the app on both phones, so the new build installs
+    // over it: same login, same settings, nothing to move.
+    expect(c.android.package).toBe('com.vladimir.expenseactivitytracker');
+    // The real app keeps push: its google-services.json matches its package.
+    expect(c.android.googleServicesFile).toBe('./google-services.json');
+    const notif = c.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-notifications');
+    expect(notif[1].icon).toBe('./assets/pond/android-icon-monochrome.png');
+    expect(c.splash.backgroundColor).toBe('#07382F');
+  });
+
   it('makes the real app for any other value, rather than guessing', () => {
     for (const value of ['', 'Design', 'DESIGN', 'preview', 'true']) {
       expect(configFor(value).extra.variant).toBe('production');

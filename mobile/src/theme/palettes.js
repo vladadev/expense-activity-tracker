@@ -1,7 +1,6 @@
 // Each palette is a flat set of color tokens used across every screen.
 // Add a new theme by adding an entry here — nothing else needs to change
 // structurally since screens only ever reference these token names.
-import { IS_DESIGN } from './variant';
 
 export const PALETTES = {
   light: {
@@ -119,7 +118,18 @@ export const PALETTES = {
   },
 };
 
-// The design build starts on the pond by day. Starting it on the old blue
-// meant anyone installing Pond (test) fresh saw the redesign in the colours it
-// is replacing, with neither Day nor Night marked in Settings.
-export const DEFAULT_THEME = IS_DESIGN ? 'pondLight' : 'light';
+// A new install starts on the pond by day. Starting on the old blue showed the
+// redesign in the colours it replaced, with neither Day nor Night marked in
+// Settings.
+export const DEFAULT_THEME = 'pondLight';
+
+// What a stored choice means now. The app in daily use saved one of the old
+// themes, and the redesign has only day and night: an old palette under the
+// new screens is a mismatched app, so each old choice becomes the nearer of
+// the two — any dark one is night, the light one is day.
+export function resolveTheme(stored) {
+  if (stored === 'pondLight' || stored === 'pondDark') return stored;
+  const old = stored ? PALETTES[stored] : null;
+  if (!old) return DEFAULT_THEME;
+  return old.isDark ? 'pondDark' : 'pondLight';
+}

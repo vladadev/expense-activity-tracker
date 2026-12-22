@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Animated, Easing } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PALETTES, DEFAULT_THEME } from '../theme/palettes';
+import { PALETTES, DEFAULT_THEME, resolveTheme } from '../theme/palettes';
 import { motion } from '../theme/scale';
 import { useAuth } from './AuthContext';
 
@@ -69,7 +69,8 @@ export function ThemeProvider({ children }) {
       }
       const stored = await AsyncStorage.getItem(storageKey);
       if (!cancelled) {
-        const name = stored && PALETTES[stored] ? stored : DEFAULT_THEME;
+        // An old theme saved by the app before the redesign becomes day or night.
+        const name = resolveTheme(stored);
         setThemeNameState(name);
         settle(name);
         setLoaded(true);

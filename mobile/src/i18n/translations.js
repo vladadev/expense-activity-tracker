@@ -5,7 +5,7 @@
 // CategoriesContext / Manage Categories screen), so they display as-is.
 export const translations = {
   en: {
-    'app.title': 'Duo Tracker',
+    'app.title': 'Pond Keep',
 
     'login.subtitle': 'Log in to continue',
     'login.email': 'Email',
@@ -868,7 +868,7 @@ export const translations = {
     'toast.householdLeft': 'You left the household',
   },
   sr: {
-    'app.title': 'Duo Tracker',
+    'app.title': 'Pond Keep',
 
     'login.subtitle': 'Prijavite se da nastavite',
     'login.email': 'Email',

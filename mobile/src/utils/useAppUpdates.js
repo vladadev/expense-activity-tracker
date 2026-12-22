@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import * as Updates from 'expo-updates';
-import { IS_DESIGN } from '../theme/variant';
+import { IS_TEST_BUILD } from '../theme/variant';
 
 // Getting a published update onto the phone.
 //
@@ -38,7 +38,10 @@ export default function useAppUpdates() {
         if (!found.isAvailable || cancelled) return;
         await Updates.fetchUpdateAsync();
         if (cancelled) return;
-        if (IS_DESIGN) await Updates.reloadAsync();
+        // The test build restarts at once, to try a change straight away. The
+        // real app never restarts under someone mid-entry: the update is
+        // applied the next time it is opened.
+        if (IS_TEST_BUILD) await Updates.reloadAsync();
       } catch (err) {
         // No connection, or the update server is unreachable. The bundle in
         // hand is a working app; this is not worth telling anyone about.

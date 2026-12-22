@@ -27,8 +27,8 @@ import { execFileSync } from 'child_process';
 import { readFileSync, rmSync, existsSync } from 'fs';
 
 const CHANNELS = {
-  design: { variant: 'design', name: 'Pond (test)' },
-  preview: { variant: 'production', name: 'Duo Tracker' },
+  design: { variant: 'design', name: 'Pond Keep (test)' },
+  preview: { variant: 'production', name: 'Pond Keep' },
 };
 
 const [channel, ...rest] = process.argv.slice(2);

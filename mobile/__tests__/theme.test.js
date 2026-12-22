@@ -162,3 +162,29 @@ describe('scale', () => {
     expect(motion.waveCalm).toBeGreaterThan(motion.waveFar);
   });
 });
+
+// The real app has stored one of the old themes on both phones. The redesign
+// has only day and night, and an old palette under the new screens would be a
+// mismatched app. Every old choice becomes the nearest of the two.
+describe('resolveTheme', () => {
+  const { resolveTheme } = require('../src/theme/palettes');
+
+  it('keeps the two pond themes as they are', () => {
+    expect(resolveTheme('pondLight')).toBe('pondLight');
+    expect(resolveTheme('pondDark')).toBe('pondDark');
+  });
+
+  it('turns every old dark theme into night and the old light theme into day', () => {
+    expect(resolveTheme('light')).toBe('pondLight');
+    for (const old of ['darkBlue', 'darkGray', 'darkBlack']) expect(resolveTheme(old)).toBe('pondDark');
+  });
+
+  it('falls back to the default for nothing stored or a name it does not know', () => {
+    expect(resolveTheme(null)).toBe(DEFAULT_THEME);
+    expect(resolveTheme('neon')).toBe(DEFAULT_THEME);
+  });
+
+  it('starts a new install by day', () => {
+    expect(DEFAULT_THEME).toBe('pondLight');
+  });
+});
