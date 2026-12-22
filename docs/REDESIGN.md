@@ -1181,6 +1181,26 @@ water. The pond is the place you come back to, not the wallpaper.
       the icon: "Pond Keep (test)". Canvas board "Ikonica · Pond Keep".
       Takes a new Pond APK (EAS profile `design`); the real app keeps its
       icon until the switch.
+- [ ] **Home as realistic as the opening, frog included** (asked 22 December:
+      "brutalno realisticno, kao na ucitavanju"). Drawn on the canvas, not
+      built: boards "Početna · realistično · noć", "… · dan" and "Žaba ·
+      realistično", in a row at y 38200.
+      - Scene: the opening's pond behind Home — ranges with snow, a pine
+        bank, mist, water that mirrors all of it and ripples, the moon's
+        (sun's) glinting path, the C leaves with veins and beads, slow
+        rings round the perch pad, reeds; fireflies by night, a dragonfly
+        by day. The month card and every figure stay off the scene.
+      - Frog: redrawn from anatomy instead of the mascot — front view, wide
+        head, domed gold eyes with a horizontal pupil and half-lowered
+        lids, eardrums, folded banded thighs, webbed feet, pale throat,
+        textured wet skin. Breathes, throat pulses, blinks.
+      - Build note: the skin texture is a noise filter that react-native-svg
+        cannot draw on the phone, so the frog would ship as pre-rendered
+        image layers (body, lids, throat) moved by the native driver.
+        Not checked on a device yet.
+      - Open: the seven cartoon poses (empty states, onboarding, avatar)
+        either move to this style or stay cartoon on purpose — two
+        different frogs in one app would read as a mistake.
 
 ## Not design, and on him
 
