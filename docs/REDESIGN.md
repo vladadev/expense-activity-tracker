@@ -1171,6 +1171,16 @@ water. The pond is the place you come back to, not the wallpaper.
       Store — he has not decided whether to change it), `MAIL_FROM` on
       Render, PRIVACY.md and PLAY_STORE.md. The canvas drawings of the
       opening still show "Duo Tracker".
+      **Icon, 22 December:** he chose the lily pad over the frog ("simple
+      and good enough for now"). Same leaf as the opening and the loader,
+      simplified to read at 24 px; dark water behind; the leaf sits inside
+      the adaptive-icon safe circle so no launcher shape cuts it. Files in
+      `mobile/assets/pond/` (icon, adaptive foreground/background,
+      monochrome for themed icons, splash leaf); `app.config.js` uses them
+      for the design build only, also as the notification icon. Label under
+      the icon: "Pond Keep (test)". Canvas board "Ikonica · Pond Keep".
+      Takes a new Pond APK (EAS profile `design`); the real app keeps its
+      icon until the switch.
 
 ## Not design, and on him
 
