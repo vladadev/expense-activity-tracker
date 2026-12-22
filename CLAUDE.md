@@ -30,20 +30,26 @@ household of two and is being taken to the Google Play Store, possibly paid.
     `PRIVACY.md`, `BACKUP.md`, `ERROR_REPORTING.md`.
 - GitHub: https://github.com/vladadev/expense-activity-tracker (branch `main`).
 
-## The redesign ("Pond"; the app's working name is now "Pond Keep")
+## The redesign ("Pond"; the app is now called "Pond Keep")
 
-The redesign is built on `main` but shipped privately: a second Android app,
-**Pond (test)** (`com.vladimir.expenseactivitytracker.design`), installed beside
-the real one and listening to the EAS channel **`design`**. The real app listens
-to `preview` and is used by both people in the household — the redesign must
-not reach it until it is finished and moved across in one go. New look is
-gated in code by `IS_DESIGN` so `main` stays shippable.
+Since **1.3.0 (22 December 2026) the redesign is the real app**: Pond Keep
+(`com.vladimir.expenseactivitytracker`, EAS channel **`preview`**), used by
+both people in the household. Fixes to it go out with
+`cd mobile && npm run ota:preview -- "what changed"` — that reaches both
+phones, so try a change in the test build first.
 
-Publish redesign work only with:
+The test build, **Pond Keep (test)** (`…expenseactivitytracker.design`,
+channel **`design`**), installs beside it for trying things:
 
 ```
 cd mobile && npm run ota:design -- "what changed"
 ```
+
+The test build installed before 1.3.0 is on runtime 1.2.0 and no longer
+receives updates; it needs a new design build (`eas build --profile design`)
+before it can be used again. `IS_DESIGN` is now always true; the old screens
+behind `!IS_DESIGN` are dead and to be removed in their own change.
+`IS_TEST_BUILD` tells the two builds apart.
 
 The design canvas, "Pond — design system and screens", is a claude.ai artifact:
 https://claude.ai/artifact/FZPPbbmEo6aRk3ub8v7CgQ

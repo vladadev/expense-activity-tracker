@@ -18,23 +18,47 @@ Last updated: 12 December 2026
 
 ## How it ships
 
-Everything here goes to the **design** channel, into the separate `Pond (test)`
-app, and nowhere else. Her phone keeps the app it has until the whole thing is
-finished and moved across in one go.
+**Moved across on 22 December 2026, in 1.3.0.** The redesign is the real app,
+Pond Keep, on the `preview` channel both phones listen to; it arrived as one
+new APK installed over the old app (same package, same signing key: the login
+and settings stay). Version 1.3.0 means no update published since reaches the
+old 1.2.0 installs, so nothing changed on a phone until the APK was installed.
+
+The APK: EAS build `db1ebeea` (preview profile, commit 9216e02). Walked on the
+emulator before handing over, in "Test domacinstvo", every test entry deleted
+after: install, name and icon in the launcher, opening scene into the welcome
+screen, sign-in, Home day and night, an expense, an income with decimals, a
+plan with its reminder switching on by itself and kept on reopening, a jar
+deposit, Analysis, the calendar and its list, a list quick-add with a price,
+checking off and deleting bought, Settings showing 1.3.0, a cold start keeping
+login and theme. Not testable there: installing over the old 1.2.0 app (Expo
+no longer keeps that APK; same package and key is the standard update path —
+his phone goes first, hers after), and push notifications with a tap that
+opens the item (the emulator does not register for push).
+
+A fix to the app in use:
 
 ```bash
-cd mobile && APP_VARIANT=design npm run ota:export
-```
-```bash
-cd mobile && APP_VARIANT=design npm run ota:maps
-```
-```bash
-cd mobile && APP_VARIANT=design npx eas-cli update --branch design --input-dir dist --skip-bundler --message "what changed"
+cd mobile && npm run ota:preview -- "what changed"
 ```
 
-The new look is also gated in code by `IS_DESIGN`, so `main` stays shippable at
-every moment and an urgent fix to the real app cannot carry half a redesign
-with it.
+Trying something first, in the test build beside it:
+
+```bash
+cd mobile && npm run ota:design -- "what changed"
+```
+
+The test build needs a fresh `eas build --profile design` first: the one
+installed is on 1.2.0 and gets no 1.3.0 updates.
+
+What moving across changed in code: `IS_DESIGN` is always true;
+`IS_TEST_BUILD` marks the test build, which alone restarts on an update (the
+real app applies one the next time it is opened, never under someone typing);
+old stored themes (`light`, `darkBlue`…) resolve to day or night
+(`resolveTheme`); the real app is named Pond Keep with the lily-pad icon and
+notification icon. Left for later: removing the dead `!IS_DESIGN` screens; the
+lily pad on the system's first frame (needs `expo-splash-screen`, a native
+module, not risked in the switch); the Android identifier before Play.
 
 ---
 
@@ -1165,8 +1189,8 @@ water. The pond is the place you come back to, not the wallpaper.
       names (Lokvanj, Skupa…) rejected.
       Done (OTA 01a29d9a): the opening scene says Pond Keep (`APP_NAME` in
       `PondIntro.js`, the one place). Nothing else in Pond showed the name.
-      Still to do, at the big switch, with one new APK: the name under the
-      icon, a lily-pad icon, the Android identifier (today
+      Done at the switch (1.3.0): the name under the icon and the lily-pad
+      icon. Still to do: the Android identifier (today
       `com.vladimir.expenseactivitytracker`; permanent once on the Play
       Store — he has not decided whether to change it), `MAIL_FROM` on
       Render, PRIVACY.md and PLAY_STORE.md. The canvas drawings of the
