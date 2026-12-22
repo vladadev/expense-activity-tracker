@@ -16,7 +16,7 @@ import { monthByPerson } from '../utils/monthByPerson';
 import PondScene from '../components/pond/PondScene';
 import { ON_WATER, ON_WATER_HALO, useStatusBarOnWater } from '../components/pond/onWater';
 import Frog from '../components/pond/Frog';
-import { SCENE, LEAF_VIEWBOX } from '../components/pond/geometry';
+import { homePondLayout } from '../components/pond/pondWaterScene';
 import { FOOT_LINE } from '../components/pond/frogShapes';
 import HouseholdChip from '../components/HouseholdChip';
 import NotificationBell from '../components/NotificationBell';
@@ -209,12 +209,9 @@ export default function HomeScreen({ navigation }) {
 
   const showSkeleton = useDeferredSkeleton(!loaded);
   const sceneHeight = Math.round(width * SCENE_RATIO * 1.75);
-  // The lily pad the frog sits on, in the scene's own coordinates, so the
-  // reserved slot can be put on it rather than near it.
-  const perch = useMemo(() => {
-    const height = (SCENE.perchW * LEAF_VIEWBOX.height) / LEAF_VIEWBOX.width;
-    return { height, top: sceneHeight * (SCENE.perchY + SCENE.drop) - height / 2 };
-  }, [sceneHeight]);
+  // The lily pad the frog sits on, from the same layout the pond draws it
+  // with, so the frog cannot end up beside its pad.
+  const perch = useMemo(() => homePondLayout(width, sceneHeight).perch, [width, sceneHeight]);
   const remaining = earned - spent;
   const ratio = earned > 0 ? Math.min(1, spent / earned) : 0;
   // Under the total: whoever is looking, then the others. Empty in a household
@@ -232,14 +229,16 @@ export default function HomeScreen({ navigation }) {
             Its feet were at a third of the pad's depth before, which put it on
             the back rim — and the box was aimed at the pad rather than the
             foot line, which lifted it further still. */}
-        <Frog
-          size={FROG_SIZE}
-          style={{
-            position: 'absolute',
-            left: width * SCENE.perchX - FROG_SIZE / 2,
-            top: perch.top + perch.height * 0.62 - FROG_SIZE * FOOT_LINE,
-          }}
-        />
+        {perch && (
+          <Frog
+            size={FROG_SIZE}
+            style={{
+              position: 'absolute',
+              left: perch.cx - FROG_SIZE / 2,
+              top: perch.cy - perch.h / 2 + perch.h * 0.62 - FROG_SIZE * FOOT_LINE,
+            }}
+          />
+        )}
       </PondScene>
 
       <ScrollView

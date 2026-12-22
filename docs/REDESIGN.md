@@ -1205,6 +1205,31 @@ water. The pond is the place you come back to, not the wallpaper.
       reduce motion). Checked on the emulator by night and by day; not yet
       checked on his phone for smoothness. Boards "Početna · realistično ·
       noć / dan (napravljeno)".
+- [x] **Home's pond made identical to the board, and a real pad under the
+      frog** (asked 22 December: "drvece iza zabe je previse vidljivo… napravi
+      da bude 100% identicno… Lokvanj na kojem stoji zaba je sada mali
+      previse"). The first realistic Home approximated the board and drifted:
+      a tall band of pines, small mountains, other reeds, an 86-point pad the
+      frog covered. Now the app draws the board's own shapes:
+      - `pond/homePondArt.js` is generated from the board's generator
+        (`gen21.py`, script `export_home_art.py` in the canvas scratch
+        folder): the two ranges and snow, the low pine shore, reeds with
+        cattails, stars, the light's path, crests, pads, fireflies, in board
+        units (390 × 330, water at 176). Change the board, regenerate — do
+        not hand-edit, or the two drift apart again;
+      - `homePondLayout(width, height)` in `pond/pondWaterScene.js` scales it
+        to the phone and gives HomeScreen the perch, so the frog stays on
+        its pad; the old approximations (`ridge`, `snowCaps`, `skyStars`…)
+        are gone;
+      - the pad under the frog is the board's: 120 board units across
+        (about 126 points, was 86), the biggest leaf on the pond, with the
+        board's three rings; the frog itself is unchanged in drawing and size;
+      - sun and moon sit where the board has them, smaller, and go behind the
+        mountains in the crossing; the light's path moves with them;
+      - the one deliberate difference: a soft shade behind the greeting for
+        readability, full by day, a third of it by night.
+      OTA 01a29f5b. Checked on the emulator by night and by day; not checked:
+      smoothness on his phone and the day/night crossing itself.
 
 ## Not design, and on him
 

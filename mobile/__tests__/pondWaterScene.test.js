@@ -1,101 +1,62 @@
-import { skyStars, gladeStreaks, waterCrests, fireflySpots } from '../src/components/pond/pondWaterScene';
+import { homePondLayout, LEAF_FILL } from '../src/components/pond/pondWaterScene';
 
-describe('the realistic pond behind Home', () => {
-  test('stars stay in the sky and keep clear of the moon', () => {
-    const moon = { x: 226, y: 60, r: 34 };
-    const stars = skyStars(390, 150, moon, 7);
-    expect(stars.length).toBeGreaterThanOrEqual(40);
-    for (const s of stars) {
-      expect(s.x).toBeGreaterThanOrEqual(0);
-      expect(s.x).toBeLessThanOrEqual(390);
-      expect(s.y).toBeGreaterThanOrEqual(0);
-      expect(s.y).toBeLessThanOrEqual(150);
-      expect(Math.hypot(s.x - moon.x, s.y - moon.y)).toBeGreaterThanOrEqual(moon.r);
-      expect([0, 1, 2]).toContain(s.group);
-      expect(s.o).toBeGreaterThan(0);
-      expect(s.o).toBeLessThanOrEqual(1);
+// The pond behind Home is the canvas board's pond, scaled to the phone. The
+// board is 390 by 330 with the water starting at 176.
+describe('the pond behind Home, as the canvas draws it', () => {
+  const W = 411;
+  const H = 331;
+  const L = homePondLayout(W, H);
+  const sx = W / 390;
+  const sy = H / 330;
+
+  test('the water starts where the board has it', () => {
+    expect(L.waterY).toBeCloseTo(176 * sy, 5);
+  });
+
+  test("the frog's pad is the board's pad: same place, same size", () => {
+    expect(L.perch.cx).toBeCloseTo(312 * sx, 5);
+    expect(L.perch.cy).toBeCloseTo(222 * sy, 5);
+    // The leaf itself is 120 board units across; its box adds the drawing's margin.
+    expect(L.perch.w * LEAF_FILL).toBeCloseTo(120 * sx, 5);
+    expect(L.perch.h).toBeCloseTo(L.perch.w * 0.34, 5);
+  });
+
+  test('the pad under the frog is the biggest leaf on the pond, and far bigger than it was', () => {
+    for (const pad of L.pads) expect(pad.w).toBeLessThan(L.perch.w);
+    // It was 86 points wide and could hardly be seen under the frog.
+    expect(L.perch.w).toBeGreaterThan(86 * 1.4);
+  });
+
+  test('stars are in the sky and the light on the water is in the water', () => {
+    expect(L.stars.length).toBeGreaterThan(40);
+    for (const s of L.stars) expect(s.y).toBeLessThan(L.waterY);
+    for (const g of L.glade) expect(g.y).toBeGreaterThan(L.waterY);
+    for (const c of L.crests) {
+      expect(c.y).toBeGreaterThan(L.waterY);
+      expect(c.y).toBeLessThan(H);
     }
   });
 
-  test('the same seed gives the same sky, so the stars do not jump between renders', () => {
-    const moon = { x: 200, y: 50, r: 30 };
-    expect(skyStars(390, 150, moon, 3)).toEqual(skyStars(390, 150, moon, 3));
+  test('everything that twinkles or drifts is split across the three clocks', () => {
+    for (const it of [...L.stars, ...L.glade, ...L.crests]) expect([0, 1, 2]).toContain(it.group);
   });
 
-  test('the light path widens and fades towards the viewer', () => {
-    const streaks = gladeStreaks(226, 160, 290);
-    expect(streaks.length).toBeGreaterThanOrEqual(18);
-    for (let i = 1; i < streaks.length; i += 1) {
-      expect(streaks[i].y).toBeGreaterThan(streaks[i - 1].y);
-    }
-    const first = streaks.slice(0, 4);
-    const last = streaks.slice(-4);
-    const avg = (xs, k) => xs.reduce((a, s) => a + s[k], 0) / xs.length;
-    expect(avg(last, 'w')).toBeGreaterThan(avg(first, 'w') * 2);
-    expect(avg(last, 'o')).toBeLessThan(avg(first, 'o'));
-    for (const s of streaks) {
-      expect(s.y).toBeGreaterThanOrEqual(160);
-      expect(s.y).toBeLessThanOrEqual(290);
-      expect(Math.abs(s.x + s.w / 2 - 226)).toBeLessThan(40);
-    }
+  test('the path of light follows the moon by night and the sun by day', () => {
+    // Each streak wanders a little either side of the light, as on the board.
+    const first = L.glade[0];
+    expect(Math.abs(first.x + first.w / 2 - L.light.night.x)).toBeLessThan(3 * sx);
+    expect(L.gladeShift).toBeCloseTo(L.light.day.x - L.light.night.x, 5);
   });
 
-  test('crests crowd together near the far shore, as water does in perspective', () => {
-    const crests = waterCrests(390, 160, 300);
-    expect(crests.length).toBeGreaterThanOrEqual(24);
-    const ys = crests.map((c) => c.y).sort((a, b) => a - b);
-    const gap = (from, to) => (ys[to] - ys[from]) / (to - from);
-    expect(gap(ys.length - 6, ys.length - 1)).toBeGreaterThan(gap(0, 5));
-    for (const c of crests) {
-      expect(c.y).toBeGreaterThanOrEqual(160);
-      expect(c.y).toBeLessThanOrEqual(300);
-      expect(c.w).toBeGreaterThan(0);
-      expect([0, 1, 2]).toContain(c.group);
-    }
+  test('the reflection fills the water down to the bottom of the scene', () => {
+    const last = L.strips[L.strips.length - 1];
+    expect(L.strips[0].top).toBeCloseTo(L.waterY, 5);
+    expect(last.top + last.height).toBeCloseTo(H, 5);
   });
 
-  test('fireflies hang by the reeds, not over the middle of the pond', () => {
-    const flies = fireflySpots(390, 220);
-    expect(flies.length).toBeGreaterThanOrEqual(4);
-    for (const f of flies) {
-      expect(f.x < 390 * 0.22 || f.x > 390 * 0.78).toBe(true);
-      expect(f.y).toBeLessThanOrEqual(220);
-    }
+  test('a scene of no width draws nothing rather than NaN', () => {
+    const empty = homePondLayout(0, 0);
+    expect(empty.stars).toEqual([]);
+    expect(empty.pads).toEqual([]);
   });
-});
-
-describe('mountains drawn as ridges, not triangles', () => {
-  const { ridge, snowCaps } = require('../src/components/pond/pondWaterScene');
-
-  test('a ridge stays between its base and its highest point and closes on the base', () => {
-    const r = ridge(390, 150, 50, 31);
-    expect(r.d.startsWith('M')).toBe(true);
-    expect(r.d.endsWith('Z')).toBe(true);
-    for (const [x, y] of r.points) {
-      expect(y).toBeLessThanOrEqual(150);
-      expect(y).toBeGreaterThanOrEqual(100 - 0.01);
-      expect(x).toBeGreaterThanOrEqual(-10);
-      expect(x).toBeLessThanOrEqual(400);
-    }
-    expect(Math.min(...r.points.map((p) => p[1]))).toBeLessThan(125);
-  });
-
-  test('snow sits only on the summits above the snow line', () => {
-    const r = ridge(390, 150, 50, 31);
-    const caps = snowCaps(r.points, 120);
-    expect(caps.length).toBeGreaterThan(0);
-    const summits = r.points.filter(([, y]) => y < 120);
-    for (const cap of caps) {
-      expect(summits.some(([x, y]) => Math.abs(x - cap.x) < 0.01 && Math.abs(y - cap.y) < 0.01)).toBe(true);
-    }
-    expect(snowCaps(r.points, 0)).toEqual([]);
-  });
-});
-
-test('a ridge has summits and saddles, not one flat plateau', () => {
-  const { ridge } = require('../src/components/pond/pondWaterScene');
-  const ys = ridge(390, 150, 50, 31).points.map((p) => p[1]);
-  const flat = ys.filter((y) => y <= 100.5).length;
-  expect(flat).toBeLessThan(ys.length / 6);
-  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(20);
 });

@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
-import Svg, { Path, Rect, Circle, Ellipse, Defs, LinearGradient, RadialGradient, Stop, G } from 'react-native-svg';
+import Svg, { Path, Circle, Ellipse, Defs, RadialGradient, Stop, G } from 'react-native-svg';
 import { sineRange } from '../intro/pondIntroScene';
 
 // The realistic layers of the pond behind Home, drawn the way the opening is:
@@ -69,40 +69,12 @@ export function SoftBlob({ w, h, color, opacity }) {
   );
 }
 
-// Clouds drift across, slowly, and back. Heaped puffs by day; by night thin
-// streaks that only just catch the moon.
-export function Clouds({ width, top, clock, color, opacity, night }) {
-  const puffs = night
-    ? [
-        { x: 0.22, y: 0.0, w: 220, h: 10 },
-        { x: 0.6, y: 0.25, w: 150, h: 8 },
-      ]
-    : [
-        { x: 0.06, y: 0.0, w: 110, h: 34 },
-        { x: 0.12, y: -0.12, w: 60, h: 34 },
-        { x: 0.7, y: 0.35, w: 96, h: 28 },
-        { x: 0.74, y: 0.24, w: 52, h: 28 },
-        { x: 0.4, y: 0.6, w: 70, h: 18 },
-      ];
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[styles.abs, { width, top, transform: [{ translateX: clock.interpolate(sineRange(0.1, 22)) }] }]}
-    >
-      {puffs.map((p) => (
-        <View key={`${p.x}-${p.y}`} style={{ position: 'absolute', left: width * p.x, top: p.y * 100 }}>
-          <SoftBlob w={p.w} h={p.h} color={color} opacity={opacity} />
-        </View>
-      ))}
-    </Animated.View>
-  );
-}
-
 // The world upside down in the water, cut into thin bands that slide against
 // each other: the phone cannot ripple a picture, but it can move twelve
 // strips of one, and on water that reads the same. `paint` draws the mirrored
 // shore in the scene's own coordinates.
-export function Reflection({ width, waterY, depth, clock, strips, opacity, paint }) {
+// `fade` is how much dimmer the deepest strip is than the first.
+export function Reflection({ width, waterY, depth, clock, strips, opacity, paint, fade = 0.6 }) {
   return strips.map((st) => (
     <View
       key={st.top}
@@ -118,7 +90,7 @@ export function Reflection({ width, waterY, depth, clock, strips, opacity, paint
         >
           <G
             transform={`translate(0 ${2 * waterY}) scale(1 -1)`}
-            opacity={opacity * (1 - (0.6 * (st.top - waterY)) / depth)}
+            opacity={opacity * (1 - (fade * (st.top - waterY)) / depth)}
           >
             {paint}
           </G>
@@ -195,42 +167,6 @@ export function Fireflies({ spots, clock, night }) {
         );
       })}
     </Animated.View>
-  );
-}
-
-// The water itself: lighter at the far shore where it holds the sky, darker
-// towards the viewer.
-export function WaterBody({ width, height, top, colours }) {
-  const id = useId('pw-water');
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <LinearGradient {...{ id }} x1="0" y1={top} x2="0" y2={height} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colours.waterTop} />
-          <Stop offset="0.4" stopColor={colours.waterMid} />
-          <Stop offset="1" stopColor={colours.waterLow} />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y={top} width={width} height={height - top} fill={`url(#${id})`} />
-    </Svg>
-  );
-}
-
-// Where the reeds enter the water it gets deeper and darker, so their feet
-// sink into it instead of standing on top of it.
-export function NearWater({ width, height, top, colour }) {
-  const id = useId('pw-near');
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Defs>
-        <LinearGradient {...{ id }} x1="0" y1={top} x2="0" y2={height} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={colour} stopOpacity="0" />
-          <Stop offset="0.12" stopColor={colour} stopOpacity="0.75" />
-          <Stop offset="1" stopColor={colour} stopOpacity="0.85" />
-        </LinearGradient>
-      </Defs>
-      <Rect x="0" y={top} width={width} height={height - top} fill={`url(#${id})`} />
-    </Svg>
   );
 }
 

@@ -1,124 +1,82 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { View, Animated, Easing, StyleSheet } from 'react-native';
 import Svg, { Path, Rect, Circle, Ellipse, Defs, LinearGradient, RadialGradient, Stop, G, ClipPath } from 'react-native-svg';
-import {
-  SCENE,
-  treeLine,
-  reedStem,
-  reedBlade,
-  reedHead,
-  REEDS_LEFT,
-  REEDS_RIGHT,
-  LEAF_VIEWBOX,
-} from './geometry';
 import { mixHex } from '../../theme/mix';
-import { leafPath, leafVeins, reflectionStrips, sineRange } from '../intro/pondIntroScene';
-import { skyStars, gladeStreaks, waterCrests, fireflySpots, ridge, snowCaps } from './pondWaterScene';
-import { Stars, Clouds, SoftBlob, Reflection, Streaks, Fireflies, WaterBody, NearWater, LeafArt, useLeaf } from './PondWater';
+import { leafPath, leafVeins, sineRange } from '../intro/pondIntroScene';
+import ART from './homePondArt';
+import { homePondLayout } from './pondWaterScene';
+import { Stars, SoftBlob, Reflection, Streaks, Fireflies, LeafArt, useLeaf } from './PondWater';
 import useFrogClock from './useFrogClock';
 import { useTheme, useNightness } from '../../context/ThemeContext';
 
-// The pond behind the top of a screen.
+// The pond behind the top of Home.
 //
-// Sky, a light source, three layers of water at different speeds, a few lily
-// pads, and the light broken across the surface. It fades out before the first
-// figure on the screen below it: the scene is behind the app, never behind a
-// number.
+// It is the canvas board ("Pocetna - realisticno"), drawn from the board's own
+// shapes — homePondArt.js is generated from the board's generator — and
+// scaled to the phone. The version before this drew its own approximation of
+// the board and was visibly a different pond: a tall band of pines in front
+// of small mountains, reeds of another shape, a pad under the frog that the
+// frog covered. Matching by eye drifts; drawing the same numbers does not.
 //
-// The reflection is the part worth getting right. Light on water has no edges
-// and no shape — an early version drew it as a soft-edged wedge and it read as
-// a yellow rectangle. It is a column of separate glints, each narrower than
-// the last, sliding and fading on counts that never line up.
+// The frog is not part of this. HomeScreen puts it on the perch, which comes
+// from the same layout so it cannot drift off the pad.
 
-// Three pads, three leaves. `shape` picks which of the three bodies in
-// geometry.js it is; `tint` shades its fill, because on a real pond no two are
-// the same green either. `lift` is how far it rises on the swell — the one
-// nearest the front rides highest, which is also the only depth cue water has.
-const PADS = [
-  { x: 0.16, y: 0.63, w: 54, delay: 0, opacity: 0.86, notch: -150, seed: 9, lift: 4.5, tilt: 1.6 },
-  // The perch. Its place comes from SCENE so the frog's reserved slot cannot
-  // drift away from the pad it is supposed to be sitting on.
-  {
-    x: SCENE.perchX,
-    y: SCENE.perchY,
-    w: SCENE.perchW,
-    delay: 1400,
-    opacity: 1,
-    notch: -112,
-    seed: 3,
-    lift: 3.5,
-    tilt: 1.1,
-  },
-  { x: 0.38, y: 0.76, w: 68, delay: 600, opacity: 1, notch: -60, seed: 5, lift: 6.5, tilt: 2.2 },
-];
-
-// Day and night as the opening draws them: a blue sky over snow by day, the
-// green-black night of the intro after dark. Every key exists in both, because
-// the scene is always somewhere between them.
+// Day and night as the board draws them. Every key exists in both, because the
+// scene is always somewhere between them.
 const DAY = {
   skyTop: '#2F6E9C',
   skyMid: '#6FA6C6',
   skyLow: '#CFE2E4',
-  halo: '#FFF3C8',
-  glint: '#FFF6D6',
-  waterTop: '#6E9EAE',
+  waterTop: '#5E93A6',
   waterMid: '#2F6672',
   waterLow: '#163F44',
-  crest: '#E8F6F7',
-  cloud: '#FFFFFF',
-  mist: '#FFFFFF',
-  leafHi: '#7FCB9E',
-  leafMid: '#3F9A6C',
-  leafLow: '#1F6B47',
-  leafEdge: '#0C3A27',
-  vein: '#C8EDD5',
-  padRim: '#9AD8B2',
-  sheen: '#FFFFFF',
   mtnFar: '#7E9FB0',
   mtnFarLit: '#A9C2CC',
   mtnMid: '#5D7E86',
-  mtnMidLit: '#7896A0',
   snow: '#F4F8FA',
-  // The far shore by day is hazed blue-green by the air in between, as it is
-  // on a real lake — and that keeps the line of text over it readable.
-  ridgeFar: '#456661',
-  ridgeNear: '#1C2E22',
-  ripple: '#F2FBFF',
-  padShadow: '#08262A',
+  pine: '#1E3B2E',
+  reed: '#1C2E22',
+  reedHead: '#4A3422',
+  glint: '#FFF6D6',
+  crest: '#E8F6F7',
+  mist: '#FFFFFF',
+  ring: '#F2FBFF',
+  waterline: '#E3F1F2',
 };
 
 const NIGHT = {
   skyTop: '#01090A',
   skyMid: '#072822',
   skyLow: '#174D42',
-  halo: '#E9E6CF',
-  glint: '#F2EED8',
   waterTop: '#123F36',
   waterMid: '#0A2B25',
   waterLow: '#03100D',
-  crest: '#BFE3D6',
-  cloud: '#B8CDC4',
-  mist: '#9FC2B6',
-  leafHi: '#5FA77C',
-  leafMid: '#2F7A54',
-  leafLow: '#18513A',
-  leafEdge: '#082A1C',
-  vein: '#A9D9BC',
-  padRim: '#6FB08C',
-  sheen: '#E9E6CF',
   mtnFar: '#123B35',
   mtnFarLit: '#1E5248',
   mtnMid: '#0A2723',
-  mtnMidLit: '#123A33',
   snow: '#9FB9B2',
-  ridgeFar: '#03110E',
-  ridgeNear: '#020907',
-  ripple: '#CFEDE2',
-  padShadow: '#010806',
+  pine: '#03110E',
+  reed: '#020907',
+  reedHead: '#03100D',
+  glint: '#F2EED8',
+  crest: '#BFE3D6',
+  mist: '#9FC2B6',
+  ring: '#CFEDE2',
+  waterline: '#2E6B5C',
 };
 
-// Not a choice between two sets any more: every colour in the pond is somewhere
-// between them, at whatever hour the app currently thinks it is.
+// The board's leaves are the opening's leaves, the same by day and by night.
+const LEAF = {
+  leafHi: '#63B482',
+  leafMid: '#3F8D5D',
+  leafLow: '#2A6A46',
+  leafEdge: '#1B4D33',
+  vein: '#B9EBCB',
+  padRim: '#9EDDB6',
+  sheen: '#F2FFF8',
+};
+const LEAF_DARK = { ...LEAF, leafHi: '#4E9A6B', leafMid: '#33774E', leafLow: '#235A3D', leafEdge: '#163F2B' };
+
 function palette(p) {
   if (p <= 0) return DAY;
   if (p >= 1) return NIGHT;
@@ -127,122 +85,107 @@ function palette(p) {
   return out;
 }
 
+// The few numbers the board sets differently for day and night.
+const between = (day, night, p) => day + (night - day) * p;
+
 const styles = StyleSheet.create({
-  // overflow matters now that the light travels: without it the sun carries on
-  // across the cards below the scene on its way out.
   wrap: { position: 'absolute', left: 0, top: 0, overflow: 'hidden' },
   layer: { position: 'absolute', left: 0, top: 0 },
 });
 
-// The box each light source is drawn in, big enough to hold its halo. Both get
-// the same one so they can be swapped without the geometry changing.
-const ORB_BOX = 200;
-const ORB_C = ORB_BOX / 2;
+const { w: BW, h: BH, horizon: HZ } = ART.view;
+const BOARD = `0 0 ${BW} ${BH}`;
 
-// What the pad does to the water it sits on: a shadow that stays put, and two
-// rings spreading out from under it.
-//
-// The rings are the point. A leaf that bobs on water nobody can see is a leaf
-// bobbing in mid-air — the movement has nothing to be movement against. These
-// are what say there is a surface there, and they are deliberately slower than
-// the bob and out of step with it, so the two never beat together.
-// One ring, leaving the pad and fading out. Lifted wholesale from the leaf in
-// the tab bar, down to the counts, because they are the same pond and anything
-// that behaves differently reads as a different kind of water.
-const RIPPLE_MS = 5200;
-const RIPPLE_STAGGER = 1700;
+// A ring leaving the perch, as on the board: from half the pad's size to more
+// than twice it over six seconds, three of them two seconds apart. Drawn at
+// its largest and scaled down, so the line stays thin rather than being
+// stretched into a smear.
+const RING_MS = 6000;
+const RING_GAP = 2000;
+const RING_MAX = 2.3;
 
-function PadRipple({ delay, colour, w, h }) {
+function PerchRing({ delay, colour, rx, ry }) {
   const t = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
         Animated.delay(delay),
-        Animated.timing(t, { toValue: 1, duration: RIPPLE_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(t, { toValue: 1, duration: RING_MS, easing: Easing.bezier(0.15, 0.6, 0.35, 1), useNativeDriver: true }),
         Animated.timing(t, { toValue: 0, duration: 0, useNativeDriver: true }),
       ])
     );
     loop.start();
     return () => loop.stop();
   }, [t, delay]);
+  const w = rx * 2 * RING_MAX + 4;
+  const h = ry * 2 * RING_MAX + 4;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: -w / 2,
+        top: -h / 2,
+        opacity: t.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.8, 0] }),
+        transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.55 / RING_MAX, 1] }) }],
+      }}
+    >
+      <Svg width={w} height={h}>
+        <Ellipse cx={w / 2} cy={h / 2} rx={w / 2 - 2} ry={h / 2 - 2} stroke={colour} strokeWidth={1.4} fill="none" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+// A leaf riding the swell: a slow rise and a slight turn.
+function FloatingPad({ pad, lift, tilt, delay, colours }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.delay(delay),
+        Animated.timing(t, { toValue: 1, duration: 4200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(t, { toValue: 0, duration: 4200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [t, delay]);
+
+  const leaf = useLeaf(leafPath, leafVeins, 70, pad.notch, pad.seed);
 
   return (
     <Animated.View
       pointerEvents="none"
       style={{
         position: 'absolute',
-        opacity: t.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.45, 0] }),
-        transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1.5] }) }],
+        left: pad.cx - pad.w / 2,
+        top: pad.cy - pad.h / 2,
+        transform: [
+          { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -lift] }) },
+          { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`-${tilt}deg`, `${tilt * 1.15}deg`] }) },
+        ],
       }}
     >
-      <Svg width={w} height={h}>
-        <Ellipse cx={w / 2} cy={h / 2} rx={w / 2 - 1} ry={h / 2 - 1} stroke={colour} strokeWidth={1.3} fill="none" />
-      </Svg>
+      <LeafArt leaf={leaf} w={pad.w} h={pad.h} colours={colours} />
     </Animated.View>
   );
 }
 
-// What the pad does to the water it sits on: a shadow that stays put, and
-// THREE rings leaving on staggered counts.
-//
-// Three, and staggered, is the whole thing. Two rings expanding together read
-// as a halo around the leaf; one leaving every 1.7 seconds reads as a surface
-// being disturbed, which is what it is. The leaf in the tab bar has done it
-// this way since it was drawn, and this is the same pond.
-function PadWater({ left, top, w, h, delay, colours }) {
-  const box = w * 1.8;
-  const boxH = box * 0.42;
-  const place = {
-    position: 'absolute',
-    left: left + w / 2 - box / 2,
-    top: top + h / 2 - boxH / 2,
-    width: box,
-    height: boxH,
-    alignItems: 'center',
-    justifyContent: 'center',
-  };
-
+// A leaf's shadow on the water under it: a dark ellipse with no edge.
+function PadShadow({ cx, cy, rx, ry, opacity }) {
+  const w = rx * 2 + 6;
+  const h = ry * 2 + 6;
   return (
-    <>
-      <Svg
-        width={w * 1.1}
-        height={h * 1.1}
-        style={{ position: 'absolute', left: left - w * 0.05, top: top - h * 0.05 + h * 0.2 }}
-        pointerEvents="none"
-      >
-        <Ellipse
-          cx={w * 0.55}
-          cy={h * 0.55}
-          rx={w * 0.5}
-          ry={h * 0.46}
-          fill={colours.padShadow}
-          opacity={0.32}
-        />
-      </Svg>
-      <View style={place} pointerEvents="none">
-        {[0, RIPPLE_STAGGER, RIPPLE_STAGGER * 2].map((offset) => (
-          <PadRipple key={offset} delay={delay + offset} colour={colours.ripple} w={box} h={boxH} />
-        ))}
-      </View>
-    </>
+    <View pointerEvents="none" style={{ position: 'absolute', left: cx - w / 2, top: cy - h / 2 }}>
+      <SoftBlob w={w} h={h} color="#000000" opacity={opacity} />
+    </View>
   );
 }
 
-// A clump of reeds, leaning on the wind.
-//
-// The whole clump turns together, about where it stands rather than about the
-// middle of the screen — `transformOrigin` is given the clump's own feet, so
-// the tips travel and the bases do not, which is the only way a plant bends.
-// The two clumps are on periods that do not divide into each other, so the
-// pond never looks like it is breathing.
-// A slow lean with a quick flutter riding on top of it.
-//
-// One rotation on its own is a metronome, whatever its size — the eye finds
-// the period in about two passes and then the reeds are a pendulum. Wind is
-// not one motion: it is a long push that the plant leans into, and a fast
-// jitter on top that never quite repeats with it. Two rotations whose periods
-// do not divide into each other give that for almost nothing, because the
-// combined angle only comes back to where it started after both have.
+// One side's reeds, leaning on the wind about their own feet: a slow lean and
+// a quicker flutter on periods that never line up, so it never reads as a
+// pendulum.
 function useSway(period, delay) {
   const value = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -259,109 +202,129 @@ function useSway(period, delay) {
   return value;
 }
 
-function ReedClump({ reeds, width, height, colour, period, delay = 0 }) {
+function ReedClump({ reeds, footX, width, height, colour, headColour, period, delay = 0 }) {
   const lean = useSway(period, delay);
-  // Roughly a fifth of the long period, offset, and never a whole fraction of
-  // it.
   const gust = useSway(Math.round(period * 0.19), delay + 700);
-
-  const base = height * (SCENE.reedBase + SCENE.drop);
-  const middle = (reeds.reduce((sum, reed) => sum + reed.x, 0) / reeds.length) * width;
-  const origin = { transformOrigin: [middle, base] };
-
+  const origin = { transformOrigin: [footX, height] };
   return (
     <Animated.View
       pointerEvents="none"
       style={{
         ...StyleSheet.absoluteFillObject,
         ...origin,
-        transform: [{ rotate: lean.interpolate({ inputRange: [0, 1], outputRange: ['-5.4deg', '5.8deg'] }) }],
+        transform: [{ rotate: lean.interpolate({ inputRange: [0, 1], outputRange: ['-1.8deg', '1.5deg'] }) }],
       }}
     >
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        ...StyleSheet.absoluteFillObject,
-        ...origin,
-        transform: [{ rotate: gust.interpolate({ inputRange: [0, 1], outputRange: ['-1.6deg', '1.9deg'] }) }],
-      }}
-    >
-      <Svg width={width} height={height}>
-        {reeds.map((reed) => {
-          const x = width * reed.x;
-          const h = height * reed.h;
-          const head = reed.head ? reedHead(x, base, h, reed.lean) : null;
-          return (
-            <G key={`${reed.x}`}>
-              {reed.blade !== 0 && <Path d={reedBlade(x, base, h * 0.82, reed.blade)} fill={colour} opacity={0.85} />}
-              <Path
-                d={reedStem(x, base, h, reed.lean)}
-                stroke={colour}
-                strokeWidth={reed.head ? 2.2 : 1.6}
-                strokeLinecap="round"
-                fill="none"
-              />
-              {head && <Ellipse cx={head.cx} cy={head.cy} rx={head.rx} ry={head.ry} fill={colour} />}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          ...origin,
+          transform: [{ rotate: gust.interpolate({ inputRange: [0, 1], outputRange: ['-0.6deg', '0.7deg'] }) }],
+        }}
+      >
+        <Svg width={width} height={height} viewBox={BOARD} preserveAspectRatio="none">
+          {reeds.map((reed) => (
+            <G key={reed.d}>
+              <Path d={reed.d} fill={colour} />
+              {reed.head && (
+                <Rect x={reed.head[0]} y={reed.head[1]} width={reed.head[2]} height={reed.head[3]} rx={2.6} fill={headColour} />
+              )}
             </G>
-          );
-        })}
-      </Svg>
-    </Animated.View>
+          ))}
+        </Svg>
+      </Animated.View>
     </Animated.View>
   );
 }
 
-function FloatingPad({ left, top, w, h, pad, colours }) {
-  const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(pad.delay),
-        Animated.timing(t, { toValue: 1, duration: 4200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(t, { toValue: 0, duration: 4200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [t, pad.delay]);
+// Clouds as the board has them: heaped puffs by day, two thin streaks that
+// catch the moon by night. Each is a soft blob, since the phone has no blur.
+const DAY_CLOUDS = [
+  [70, 54, 1.0],
+  [330, 92, 0.8],
+  [190, 118, 0.6],
+].flatMap(([x, y, s]) => [
+  { cx: x, cy: y, rx: 46 * s, ry: 15 * s, color: '#FFFFFF', o: 0.9 },
+  { cx: x - 16 * s, cy: y - 9 * s, rx: 22 * s, ry: 14 * s, color: '#FFFFFF', o: 0.9 },
+  { cx: x + 14 * s, cy: y - 12 * s, rx: 26 * s, ry: 17 * s, color: '#FFFFFF', o: 0.9 },
+  { cx: x + 4 * s, cy: y + 6 * s, rx: 48 * s, ry: 7 * s, color: '#C9D9E4', o: 0.63 },
+]);
+const NIGHT_CLOUDS = [
+  { cx: 190, cy: 74, rx: 110, ry: 5, color: '#B8CDC4', o: 0.16 },
+  { cx: 300, cy: 86, rx: 70, ry: 4, color: '#C9D8CF', o: 0.22 },
+];
 
-  const leaf = useLeaf(leafPath, leafVeins, 70, pad.notch, pad.seed);
-
+function CloudSet({ puffs, L, blur, style }) {
   return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left,
-        top,
-        opacity: pad.opacity,
-        transform: [
-          { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -pad.lift] }) },
-          {
-            rotate: t.interpolate({
-              inputRange: [0, 1],
-              outputRange: [`-${pad.tilt}deg`, `${pad.tilt * 1.15}deg`],
-            }),
-          },
-        ],
-      }}
-    >
-      <LeafArt leaf={leaf} w={w} h={h} colours={colours} />
+    <Animated.View pointerEvents="none" style={[styles.layer, style]}>
+      {puffs.map((p) => {
+        const w = (p.rx + blur) * 2 * L.sx;
+        const h = (p.ry + blur) * 2 * L.sy;
+        return (
+          <View key={`${p.cx}-${p.cy}-${p.rx}`} style={{ position: 'absolute', left: p.cx * L.sx - w / 2, top: p.cy * L.sy - h / 2 }}>
+            <SoftBlob w={w} h={h} color={p.color} opacity={p.o} />
+          </View>
+        );
+      })}
     </Animated.View>
+  );
+}
+
+// The sun or the moon, with its halo. Both are drawn in one box size so the
+// crossing can swap them without anything else moving.
+function Orb({ kind, r, uid }) {
+  const night = kind === 'moon';
+  const haloR = (night ? 95 : 110) * (r / (night ? 16 : 15));
+  const box = haloR * 2 + 4;
+  const c = box / 2;
+  const id = `${uid}-${kind}`;
+  return (
+    <Svg width={box} height={box}>
+      <Defs>
+        <RadialGradient {...{ id: `${id}-halo` }} cx="0.5" cy="0.5" r="0.5">
+          <Stop offset="0" stopColor={night ? '#E9E6CF' : '#FFF3C8'} stopOpacity={night ? 0.22 : 0.55} />
+          <Stop offset="0.35" stopColor={night ? '#E9E6CF' : '#FFF3C8'} stopOpacity={night ? 0.07 : 0.18} />
+          <Stop offset="1" stopColor={night ? '#E9E6CF' : '#FFF3C8'} stopOpacity="0" />
+        </RadialGradient>
+        <RadialGradient {...{ id: `${id}-body` }} cx="0.4" cy="0.38" r="0.7">
+          <Stop offset="0" stopColor={night ? '#FBF8EA' : '#FFFDF2'} />
+          <Stop offset="0.7" stopColor={night ? '#E7E1C6' : '#FFF1B8'} />
+          <Stop offset="1" stopColor={night ? '#CFC7A6' : '#FFE08A'} />
+        </RadialGradient>
+        {night && (
+          <ClipPath {...{ id: `${id}-clip` }}>
+            <Circle cx={c} cy={c} r={r} />
+          </ClipPath>
+        )}
+      </Defs>
+      <Circle cx={c} cy={c} r={haloR} fill={`url(#${id}-halo)`} />
+      <Circle cx={c} cy={c} r={r} fill={`url(#${id}-body)`} />
+      {night && (
+        <G clipPath={`url(#${id}-clip)`}>
+          {[
+            [-5, -4, 3.4, 0.6],
+            [5, 5, 2.4, 0.55],
+            [-1, 7, 1.5, 0.5],
+            [7, -5, 1.2, 0.45],
+          ].map(([dx, dy, rr, op]) => {
+            const s = r / 16;
+            return <Circle key={`${dx}${dy}`} cx={c + dx * s} cy={c + dy * s} r={rr * s} fill="#D4CCAC" opacity={op} />;
+          })}
+        </G>
+      )}
+    </Svg>
   );
 }
 
 let sceneSeq = 0;
 
 export default function PondScene({ width, height, fadeTo, children }) {
-  // The hour of day comes from the theme rather than a prop, so the scene is
-  // never a frame behind the screen it sits on, and so a crossing started from
-  // anywhere reaches it.
   const { nightT } = useTheme();
   const nightness = useNightness();
   const c = useMemo(() => palette(nightness), [nightness]);
   // Gradient ids are global in react-native-svg on Android, not scoped to the
-  // component, so two scenes rendered at once would steal each other's fills.
+  // component, so every id here carries this scene's own prefix.
   const uid = useRef(`pond${(sceneSeq += 1)}`).current;
   // Two clocks move everything that drifts, twinkles or ripples. They stop
   // when Home is not on screen, when the app is in the background, and when
@@ -369,27 +332,11 @@ export default function PondScene({ width, height, fadeTo, children }) {
   const slow = useFrogClock(6400);
   const fast = useFrogClock(2600);
 
-  // The light sits high and to the right, and everything else in the scene
-  // answers to it: the glints fall below it, the pads carry their sheen on the
-  // same side.
-  // Every feature of the scene is placed through this, so the whole pond
-  // moves together and the sky keeps the top of the phone to itself.
-  const dy = (f) => height * (f + SCENE.drop);
+  const L = useMemo(() => homePondLayout(width, height), [width, height]);
+  const reflOpacity = between(0.6, 0.75, nightness);
 
-  // High and towards the middle, in the one gap along the top that nothing
-  // else wants: the household chip ends before it and the bell and the gear
-  // begin after it, and the greeting starts below it. It used to sit at 0.78 —
-  // directly behind those icons, and a full moon behind an icon is an icon
-  // nobody can read.
-  const orbX = width * 0.58;
-  const orbY = dy(0.14);
-
-  // The crossing. The sun does not fade where it stands and the moon does not
-  // appear in its place — one leaves and the other arrives, from the other
-  // side, and for a moment in the middle neither of them is really there.
-  //
-  // Position is interpolated off the native value, so this runs at the
-  // screen's own rate however busy the JS side is repainting the palette.
+  // The crossing: the sun leaves down and to the right, the moon comes up
+  // from the left into its own place, and for a moment neither is there.
   const sunStyle = {
     opacity: nightT.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 0.12, 0] }),
     transform: [
@@ -404,274 +351,174 @@ export default function PondScene({ width, height, fadeTo, children }) {
       { translateY: nightT.interpolate({ inputRange: [0, 1], outputRange: [height * 0.5, 0] }) },
     ],
   };
-  // The reflection belongs to whatever is above it, so it dims while nothing
-  // is: a column of glints sitting bright under an empty sky is the one thing
-  // that would give the crossing away.
-  const reflection = {
+  // The light on the water belongs to whatever is above it: it dims while
+  // nothing is, and it stands under the sun by day and the moon by night.
+  const underLight = {
     opacity: nightT.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.18, 1] }),
+    transform: [{ translateX: nightT.interpolate({ inputRange: [0, 1], outputRange: [L.gladeShift, 0] }) }],
   };
+  const dayOnly = { opacity: nightT.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] }) };
+  const nightOnly = { opacity: nightT.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0, 1] }) };
+  const drift = (phase) => ({ transform: [{ translateX: slow.interpolate(sineRange(phase, 26 * L.sx)) }] });
 
-  // The water line, and how deep the upside-down shore reaches into the water.
-  const waterY = dy(SCENE.bankBase);
-  // Two ranges, the far one higher and paler, each a ridge of summits that run
-  // into one another, with snow on the ones that stand high enough.
-  const ranges = useMemo(() => {
-    const base = height * (SCENE.mountainBase + SCENE.drop);
-    return [
-      { key: 'far', rise: height * SCENE.mountainRiseFar, seed: 31, opacity: 0.92 },
-      { key: 'mid', rise: height * SCENE.mountainRiseMid * 0.8, seed: 47, opacity: 1 },
-    ].map((r) => {
-      const shape = ridge(width, base + (r.key === 'mid' ? 4 : 0), r.rise, r.seed);
-      return { ...r, base, d: shape.d, snow: r.key === 'far' ? snowCaps(shape.points, base - r.rise * 0.62) : [] };
-    });
-  }, [width, height]);
-  const trees = useMemo(() => treeLine(width, height * (SCENE.bankBase + SCENE.drop), height * SCENE.bankRise), [width, height]);
-  const depth = Math.min(height - waterY, height * (SCENE.mountainRiseFar + 0.08));
-  const field = useMemo(() => {
-    const wy = height * (SCENE.bankBase + SCENE.drop);
-    const oy = height * (0.14 + SCENE.drop);
-    return {
-      stars: skyStars(width, height * (SCENE.mountainBase + SCENE.drop), { x: width * 0.58, y: oy, r: 40 }, 7),
-      glade: gladeStreaks(width * 0.58, wy, Math.min(height - 6, wy + height * 0.34)),
-      crests: waterCrests(width, wy, height - 4),
-      flies: fireflySpots(width, height * (SCENE.reedBase + SCENE.drop)),
-      strips: reflectionStrips(wy, wy + Math.min(height - wy, height * (SCENE.mountainRiseFar + 0.08)), 12),
-    };
-  }, [width, height]);
-  // The far shore upside down, painted inside every reflection strip.
+  // The far shore upside down, painted inside every reflection strip, in the
+  // board's units. The gradients are defined here too: each strip is its own
+  // drawing, and the definitions are identical, so sharing an id is harmless.
   const mirrored = (
-    <>
-      {ranges.map((r) => (
-        <G key={r.key}>
-          <Path d={r.d} fill={r.key === 'far' ? c.mtnFar : c.mtnMid} />
-          {r.snow.map((cap) => <Path key={cap.x} d={cap.d} fill={c.snow} opacity={0.6} />)}
-        </G>
-      ))}
-      <Path d={trees} fill={c.ridgeFar} />
-    </>
+    <G transform={`scale(${L.sx} ${L.sy})`}>
+      <Defs>
+        <LinearGradient {...{ id: `${uid}-msky` }} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={c.skyTop} />
+          <Stop offset="0.6" stopColor={c.skyMid} />
+          <Stop offset="1" stopColor={c.skyLow} />
+        </LinearGradient>
+        <LinearGradient {...{ id: `${uid}-mfar` }} x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={c.mtnFarLit} />
+          <Stop offset="1" stopColor={c.mtnFar} />
+        </LinearGradient>
+      </Defs>
+      <Rect width={BW} height={HZ} fill={`url(#${uid}-msky)`} opacity={0.45} />
+      <Path d={ART.far} fill={`url(#${uid}-mfar)`} opacity={0.7} />
+      <Path d={ART.mid} fill={c.mtnMid} opacity={0.8} />
+      <Path d={ART.shore} fill={c.pine} />
+    </G>
   );
-  const day = nightness < 0.5;
+
+  const perch = L.perch;
+  const ready = width > 0 && height > 0;
 
   return (
     <View style={[styles.wrap, { width, height }]} pointerEvents="box-none">
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+      {/* The sky. */}
+      <Svg width={width} height={height} viewBox={BOARD} preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Defs>
-          <LinearGradient {...{ id: `${uid}-pondSky` }} x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient {...{ id: `${uid}-sky` }} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={c.skyTop} />
-            <Stop offset="0.45" stopColor={c.skyMid} />
+            <Stop offset="0.6" stopColor={c.skyMid} />
             <Stop offset="1" stopColor={c.skyLow} />
           </LinearGradient>
         </Defs>
-
-        <Rect x="0" y="0" width={width} height={height} fill={`url(#${uid}-pondSky)`} />
+        <Rect width={BW} height={HZ} fill={`url(#${uid}-sky)`} />
       </Svg>
 
-      <Stars items={field.stars} width={width} height={height} clock={fast} night={nightT} />
-      <Clouds
-        width={width}
-        top={dy(0.02)}
-        clock={slow}
-        color={c.cloud}
-        opacity={day ? 0.85 : 0.16}
-        night={!day}
-      />
+      <Stars items={L.stars} width={width} height={height} clock={fast} night={nightT} />
 
-      <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* The sun and the moon go behind the mountains, as on the board. */}
+      {ready && (
+        <>
+          <Animated.View pointerEvents="none" style={[styles.layer, { left: L.light.day.x - (110 * L.k + 2), top: L.light.day.y - (110 * L.k + 2) }, sunStyle]}>
+            <Orb kind="sun" r={L.light.day.r} uid={uid} />
+          </Animated.View>
+          <Animated.View pointerEvents="none" style={[styles.layer, { left: L.light.night.x - (95 * L.k + 2), top: L.light.night.y - (95 * L.k + 2) }, moonStyle]}>
+            <Orb kind="moon" r={L.light.night.r} uid={uid} />
+          </Animated.View>
+        </>
+      )}
+
+      <Animated.View pointerEvents="none" style={[styles.layer, { width, height }, drift(0.1)]}>
+        <CloudSet puffs={DAY_CLOUDS} L={L} blur={8} style={dayOnly} />
+        <CloudSet puffs={NIGHT_CLOUDS} L={L} blur={4} style={nightOnly} />
+      </Animated.View>
+
+      {/* The two ranges, snow on the high summits, haze at their feet and the
+          low line of pines on the far shore. */}
+      <Svg width={width} height={height} viewBox={BOARD} preserveAspectRatio="none" style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
-          <LinearGradient {...{ id: `${uid}-pondHaze2` }} x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient {...{ id: `${uid}-far` }} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.mtnFarLit} />
+            <Stop offset="1" stopColor={c.mtnFar} />
+          </LinearGradient>
+          <LinearGradient {...{ id: `${uid}-haze` }} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={c.skyLow} stopOpacity="0" />
-            <Stop offset="1" stopColor={c.skyLow} stopOpacity="0.85" />
+            <Stop offset="1" stopColor={c.skyLow} stopOpacity={between(0.55, 0.35, nightness)} />
           </LinearGradient>
-          {ranges.map((range) => (
-            <LinearGradient
-              key={range.key}
-              {...{ id: `${uid}-mtn-${range.key}` }}
-              x1="0"
-              y1={range.base - range.rise}
-              x2="0"
-              y2={range.base}
-              gradientUnits="userSpaceOnUse"
-            >
-              <Stop offset="0" stopColor={range.key === 'far' ? c.mtnFarLit : c.mtnMidLit} />
-              <Stop offset="1" stopColor={range.key === 'far' ? c.mtnFar : c.mtnMid} />
-            </LinearGradient>
-          ))}
         </Defs>
-
-        {/* Each mountain is shaded on its own: a dark body, a lit half
-            meeting it along the ridgeline, snow on the high ones and a couple
-            of gullies creasing the lit side. One flat silhouette has no faces
-            for light to fall on, which is why the last attempt came back as
-            triangles thrown one over another. */}
-        {ranges.map((range) => (
-          <G key={range.key} opacity={range.opacity}>
-            <Path d={range.d} fill={`url(#${uid}-mtn-${range.key})`} />
-            {range.snow.map((cap) => (
-              <Path key={cap.x} d={cap.d} fill={c.snow} opacity={0.88} />
-            ))}
-          </G>
-        ))}
-
-        {/* Haze at the feet, so the ranges dissolve into distance instead of
-            being cut off by whatever is in front of them. */}
-        <Rect
-          x="0"
-          y={dy(SCENE.mountainBase - SCENE.mountainRiseFar * 0.5)}
-          width={width}
-          height={height * SCENE.mountainRiseFar * 0.5}
-          fill={`url(#${uid}-pondHaze2)`}
-        />
-
-        {/* The treeline on the far shore. It replaces a smoothed silhouette
-            that read as an unknown curved line — a soft wave between mountains
-            and water is not obviously anything, and a row of uneven conifer
-            tops is read as trees at once. */}
-        <Path d={trees} fill={c.ridgeFar} />
+        <Path d={ART.far} fill={`url(#${uid}-far)`} />
+        <Path d={ART.snow} fill={c.snow} opacity={between(0.85, 0.55, nightness)} />
+        <Path d={ART.mid} fill={c.mtnMid} />
+        <Rect y={HZ - 60} width={BW} height={60} fill={`url(#${uid}-haze)`} />
+        <Path d={ART.shore} fill={c.pine} />
       </Svg>
 
-      {/* The sun, on its way out. Each light keeps its own colour through the
-          crossing — only the sky and the water are in between. */}
-      <Animated.View
-        style={[styles.layer, { left: orbX - ORB_C, top: orbY - ORB_C }, sunStyle]}
-        pointerEvents="none"
-      >
-        <Svg width={ORB_BOX} height={ORB_BOX}>
-          <Defs>
-            <RadialGradient {...{ id: `${uid}-sunHalo` }} cx="0.5" cy="0.5" r="0.5">
-              <Stop offset="0" stopColor={DAY.halo} stopOpacity="0.8" />
-              <Stop offset="0.45" stopColor={DAY.halo} stopOpacity="0.26" />
-              <Stop offset="1" stopColor={DAY.halo} stopOpacity="0" />
-            </RadialGradient>
-            <RadialGradient {...{ id: `${uid}-sun` }} cx="0.5" cy="0.42" r="0.78">
-              <Stop offset="0" stopColor="#FFF0CE" />
-              <Stop offset="1" stopColor="#F2B33D" />
-            </RadialGradient>
-          </Defs>
-          <Circle cx={ORB_C} cy={ORB_C} r={75.6} fill={`url(#${uid}-sunHalo)`} />
-          <Circle cx={ORB_C} cy={ORB_C} r={21} fill={`url(#${uid}-sun)`} />
-        </Svg>
+      {/* The water, and the world upside down in it, in strips that slide. */}
+      <Svg width={width} height={height} viewBox={BOARD} preserveAspectRatio="none" style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <LinearGradient {...{ id: `${uid}-water` }} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={c.waterTop} />
+            <Stop offset="0.4" stopColor={c.waterMid} />
+            <Stop offset="1" stopColor={c.waterLow} />
+          </LinearGradient>
+        </Defs>
+        <Rect y={HZ} width={BW} height={BH - HZ} fill={`url(#${uid}-water)`} />
+      </Svg>
+      <Reflection width={width} waterY={L.waterY} depth={height} fade={0} clock={slow} strips={L.strips} opacity={reflOpacity} paint={mirrored} />
+      <View pointerEvents="none" style={[styles.layer, { top: L.waterY, width, height: 1.2 * L.sy, backgroundColor: c.waterline, opacity: 0.6 }]} />
+
+      {/* The light's path, and the light itself lying in the water below it. */}
+      {ready && (
+        <Animated.View pointerEvents="none" style={[styles.layer, { width, height }, underLight]}>
+          <View style={{ position: 'absolute', left: L.light.night.x - 26 * L.sx, top: (2 * HZ - ART.light.night[1]) * L.sy - 10 * L.sy }}>
+            <SoftBlob w={52 * L.sx} h={20 * L.sy} color={c.glint} opacity={0.35 * reflOpacity} />
+          </View>
+          <Streaks items={L.glade} width={width} height={height} clock={fast} color={c.glint} sway={2.2} twinkle />
+        </Animated.View>
+      )}
+      <Streaks items={L.crests} width={width} height={height} clock={slow} color={c.crest} sway={9} />
+      <Animated.View pointerEvents="none" style={[styles.layer, { left: (195 - 270) * L.sx, top: (HZ - 2 - 17) * L.sy }, drift(0.4)]}>
+        <SoftBlob w={540 * L.sx} h={34 * L.sy} color={c.mist} opacity={between(0.22, 0.12, nightness) * 1.4} />
       </Animated.View>
 
-      {/* The moon, rising on the other side into the place the sun left. */}
-      <Animated.View
-        style={[styles.layer, { left: orbX - ORB_C, top: orbY - ORB_C }, moonStyle]}
-        pointerEvents="none"
-      >
-        <Svg width={ORB_BOX} height={ORB_BOX}>
-          <Defs>
-            <RadialGradient {...{ id: `${uid}-moonHalo` }} cx="0.5" cy="0.5" r="0.5">
-              <Stop offset="0" stopColor={NIGHT.halo} stopOpacity="0.5" />
-              <Stop offset="0.45" stopColor={NIGHT.halo} stopOpacity="0.14" />
-              <Stop offset="1" stopColor={NIGHT.halo} stopOpacity="0" />
-            </RadialGradient>
-            <RadialGradient {...{ id: `${uid}-moon` }} cx="0.38" cy="0.34" r="0.78">
-              <Stop offset="0" stopColor="#FFFDF6" />
-              <Stop offset="1" stopColor="#C2BAA9" />
-            </RadialGradient>
-            <RadialGradient {...{ id: `${uid}-moonTerm` }} cx="0.26" cy="0.3" r="0.95">
-              <Stop offset="0.55" stopColor="#0A2028" stopOpacity="0" />
-              <Stop offset="1" stopColor="#0A2028" stopOpacity="0.42" />
-            </RadialGradient>
-            <ClipPath {...{ id: `${uid}-moonClip` }}>
-              <Circle cx={ORB_C} cy={ORB_C} r={26} />
-            </ClipPath>
-          </Defs>
-          <Circle cx={ORB_C} cy={ORB_C} r={93.6} fill={`url(#${uid}-moonHalo)`} />
-          <Circle cx={ORB_C} cy={ORB_C} r={26} fill={`url(#${uid}-moon)`} />
-          <G clipPath={`url(#${uid}-moonClip)`}>
-            <Circle cx={ORB_C - 8} cy={ORB_C - 10} r={7} fill="#C8BFAE" opacity={0.55} />
-            <Circle cx={ORB_C - 8} cy={ORB_C - 10} r={4.6} fill="#D9D1C1" opacity={0.6} />
-            <Circle cx={ORB_C + 9} cy={ORB_C + 10} r={5.4} fill="#C8BFAE" opacity={0.5} />
-            <Circle cx={ORB_C + 3} cy={ORB_C - 15} r={3} fill="#CCC3B2" opacity={0.5} />
-            <Circle cx={ORB_C - 14} cy={ORB_C + 8} r={3.6} fill="#CCC3B2" opacity={0.45} />
-            <Rect x={ORB_C - 26} y={ORB_C - 26} width={52} height={52} fill={`url(#${uid}-moonTerm)`} />
-          </G>
-        </Svg>
-      </Animated.View>
+      {/* The lily leaves: two on open water, and the frog's. Each sits on its
+          own shadow; the frog's sends rings across the water. */}
+      {L.pads.map((pad, i) => (
+        <React.Fragment key={pad.seed}>
+          <PadShadow cx={pad.cx} cy={pad.cy + 4 * L.sy} rx={pad.rx * 1.05} ry={pad.ry * 1.05} opacity={0.4} />
+          <FloatingPad pad={pad} lift={2.6} tilt={1.2} delay={i * 900} colours={pad.dark ? LEAF_DARK : LEAF} />
+        </React.Fragment>
+      ))}
+      {perch && (
+        <>
+          <View pointerEvents="none" style={{ position: 'absolute', left: perch.cx, top: perch.cy + 2 * L.sy }}>
+            {[0, RING_GAP, RING_GAP * 2].map((d) => (
+              <PerchRing key={d} delay={d} colour={c.ring} rx={60 * L.sx} ry={19 * L.sy} />
+            ))}
+          </View>
+          <PadShadow cx={perch.cx} cy={perch.cy + 5 * L.sy} rx={62 * L.sx} ry={20 * L.sy} opacity={0.45} />
+          <FloatingPad pad={perch} lift={2.4} tilt={0.8} delay={1400} colours={LEAF} />
+        </>
+      )}
 
-      {/* The water, and the world in it: the shore and the ranges upside down
-          in strips that slide, the light's path breaking up under the sun or
-          the moon, crests drifting, and mist lying on the far edge. */}
-      <WaterBody width={width} height={height} top={waterY} colours={c} />
-      <Reflection
-        width={width}
-        waterY={waterY}
-        depth={depth}
-        clock={slow}
-        strips={field.strips}
-        opacity={day ? 0.6 : 0.75}
-        paint={mirrored}
-      />
-      <Animated.View style={[styles.layer, { width, height }, reflection]} pointerEvents="none">
-        <View style={{ position: 'absolute', left: orbX - 26, top: waterY + 2 }}>
-          <SoftBlob w={52} h={14} color={c.glint} opacity={0.4} />
-        </View>
-        <Streaks items={field.glade} width={width} height={height} clock={fast} color={c.glint} sway={2.2} twinkle />
-      </Animated.View>
-      <Streaks items={field.crests} width={width} height={height} clock={slow} color={c.crest} sway={9} />
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.layer, { left: -width * 0.25, top: waterY - 12, transform: [{ translateX: slow.interpolate(sineRange(0.4, 24)) }] }]}
-      >
-        <SoftBlob w={width * 1.5} h={26} color={c.mist} opacity={day ? 0.3 : 0.16} />
-      </Animated.View>
-
-      {/* Reeds stand in the water: what is in front of them darkens towards
-          the viewer, so their feet sink into it. A plant whose base you can
-          see sitting on the surface is a plant lying on the water.
-          Each clump leans as one, about its own feet, on its own count — wind
-          moves a clump, not a plant. */}
-      <ReedClump reeds={REEDS_LEFT} width={width} height={height} colour={c.ridgeNear} period={11000} />
-      <ReedClump reeds={REEDS_RIGHT} width={width} height={height} colour={c.ridgeNear} period={14500} delay={2600} />
-      <NearWater width={width} height={height} top={dy(SCENE.reedBase) - 8} colour={c.waterLow} />
-      <Fireflies spots={field.flies} clock={slow} night={nightT} />
-
-      {PADS.map((p) => {
-        const w = p.w;
-        const h = (w * LEAF_VIEWBOX.height) / LEAF_VIEWBOX.width;
-        const left = width * p.x - w / 2;
-        const top = dy(p.y) - h / 2;
-        return (
-          <React.Fragment key={`${p.x}-${p.y}`}>
-            {/* The water first, so the leaf sits on it rather than under it. */}
-            <PadWater left={left} top={top} w={w} h={h} delay={p.delay + 900} colours={c} />
-            <FloatingPad left={left} top={top} w={w} h={h} pad={p} colours={c} />
-          </React.Fragment>
-        );
-      })}
+      {/* Reeds at both edges, standing up out of the bottom of the scene. */}
+      <ReedClump reeds={ART.reeds.L} footX={20 * L.sx} width={width} height={height} colour={c.reed} headColour={c.reedHead} period={6200} />
+      <ReedClump reeds={ART.reeds.R} footX={374 * L.sx} width={width} height={height} colour={c.reed} headColour={c.reedHead} period={7400} delay={2600} />
+      <Fireflies spots={L.flies} clock={slow} night={nightT} />
 
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
         <Defs>
-          <LinearGradient {...{ id: `${uid}-pondTop` }} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#021A16" stopOpacity="0.52" />
-            <Stop offset="0.55" stopColor="#021A16" stopOpacity="0.26" />
-            <Stop offset="1" stopColor="#021A16" stopOpacity="0" />
-          </LinearGradient>
-          <RadialGradient {...{ id: `${uid}-pondHalo` }} cx="0.5" cy="0.5" r="0.5">
-            <Stop offset="0" stopColor="#021A16" stopOpacity="0.7" />
-            <Stop offset="0.55" stopColor="#021A16" stopOpacity="0.45" />
-            <Stop offset="1" stopColor="#021A16" stopOpacity="0" />
-          </RadialGradient>
-          <LinearGradient {...{ id: `${uid}-pondFade` }} x1="0" y1="0" x2="0" y2="1">
+          <LinearGradient {...{ id: `${uid}-fade` }} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={fadeTo} stopOpacity="0" />
-            <Stop offset="0.6" stopColor={fadeTo} stopOpacity="0.72" />
-            <Stop offset="0.88" stopColor={fadeTo} stopOpacity="0.98" />
             <Stop offset="1" stopColor={fadeTo} stopOpacity="1" />
           </LinearGradient>
+          <LinearGradient {...{ id: `${uid}-top` }} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#021A16" stopOpacity="0.4" />
+            <Stop offset="1" stopColor="#021A16" stopOpacity="0" />
+          </LinearGradient>
+          <RadialGradient {...{ id: `${uid}-halo` }} cx="0.5" cy="0.5" r="0.5">
+            <Stop offset="0" stopColor="#021A16" stopOpacity="0.55" />
+            <Stop offset="0.55" stopColor="#021A16" stopOpacity="0.32" />
+            <Stop offset="1" stopColor="#021A16" stopOpacity="0" />
+          </RadialGradient>
         </Defs>
-        <Rect x="0" y={dy(0.5)} width={width} height={height * 0.5} fill={`url(#${uid}-pondFade)`} />
-        {/* A shade across the top, under the header and the greeting that the
-            screen draws over this. Light ink on a scene is only as readable as
-            the brightest thing that can pass behind it, and the moon can pass
-            behind anything — so rather than keeping every bright thing out of
-            the corners for ever, the top half-stop of the sky is dimmed and
-            the text is safe wherever the light goes. */}
-        <Rect x="0" y="0" width={width} height={dy(0.42)} fill={`url(#${uid}-pondTop)`} />
-        {/* And a soft shadow behind the greeting itself, which now reaches
-            down over the far shore: by day the line under it sits on dark
-            pines and pale sky at once, and white text over both is readable
-            on neither without it. */}
-        <Ellipse cx={width * 0.28} cy={height * 0.44} rx={width * 0.5} ry={height * 0.19} fill={`url(#${uid}-pondHalo)`} />
+        <Rect y={(BH - 70) * L.sy} width={width} height={70 * L.sy} fill={`url(#${uid}-fade)`} />
+        {/* A light shade under the header, and a softer one behind the
+            greeting: the subtitle sits right on the far shore, and white text
+            over pale sky and dark pines at once is readable on neither. The
+            board leaves these out; the phone needs them by day, and only a
+            trace of them by night, when white on the dark sky reads anyway. */}
+        <G opacity={between(1, 0.35, nightness)}>
+          <Rect width={width} height={height * 0.3} fill={`url(#${uid}-top)`} />
+          <Ellipse cx={width * 0.28} cy={height * 0.44} rx={width * 0.5} ry={height * 0.19} fill={`url(#${uid}-halo)`} />
+        </G>
       </Svg>
 
       {children}
