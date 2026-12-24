@@ -8,10 +8,12 @@ import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useHouseholds } from '../context/HouseholdContext';
+import { useOfflineQueue } from '../context/OfflineQueueContext';
 import { useCategories } from '../context/CategoriesContext';
 import { useHouseholdPeople, usePersonColor } from '../context/PersonColorsContext';
 import { CURRENCIES } from '../config/categories';
 import Screen from '../components/Screen';
+import SignOutSheet from '../components/unsent/SignOutSheet';
 import MemberCard from '../components/settings/MemberCard';
 import { Group, Row, MiniSegment } from '../components/settings/parts';
 import { formatTime, formatShortDateTime } from '../i18n/dateFormat';
@@ -43,6 +45,9 @@ export default function SettingsPondScreen({ navigation }) {
   const [latest, setLatest] = useState(null);
   const [checking, setChecking] = useState(false);
   const [testing, setTesting] = useState(false);
+  const { pending, refused, unconfirmed } = useOfflineQueue();
+  const unsent = pending.length + refused.length + unconfirmed.length;
+  const [signingOut, setSigningOut] = useState(false);
 
   // Two small reads, each allowed to fail on its own: without them the card
   // has no number and the history row no line under it, and nothing else.
@@ -112,6 +117,10 @@ export default function SettingsPondScreen({ navigation }) {
   }
 
   function handleLogout() {
+    if (unsent > 0) {
+      setSigningOut(true);
+      return;
+    }
     Alert.alert(t('settings.logoutConfirmTitle'), t('settings.logoutConfirmMessage'), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('settings.logout'), style: 'destructive', onPress: logout },
@@ -191,6 +200,7 @@ export default function SettingsPondScreen({ navigation }) {
           </Text>
         </Pressable>
       </ScrollView>
+      <SignOutSheet visible={signingOut} onClose={() => setSigningOut(false)} onSignOut={logout} onReview={() => navigation.navigate('Unsent')} />
     </Screen>
   );
 }

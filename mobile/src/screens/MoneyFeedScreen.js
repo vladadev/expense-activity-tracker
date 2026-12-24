@@ -7,6 +7,7 @@ import useHistory from '../api/useHistory';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { useOfflineQueue } from '../context/OfflineQueueContext';
 import { useHouseholds } from '../context/HouseholdContext';
 import { useDataEvents } from '../context/DataEventsContext';
 import { usePersonColor } from '../context/PersonColorsContext';
@@ -28,6 +29,7 @@ import { Initial, Pair, Plain, savingsGold } from '../components/money/parts';
 import { formatMonthYear, formatDayHeader } from '../i18n/dateFormat';
 import { localDateString, monthRange, inRange, dayOf, buildBuckets } from '../utils/money';
 import { buildFeed } from '../utils/moneyFeed';
+import { pendingRecords } from '../utils/queuedEntry';
 import { jarKeyOf } from '../utils/jars';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import useOnceHint from '../utils/useOnceHint';
@@ -57,7 +59,8 @@ export default function MoneyFeedScreen({ navigation }) {
   const { t, language } = useSettings();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { isSolo } = useHouseholds();
+  const { isSolo, activeId } = useHouseholds();
+  const { pending } = useOfflineQueue();
   const { emit } = useDataEvents();
   const toast = useToast();
   const personColor = usePersonColor();
@@ -83,7 +86,7 @@ export default function MoneyFeedScreen({ navigation }) {
   // Nothing has ever been entered in this household. The month card, the
   // jars and the filters would all be zeros and switches over nothing, with
   // the one useful sentence pushed under them all; one start card says it.
-  const nothingYet = loaded && lists.income.length === 0 && lists.expenses.length === 0 && lists.savings.length === 0;
+  const nothingYet = loaded && lists.income.length === 0 && lists.expenses.length === 0 && lists.savings.length === 0 && !pending.some((e) => e.household === activeId && e.method === 'post');
   const loadFailed = !loaded && KINDS.some((k) => failed[k] && !lists[k]);
   const showSkeleton = useDeferredSkeleton(!loaded && !loadFailed);
 
@@ -127,9 +130,16 @@ export default function MoneyFeedScreen({ navigation }) {
   const spentPart = month.expenses / base;
   const savedPart = Math.max(0, month.netSavings) / base;
 
+  // What waits for a connection stands in the list with everything else, and
+  // is left out of every sum until the server has it.
+  const shown = useMemo(() => {
+    if (!loaded || !pending.length) return lists;
+    const extra = pendingRecords(pending, { household: activeId, user, members });
+    return Object.fromEntries(KINDS.map((k) => [k, extra[k].length ? [...lists[k], ...extra[k]] : lists[k]]));
+  }, [loaded, lists, pending, activeId, user, members]);
   const sections = useMemo(
-    () => (loaded ? buildFeed(lists, { kind, currency, ownerName, from, to, query: searchOpen ? query : '' }) : []),
-    [loaded, lists, kind, currency, ownerName, from, to, query, searchOpen]
+    () => (loaded ? buildFeed(shown, { kind, currency, ownerName, from, to, query: searchOpen ? query : '' }) : []),
+    [loaded, shown, kind, currency, ownerName, from, to, query, searchOpen]
   );
 
   const jarLabel = useCallback(
@@ -179,7 +189,8 @@ export default function MoneyFeedScreen({ navigation }) {
   const open = useCallback(
     (row) => {
       const e = row.raw;
-      if (row.type === 'expense') navigation.navigate('ExpenseForm', { date: dayOf(e), expense: e });
+      if (e.pending) navigation.navigate('Unsent');
+      else if (row.type === 'expense') navigation.navigate('ExpenseForm', { date: dayOf(e), expense: e });
       else if (row.type === 'income') navigation.navigate('IncomeForm', { entry: e });
       else setSheet({ key: jarKeyOf(e), direction: e.direction, entry: e });
     },
@@ -196,7 +207,7 @@ export default function MoneyFeedScreen({ navigation }) {
         jarLabel={jarLabel}
         personColor={personColor}
         onPress={() => open(item)}
-        onLongPress={() => remove(item)}
+        onLongPress={item.raw.pending ? undefined : () => remove(item)}
       />
     ),
     [expenseCategories, jarLabel, personColor, open, remove]

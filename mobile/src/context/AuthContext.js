@@ -4,6 +4,7 @@ import client, { TOKEN_KEY, setAuthToken, clearAuthToken } from '../api/client';
 import { identifyUser, clearUser } from '../utils/errorReporting';
 import { clearOfflineCache } from '../api/cachedGet';
 import { activeHouseholdKey } from '../api/activeHousehold';
+import { queueKey } from '../api/queueRules';
 import { onSessionRevoked, pauseRevocation } from '../api/sessionRevoked';
 
 const AuthContext = createContext(null);
@@ -159,7 +160,11 @@ export function AuthProvider({ children }) {
     }
     // Logging out deliberately clears the cached account too, or the next
     // launch would restore it from storage.
-    await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
+    //
+    // Unsent entries go too: the person was asked about them first (see
+    // SignOutSheet). A session ended by the server keeps them, for this
+    // account only.
+    await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, ...(user ? [queueKey(user.id)] : [])]);
     clearAuthToken();
     await clearOfflineCache();
     setEndedByPassword(null);

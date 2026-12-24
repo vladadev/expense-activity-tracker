@@ -38,6 +38,9 @@ export function buildFeed(lists, { kind, currency, ownerName, from, to, query })
     if (!days.has(date)) days.set(date, { date, total: 0, data: [] });
     const day = days.get(date);
     day.data.push({ ...r, date, owner, amount: e.amount, currency: e.currency });
+    // Still waiting for a connection: shown, but no sum counts it before the
+    // server has it, here or in the month above.
+    if (e.pending) continue;
     if (r.type === 'income') day.total += e.amount;
     else if (r.type === 'expense') day.total -= e.amount;
   }

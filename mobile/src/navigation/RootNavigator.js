@@ -17,7 +17,8 @@ import { NotificationsProvider } from '../context/NotificationsContext';
 import { WishlistItemsProvider } from '../context/WishlistItemsContext';
 import { DataEventsProvider } from '../context/DataEventsContext';
 import { OfflineQueueProvider } from '../context/OfflineQueueContext';
-import PendingBanner from '../components/PendingBanner';
+import UnsentStrip from '../components/unsent/UnsentStrip';
+import UnsentScreen from '../screens/UnsentScreen';
 import { SkeletonProvider } from '../components/Skeleton';
 import { ToastProvider } from '../components/Toast';
 import DuoLoader from '../components/duo/DuoLoader';
@@ -175,6 +176,7 @@ const GUARDED = {
   Finances: guarded('Finances', FinancesStack),
   Wishlist: guarded('Wishlist', WishlistStack),
   Settings: guarded('Settings', SettingsStack),
+  Unsent: guarded('Unsent', UnsentScreen),
 };
 
 const TAB_ICONS = {
@@ -185,6 +187,19 @@ const TAB_ICONS = {
   Settings: 'settings-outline',
 };
 
+// The strip about unsent entries stands above the bar on a tab's own screen.
+// Not on the ones pushed over it: there the bottom is the form's own buttons.
+function TabBarWithStrip(props) {
+  const { state, navigation } = props;
+  const pushed = (state.routes[state.index].state?.index ?? 0) > 0;
+  return (
+    <>
+      {!pushed && <UnsentStrip onOpen={() => navigation.navigate('Unsent')} />}
+      <PondTabBar {...props} />
+    </>
+  );
+}
+
 function MainTabs() {
   const { t } = useSettings();
   const { theme } = useTheme();
@@ -193,7 +208,7 @@ function MainTabs() {
       // The pond bar replaces the stock one only in the design build, so the
       // app in daily use keeps the bar it has until the redesign is finished
       // and moved across deliberately.
-      tabBar={IS_DESIGN ? (props) => <PondTabBar {...props} /> : undefined}
+      tabBar={IS_DESIGN ? (props) => <TabBarWithStrip {...props} /> : undefined}
       screenOptions={({ route }) => ({
         headerShown: false,
         freezeOnBlur: true,
@@ -253,8 +268,8 @@ function AppStack() {
                 registered only in the design build, where the tab is gone —
                 with both, the name would resolve to the tab instead. */}
             {IS_DESIGN && <Stack.Screen name="Settings" component={GUARDED.Settings} />}
+            <Stack.Screen name="Unsent" component={GUARDED.Unsent} />
           </Stack.Navigator>
-          <PendingBanner />
           <PendingNotice />
           {/* Only the design build opens what a push is about, for now. */}
           {IS_DESIGN && <NotificationTapHandler />}

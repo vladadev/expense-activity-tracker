@@ -40,3 +40,10 @@ test('one person, one currency', () => {
 test('a search looks through every month, not just the one shown', () => {
   expect(buildFeed(LISTS, { ...base, query: 'lidl' }).flatMap((d) => d.data).map((r) => r.id)).toEqual(['e3']);
 });
+
+test('an entry still waiting for a connection is listed but not yet summed', () => {
+  const waiting = { _id: 'q1', category: 'Gorivo', amount: 100, currency: 'RSD', date: '2026-09-30', owner: V, pending: true };
+  const [day] = buildFeed({ ...LISTS, expenses: [...LISTS.expenses, waiting] }, base);
+  expect(day.data.map((r) => r.id)).toContain('q1');
+  expect(day.total).toBe(-7820);
+});

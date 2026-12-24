@@ -43,6 +43,10 @@ export function isLater(status) {
 // After these there is no point in trying the next entry either.
 export const endsThePass = (status) => status === 401 || status === 429;
 
+// Where an account's entries are kept on the phone.
+export const QUEUE_PREFIX = 'offline_queue_v2:';
+export const queueKey = (userId) => `${QUEUE_PREFIX}${userId}`;
+
 const FIRST_PAUSE_MS = 15 * 1000;
 const LONGEST_PAUSE_MS = 15 * 60 * 1000;
 

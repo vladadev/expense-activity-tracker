@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from '../api/client';
 import { HOUSEHOLD_HEADER } from '../api/activeHousehold';
 import { setOfflineQueue } from '../api/offlineHooks';
-import { KEY_HEADER, endsThePass, isExpired, isLater, mayWait, newKey, pauseAfter } from '../api/queueRules';
+import { KEY_HEADER, QUEUE_PREFIX, endsThePass, isExpired, isLater, mayWait, newKey, pauseAfter, queueKey } from '../api/queueRules';
 import { useAuth } from './AuthContext';
 
 // Writes that could not reach the server, kept until they can.
@@ -26,9 +26,7 @@ import { useAuth } from './AuthContext';
 // succeed" is the only signal that actually matters anyway, and any request
 // in the app that gets an answer sets this one going.
 
-const PREFIX = 'offline_queue_v2:';
 const OLD_KEY = 'offline_queue_v1';
-export const queueKey = (userId) => `${PREFIX}${userId}`;
 
 // A queued write gets its own timeout. Without one, a server that accepts the
 // connection and then never answers looks identical to having no signal, and
@@ -62,7 +60,7 @@ async function takeOldEntries() {
 // Somebody signed out by a password change finds their entries when they sign
 // back in, but not for ever: this is money data on a phone they may not hold.
 async function dropForgotten(ownKey) {
-  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(PREFIX) && k !== ownKey);
+  const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(QUEUE_PREFIX) && k !== ownKey);
   await Promise.all(
     keys.map(async (key) => {
       const list = await readList(key);
@@ -83,7 +81,7 @@ export function OfflineQueueProvider({ children }) {
   // neither be sent under the next one nor written over what was kept.
   const openRef = useRef(false);
   const loadedRef = useRef(false);
-  const flushingRef = useRef(false);
+  const flushingRef = useRef(null);
   const failuresRef = useRef(0);
   const silentRef = useRef(false);
   const timerRef = useRef(null);
@@ -168,19 +166,25 @@ export function OfflineQueueProvider({ children }) {
 
   // Reached through a ref by the timer, which flush itself sets.
   const flushRef = useRef(() => {});
+  // Says what is left, in any state, and whether the server was reached. A
+  // call during a pass joins it: signing out waits on the answer. If the
+  // session ended meanwhile, what is left is not known (null), never zero.
   const flush = useCallback(async () => {
-    if (flushingRef.current || !openRef.current || !loadedRef.current) return;
-    clearTimeout(timerRef.current);
-    flushingRef.current = true;
-    try {
-      await pass();
-    } finally {
-      flushingRef.current = false;
+    if (flushingRef.current) return flushingRef.current;
+    if (openRef.current && loadedRef.current) {
       clearTimeout(timerRef.current);
-      if (openRef.current && entriesRef.current.some((e) => e.state === 'waiting')) {
-        timerRef.current = setTimeout(() => flushRef.current(), pauseAfter(failuresRef.current));
-      }
+      flushingRef.current = pass()
+        .finally(() => {
+          flushingRef.current = null;
+          clearTimeout(timerRef.current);
+          if (openRef.current && entriesRef.current.some((e) => e.state === 'waiting')) {
+            timerRef.current = setTimeout(() => flushRef.current(), pauseAfter(failuresRef.current));
+          }
+        })
+        .then(() => ({ left: openRef.current ? entriesRef.current.length : null, reached: !silentRef.current }));
+      return flushingRef.current;
     }
+    return { left: null, reached: false };
   }, [pass]);
   flushRef.current = flush;
 

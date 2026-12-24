@@ -225,6 +225,52 @@ describe('what happens to an entry', () => {
   });
 });
 
+describe('what a try says when it is over, for whoever is waiting on it', () => {
+  test('what is left, and whether the server was reached', async () => {
+    close = await open(ANA);
+    await save({ amount: 1 });
+    let said;
+    await act(async () => { said = await queue.flush(); });
+    expect(said).toEqual({ left: 1, reached: false });
+    answer = () => ({ status: 500 });
+    await act(async () => { said = await queue.flush(); });
+    expect(said).toEqual({ left: 1, reached: true });
+    answer = () => ({ status: 400 });
+    await act(async () => { said = await queue.flush(); });
+    expect(said).toEqual({ left: 1, reached: true });
+    act(() => queue.discardAll());
+    await act(async () => { said = await queue.flush(); });
+    expect(said).toEqual({ left: 0, reached: true });
+  });
+
+  test('ended by the server in the middle: not "nothing left", or signing out would delete what was kept', async () => {
+    close = await open(ANA);
+    await save({ amount: 1 });
+    let refuse;
+    client.defaults.adapter = (config) => new Promise((_, no) => {
+      refuse = () => no(Object.assign(new Error('401'), { config, response: { status: 401, data: {}, headers: {}, config } }));
+    });
+    let trying;
+    await act(async () => { trying = queue.flush(); });
+    await close();
+    close = async () => {};
+    refuse();
+    const said = await trying;
+    expect(said.left).not.toBe(0);
+    expect(await onDisk()).toContain('amount');
+  });
+
+  test('a second one joins the one under way instead of answering at once', async () => {
+    close = await open(ANA);
+    await save({ amount: 1 });
+    answer = ok;
+    let both;
+    await act(async () => { both = await Promise.all([queue.flush(), queue.flush()]); });
+    expect(both).toEqual([{ left: 0, reached: true }, { left: 0, reached: true }]);
+    expect(sent).toHaveLength(1);
+  });
+});
+
 describe('when it is tried', () => {
   test('less and less often while there is no connection', async () => {
     let tries = 0;

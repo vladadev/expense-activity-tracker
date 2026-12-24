@@ -25,11 +25,6 @@ import ToastPond from './ToastPond';
 
 const ToastContext = createContext(null);
 
-// Whether a toast is on screen, for the one thing that has to know: the
-// pending banner, so the two never overlap or leave a gap. Kept apart from
-// the API so only it re-renders when a toast comes and goes.
-const ToastVisibleContext = createContext(false);
-
 const DURATION = { success: 2200, error: 4000, undo: 5000, moved: 5000, info: 3500 };
 
 export function ToastProvider({ children }) {
@@ -132,7 +127,6 @@ export function ToastProvider({ children }) {
 
   return (
     <ToastContext.Provider value={api}>
-      <ToastVisibleContext.Provider value={toast != null}>
         {children}
         {IS_DESIGN ? (
           <ToastPond
@@ -147,13 +141,8 @@ export function ToastProvider({ children }) {
         ) : (
           <ToastView toast={toast} anim={anim} countdown={countdown} onDismiss={dismiss} lift={lift} />
         )}
-      </ToastVisibleContext.Provider>
     </ToastContext.Provider>
   );
-}
-
-export function useToastVisible() {
-  return useContext(ToastVisibleContext);
 }
 
 const LABELS = {
