@@ -19,6 +19,11 @@ const userSchema = new mongoose.Schema(
     resetCodeExpiresAt: { type: Date, default: null },
     resetCodeSentAt: { type: Date, default: null },
     resetAttempts: { type: Number, default: 0 },
+    // How many codes were mailed and how many guesses were wrong since the day
+    // of counting began. A new code does not clear these.
+    resetWindowStartedAt: { type: Date, default: null },
+    resetCodesInWindow: { type: Number, default: 0 },
+    resetWrongInWindow: { type: Number, default: 0 },
     // Raised by every new password; tokens carrying an older one are refused.
     tokenVersion: { type: Number, default: 0 },
   },

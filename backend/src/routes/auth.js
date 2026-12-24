@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
 const { sendMail, isConfigured } = require('../utils/mailer');
+const { issueCode, withdrawCode, tryCode, finishReset } = require('../utils/passwordReset');
 const User = require('../models/User');
 const { signToken } = require('../utils/jwt');
 const requireAuth = require('../middleware/auth');
@@ -84,11 +84,7 @@ router.post('/login', async (req, res) => {
 
 // A forgotten password, in two calls. The code is mailed rather than a link,
 // because a link would have to open the app, and a code can be typed into the
-// screen that asked for it.
-const RESET_TTL_MS = 15 * 60 * 1000;
-const RESEND_GAP_MS = 60 * 1000;
-const MAX_RESET_TRIES = 5;
-const hashCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
+// screen that asked for it. The limits live in utils/passwordReset.js.
 
 const RESET_MAIL = {
   sr: (name, code) => ({
@@ -121,23 +117,14 @@ router.post('/forgot-password', async (req, res) => {
     return res.status(503).json({ error: 'Email is not set up on the server yet' });
   }
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
-  const now = Date.now();
-  if (user && !(user.resetCodeSentAt && now - user.resetCodeSentAt.getTime() < RESEND_GAP_MS)) {
-    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-    user.resetCodeHash = hashCode(code);
-    user.resetCodeExpiresAt = new Date(now + RESET_TTL_MS);
-    user.resetCodeSentAt = new Date(now);
-    user.resetAttempts = 0;
-    await user.save();
-
+  const issued = await issueCode(email.trim().toLowerCase());
+  if (issued) {
+    const { user, code } = issued;
     const mail = (lang === 'en' ? RESET_MAIL.en : RESET_MAIL.sr)(user.name, code);
     try {
       await sendMail({ to: user.email, ...mail });
     } catch (err) {
-      // Let the next request try again straight away.
-      user.resetCodeSentAt = null;
-      await user.save();
+      await withdrawCode(user, code);
       return res.status(502).json({ error: 'Could not send the email. Try again.' });
     }
   }
@@ -156,35 +143,17 @@ router.post('/reset-password', async (req, res) => {
     return res.status(400).json({ error: 'Password must be at least 8 characters' });
   }
 
-  const user = await User.findOne({ email: email.trim().toLowerCase() });
-  const usable =
-    user &&
-    user.resetCodeHash &&
-    user.resetCodeExpiresAt &&
-    user.resetCodeExpiresAt.getTime() > Date.now() &&
-    user.resetAttempts < MAX_RESET_TRIES;
-  if (!usable) {
-    return res.status(400).json({ error: 'The code has expired. Ask for a new one.', code: 'expired' });
+  const expired = { error: 'The code has expired. Ask for a new one.', code: 'expired' };
+  const guess = await tryCode(email.trim().toLowerCase(), code.trim());
+  if (!guess.user) {
+    if (guess.triesLeft > 0) {
+      return res.status(400).json({ error: 'That code is not right.', code: 'wrong', triesLeft: guess.triesLeft });
+    }
+    return res.status(400).json({ ...expired, triesLeft: guess.triesLeft });
   }
 
-  if (hashCode(code.trim()) !== user.resetCodeHash) {
-    user.resetAttempts += 1;
-    await user.save();
-    const left = MAX_RESET_TRIES - user.resetAttempts;
-    return res.status(400).json({
-      error: left > 0 ? 'That code is not right.' : 'The code has expired. Ask for a new one.',
-      code: left > 0 ? 'wrong' : 'expired',
-      triesLeft: left,
-    });
-  }
-
-  user.passwordHash = await bcrypt.hash(password, 10);
-  user.resetCodeHash = null;
-  user.resetCodeExpiresAt = null;
-  user.resetCodeSentAt = null;
-  user.resetAttempts = 0;
-  user.tokenVersion = (user.tokenVersion || 0) + 1;
-  await user.save();
+  const user = await finishReset(guess.user, await bcrypt.hash(password, 10));
+  if (!user) return res.status(400).json(expired);
 
   logAction({
     userId: user._id,
