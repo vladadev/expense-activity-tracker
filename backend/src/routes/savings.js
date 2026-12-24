@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const Savings = require('../models/Savings');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const once = require('../middleware/once');
 const { withDefaults } = require('../utils/plain');
 const { CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
@@ -13,6 +14,7 @@ const NOT_A_MEMBER = 'owner must be a member of this household';
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
+router.use(once);
 
 // Shared household view — both users see all savings entries (personal and together),
 // same transparency model as expenses/events.

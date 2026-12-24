@@ -4,6 +4,7 @@ const Category = require('../models/Category');
 const WishlistItem = require('../models/WishlistItem');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const once = require('../middleware/once');
 const { logAction } = require('../utils/audit');
 const { cleanName, MAX_NAME } = require('../utils/names');
 
@@ -44,6 +45,7 @@ function lookError({ icon, color, sortBy }) {
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
+router.use(once);
 
 // GET /api/categories?scope=expense — shared household view, all categories visible to both users.
 router.get('/', async (req, res) => {

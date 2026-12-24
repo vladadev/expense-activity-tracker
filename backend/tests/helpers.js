@@ -124,7 +124,7 @@ async function cleanupTestData() {
     ...new Set([...users.map((u) => u.household), ...memberships.map((m) => m.household)].filter(Boolean)),
   ];
 
-  const scoped = ['expenses', 'events', 'incomes', 'savings', 'categories', 'wishlistitems', 'auditlogs'];
+  const scoped = ['expenses', 'events', 'incomes', 'savings', 'categories', 'wishlistitems', 'auditlogs', 'sentwrites'];
   for (const name of scoped) {
     await db.collection(name).deleteMany({ household: { $in: householdIds } });
   }

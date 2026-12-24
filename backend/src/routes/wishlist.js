@@ -4,12 +4,14 @@ const WishlistItem = require('../models/WishlistItem');
 const Category = require('../models/Category');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const once = require('../middleware/once');
 const { CURRENCIES } = require('../config/categories');
 const { logAction } = require('../utils/audit');
 
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
+router.use(once);
 
 // Shared household view — both users see and can edit the full wishlist.
 router.get('/items', async (req, res) => {

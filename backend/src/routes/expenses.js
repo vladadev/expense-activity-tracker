@@ -4,6 +4,7 @@ const Expense = require('../models/Expense');
 const Category = require('../models/Category');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
+const once = require('../middleware/once');
 const { withDefaults } = require('../utils/plain');
 const { EXPENSE_TYPES, CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
@@ -11,6 +12,7 @@ const { logAction } = require('../utils/audit');
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
+router.use(once);
 
 async function categoryExists(householdId, name) {
   return Category.exists({ household: householdId, scope: 'expense', name });
