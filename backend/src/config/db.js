@@ -43,5 +43,16 @@ async function connectDB() {
   }
 }
 
+// For scripts that wipe or rewrite whole collections and have no business in
+// production. It goes by the name of the database it would connect to, not by
+// NODE_ENV: forgetting to set that is exactly the mistake it is here for.
+function assertDevDatabase() {
+  const dbName = describe(resolveUri() || '');
+  if (!/-(dev|test)$/.test(dbName)) {
+    throw new Error(`REFUSED: this script would run on "${dbName}", which is not a development database. Nothing was changed.`);
+  }
+}
+
 module.exports = connectDB;
 module.exports.resolveUri = resolveUri;
+module.exports.assertDevDatabase = assertDevDatabase;

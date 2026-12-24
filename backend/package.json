@@ -5,17 +5,17 @@
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
-    "test": "cross-env NODE_ENV=test node --test tests/auth.test.js tests/households.test.js tests/password.test.js tests/categories.test.js tests/memberships.test.js tests/authCache.test.js tests/lists.test.js tests/reminders.test.js tests/notificationTargets.test.js tests/passwordReset.test.js tests/sessionRevoke.test.js tests/hostileNames.test.js tests/listDigest.test.js tests/resetLimits.test.js tests/emailRules.test.js tests/pushToken.test.js tests/savingsOwner.test.js tests/changePasswordScript.test.js tests/signInLog.test.js",
+    "test": "cross-env NODE_ENV=test node --test tests/auth.test.js tests/households.test.js tests/password.test.js tests/categories.test.js tests/memberships.test.js tests/authCache.test.js tests/lists.test.js tests/reminders.test.js tests/notificationTargets.test.js tests/passwordReset.test.js tests/sessionRevoke.test.js tests/hostileNames.test.js tests/listDigest.test.js tests/resetLimits.test.js tests/emailRules.test.js tests/pushToken.test.js tests/savingsOwner.test.js tests/changePasswordScript.test.js tests/signInLog.test.js tests/devOnlyScripts.test.js",
     "dev": "cross-env NODE_ENV=development nodemon src/server.js",
     "dev:prod-db": "nodemon src/server.js",
     "start": "node src/server.js",
-    "seed:categories": "node src/utils/seedCategories.js",
-    "reset:data": "node src/utils/resetTransactionData.js",
+    "seed:categories": "cross-env NODE_ENV=development node src/utils/seedCategories.js",
+    "reset:data": "cross-env NODE_ENV=development node src/utils/resetTransactionData.js",
     "change:password": "node src/utils/changePassword.js",
     "backup": "node src/utils/backup.js",
     "restore": "node src/utils/restore.js",
     "verify:backup": "node src/utils/verifyBackup.js",
-    "migrate:households": "node src/utils/migrateToHouseholds.js",
+    "migrate:households": "cross-env NODE_ENV=development node src/utils/migrateToHouseholds.js",
     "migrate:memberships": "node src/utils/migrateToMemberships.js"
   },
   "dependencies": {

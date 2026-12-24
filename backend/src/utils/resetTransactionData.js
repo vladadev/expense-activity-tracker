@@ -1,9 +1,11 @@
 // One-time cleanup script — wipes all date-tied transaction history
 // (expenses, events, savings, income, audit log) while keeping user
 // accounts, categories, and wishlist folders/items untouched.
+// Development database only; it refuses any other.
 // Run with: npm run reset:data
 require('dotenv').config();
 const connectDB = require('../config/db');
+const { assertDevDatabase } = require('../config/db');
 const Expense = require('../models/Expense');
 const Event = require('../models/Event');
 const Savings = require('../models/Savings');
@@ -11,6 +13,7 @@ const Income = require('../models/Income');
 const AuditLog = require('../models/AuditLog');
 
 async function reset() {
+  assertDevDatabase();
   await connectDB();
 
   const [expenses, events, savings, income, auditLog] = await Promise.all([

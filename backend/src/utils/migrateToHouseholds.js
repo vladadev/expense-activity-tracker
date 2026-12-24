@@ -8,6 +8,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const connectDB = require('../config/db');
+const { assertDevDatabase } = require('../config/db');
 
 const Household = require('../models/Household');
 const User = require('../models/User');
@@ -30,6 +31,7 @@ const DATA_MODELS = [
 ];
 
 async function migrate() {
+  assertDevDatabase();
   await connectDB();
 
   const users = await User.find().sort({ createdAt: 1 });

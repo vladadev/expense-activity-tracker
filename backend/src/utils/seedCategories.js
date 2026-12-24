@@ -2,11 +2,13 @@
 // Run with: npm run seed:categories
 require('dotenv').config();
 const connectDB = require('../config/db');
+const { assertDevDatabase } = require('../config/db');
 const Category = require('../models/Category');
 const User = require('../models/User');
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_EVENT_CATEGORIES } = require('../config/categories');
 
 async function seed() {
+  assertDevDatabase();
   await connectDB();
 
   const anyUser = await User.findOne();
