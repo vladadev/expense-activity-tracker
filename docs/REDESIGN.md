@@ -576,6 +576,28 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [x] **What has not reached the server** (24 December 2026). Drawn on the
+      canvas in the row "Unosi bez interneta", built as drawn, live on both
+      phones with update `01a2a903`; he checked it there himself. In
+      `components/unsent/` and `screens/UnsentScreen.js`:
+      - a strip above the tab bar, in the layout rather than over it, on the
+        four tab screens and not on forms: green when entries wait, red when
+        one was not saved, amber when the app does not know its household.
+        Tapping it opens **Neposlato**. It replaced `PendingBanner`;
+      - Neposlato says what was not saved and why, what waits, and for which
+        household. Discarding asks once more;
+      - signing out asks only when something is unsent: send first, stay, or
+        delete, which is last, red, and counts. Nothing stays after it;
+      - an entry left by the version before this one asks for its household.
+      On Money and in a jar's history what waits is listed ("čeka vezu",
+      "izmena čeka vezu", "brisanje čeka vezu") and is in no sum until the
+      server has it. Under it: an entry belongs to the account and household it
+      was made in, waits up to seven days, and carries a key so the server does
+      not save it twice; only records wait, anything about the account needs a
+      connection. The rules are in `.claude/skills/offline-write/SKILL.md`.
+      Still open: a plan made or deleted offline is not marked on the calendar,
+      only on the strip.
+
 - [x] **The plan form, redesigned** (11 December 2026). He chose B, the
       calendar leaf. `components/plan/CalendarLeaf.js`: the month on a band,
       the day large, the weekday and "danas / sutra / za N dana" under it;

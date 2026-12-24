@@ -15,8 +15,8 @@ Talk to him in Serbian (Latin script). Code, commits and docs are in English.
 An expense and activity tracker that started as a private app for one
 household of two and is being taken to the Google Play Store, possibly paid.
 
-- `mobile/` — Expo SDK 54, React Native 0.81. Tests: `npx jest` (195 passing
-  as of October 2026), lint: `npx eslint src`.
+- `mobile/` — Expo SDK 54, React Native 0.81. Tests: `npx jest` (637 passing
+  as of December 2026), lint: `npx eslint src`.
 - `backend/` — Express + Mongoose on MongoDB Atlas. `npm run dev` runs it
   locally against the dev database; `npm test` uses node:test and refuses any
   database not named `-dev`/`-test`. Production is on Render with
@@ -45,9 +45,10 @@ channel **`design`**), installs beside it for trying things:
 cd mobile && npm run ota:design -- "what changed"
 ```
 
-The test build installed before 1.3.0 is on runtime 1.2.0 and no longer
-receives updates; it needs a new design build (`eas build --profile design`)
-before it can be used again. `IS_DESIGN` is now always true; the old screens
+The test build was rebuilt on 1.3.0 on 24 December 2026 (EAS build `f073ad01`)
+and receives updates again; a copy installed before that is on runtime 1.2.0
+and does not. Builds upload only what is committed (`requireCommit` in
+`eas.json`), so commit first. `IS_DESIGN` is now always true; the old screens
 behind `!IS_DESIGN` are dead and to be removed in their own change.
 `IS_TEST_BUILD` tells the two builds apart.
 
