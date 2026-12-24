@@ -43,7 +43,9 @@ export default function useFormSubmit({ run, success, navigation, errorMessage, 
         navigation.goBack();
         return;
       }
-      toast.error(err.response?.data?.error || errorMessage, () => self.current?.());
+      // No answer and not queued: the kind of change that will not wait.
+      const reason = err.response ? err.response.data?.error : err.code && t('toast.needsConnection');
+      toast.error(reason || errorMessage, () => self.current?.());
     } finally {
       if (alive.current) setSubmitting(false);
     }

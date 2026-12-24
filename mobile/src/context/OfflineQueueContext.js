@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from '../api/client';
 import { setOfflineHandler } from '../api/offlineHooks';
+import { mayWait } from '../api/queueRules';
 
 // Writes that could not reach the server, kept until they can.
 //
@@ -50,10 +51,15 @@ export function OfflineQueueProvider({ children }) {
       .then((raw) => {
         if (!raw) return;
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) setPending(parsed);
+        if (!Array.isArray(parsed) || !parsed.length) return;
+        // Up to 1.3.0 a password change could end up in here. Written back
+        // at once, so that it is gone from the phone and not just unused.
+        const records = parsed.filter(mayWait);
+        if (records.length < parsed.length) persist(records);
+        if (records.length) setPending(records);
       })
       .catch(() => {});
-  }, []);
+  }, [persist]);
 
   const enqueue = useCallback(
     (config) => {

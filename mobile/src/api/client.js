@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/env';
 import { reportError } from '../utils/errorReporting';
 import { offerToQueue } from './offlineHooks';
+import { mayWait } from './queueRules';
 import { getActiveHouseholdId, HOUSEHOLD_HEADER } from './activeHousehold';
 import { dropMemory } from './memoryCache';
 import { isRevocation, notifyRevoked, revocationPaused } from './sessionRevoked';
@@ -101,12 +102,11 @@ client.interceptors.response.use(
     // lets the change stay on screen and go out when the connection returns,
     // instead of being rolled back under someone who did nothing wrong.
     //
-    // Only writes, and only when there was no response at all: a 4xx means the
-    // server saw it and refused, which retrying would not fix.
-    const method = (error.config?.method || '').toLowerCase();
-    const isWrite = method === 'post' || method === 'put' || method === 'delete';
+    // Only records, and only when there was no response at all: a 4xx means the
+    // server saw it and refused, which retrying would not fix. Anything about
+    // the account or a household fails here and now, see queueRules.
     const noResponse = !error.response;
-    if (isWrite && noResponse && !error.config?.__fromQueue && offerToQueue(error.config)) {
+    if (noResponse && mayWait(error.config) && !error.config?.__fromQueue && offerToQueue(error.config)) {
       error.queued = true;
     }
     return Promise.reject(error);

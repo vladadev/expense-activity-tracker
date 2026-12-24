@@ -171,7 +171,7 @@ export default function HouseholdPondScreen({ route }) {
       closeLeave();
       await load();
     } catch (err) {
-      setLeaveError(err.response?.data?.error || t('household.leaveFailed'));
+      setLeaveError(err.response?.data?.error || (err.response ? t('household.leaveFailed') : t('toast.needsConnection')));
     } finally {
       setBusy(false);
     }
