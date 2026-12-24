@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
-    "test": "cross-env NODE_ENV=test node --test tests/auth.test.js tests/households.test.js tests/password.test.js tests/categories.test.js tests/memberships.test.js tests/authCache.test.js tests/lists.test.js tests/reminders.test.js tests/notificationTargets.test.js tests/passwordReset.test.js tests/sessionRevoke.test.js tests/hostileNames.test.js tests/listDigest.test.js tests/resetLimits.test.js",
+    "test": "cross-env NODE_ENV=test node --test tests/auth.test.js tests/households.test.js tests/password.test.js tests/categories.test.js tests/memberships.test.js tests/authCache.test.js tests/lists.test.js tests/reminders.test.js tests/notificationTargets.test.js tests/passwordReset.test.js tests/sessionRevoke.test.js tests/hostileNames.test.js tests/listDigest.test.js tests/resetLimits.test.js tests/emailRules.test.js",
     "dev": "cross-env NODE_ENV=development nodemon src/server.js",
     "dev:prod-db": "nodemon src/server.js",
     "start": "node src/server.js",
@@ -31,7 +31,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.5.2",
     "node-cron": "^3.0.3",
-    "nodemailer": "^6.10.1"
+    "nodemailer": "^11.1.0"
   },
   "devDependencies": {
     "cross-env": "^10.1.0",

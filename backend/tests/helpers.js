@@ -83,10 +83,11 @@ async function api(path, options = {}, token) {
 }
 
 let counter = 0;
-// Unique per run AND per call, so a re-run never collides with leftovers.
+// Unique per run AND per call, so a re-run never collides with leftovers,
+// nor two runs at the same time with each other.
 function uniqueEmail(prefix = 'test') {
   counter += 1;
-  return `${prefix}-${Date.now()}-${counter}@test.invalid`;
+  return `${prefix}-${Date.now()}-${process.pid}-${counter}@test.invalid`;
 }
 
 // Registers a throwaway account and remembers it for teardown.
@@ -134,4 +135,9 @@ async function cleanupTestData() {
   createdEmails.length = 0;
 }
 
-module.exports = { startTestServer, stopTestServer, api, createUser, cleanupTestData, uniqueEmail };
+// For an account a test registers itself, so that teardown finds it too.
+function removeLater(email) {
+  createdEmails.push(email);
+}
+
+module.exports = { removeLater, startTestServer, stopTestServer, api, createUser, cleanupTestData, uniqueEmail };

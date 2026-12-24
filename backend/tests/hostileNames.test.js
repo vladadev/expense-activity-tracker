@@ -1,6 +1,6 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, createUser, removeLater } = require('./helpers');
 const { outbox } = require('../src/utils/mailer');
 const { DEFAULT_EXPENSE_CATEGORIES } = require('../src/config/categories');
 const User = require('../src/models/User');
@@ -63,10 +63,9 @@ describe('names that are refused', () => {
 
   test('for an account', async () => {
     for (const name of BAD) {
-      const res = await api('/api/auth/register', {
-        method: 'POST',
-        body: { name, email: `bad-name-${Date.now()}@test.invalid`, password: 'password123' },
-      });
+      const email = `bad-name-${Date.now()}@test.invalid`;
+      removeLater(email);
+      const res = await api('/api/auth/register', { method: 'POST', body: { name, email, password: 'password123' } });
       assert.equal(res.status, 400, JSON.stringify(name));
     }
   });

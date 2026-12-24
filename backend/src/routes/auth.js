@@ -8,31 +8,30 @@ const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
 const { createHouseholdFor, membersOf } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
+const { cleanEmail, passwordProblem } = require('../utils/credentials');
 
 const router = express.Router();
 
 // POST /api/auth/register — creates the account AND its own household, so a
 // new user can start tracking immediately and invite a partner later.
 router.post('/register', async (req, res) => {
-  const { name, email, password } = req.body;
-  if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
+  const { name, password } = req.body;
+  if (typeof name !== 'string' || typeof req.body.email !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'Name, email, and password are required' });
   }
   if (!name.trim()) return res.status(400).json({ error: 'Name is required' });
   const accountName = cleanName(name);
   if (!accountName) return res.status(400).json({ error: `Enter a name of up to ${MAX_NAME} ordinary characters` });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({ error: 'Enter a valid email address' });
-  }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
-  }
+  const email = cleanEmail(req.body.email);
+  if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+  const weak = passwordProblem(password);
+  if (weak) return res.status(400).json({ error: weak });
 
-  const existing = await User.findOne({ email: email.toLowerCase() });
+  const existing = await User.findOne({ email });
   if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({ name: accountName, email: email.toLowerCase(), passwordHash });
+  const user = await User.create({ name: accountName, email, passwordHash });
   const household = await createHouseholdFor(user);
 
   const token = signToken(user);
@@ -58,7 +57,8 @@ router.post('/login', async (req, res) => {
     return res.status(400).json({ error: 'Email and password are required' });
   }
 
-  const user = await User.findOne({ email: email.toLowerCase() });
+  const address = cleanEmail(email);
+  const user = address && (await User.findOne({ email: address }));
   if (!user) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
@@ -109,15 +109,14 @@ const RESET_MAIL = {
 // whether or not the account exists, so the form cannot be used to find out
 // who has one.
 router.post('/forgot-password', async (req, res) => {
-  const { email, lang } = req.body;
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    return res.status(400).json({ error: 'Enter a valid email address' });
-  }
+  const { lang } = req.body;
+  const email = cleanEmail(req.body.email);
+  if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
   if (!isConfigured()) {
     return res.status(503).json({ error: 'Email is not set up on the server yet' });
   }
 
-  const issued = await issueCode(email.trim().toLowerCase());
+  const issued = await issueCode(email);
   if (issued) {
     const { user, code } = issued;
     const mail = (lang === 'en' ? RESET_MAIL.en : RESET_MAIL.sr)(user.name, code);
@@ -135,16 +134,17 @@ router.post('/forgot-password', async (req, res) => {
 // password and signs in, so the person lands in the app rather than back on
 // the login form typing what they have just chosen.
 router.post('/reset-password', async (req, res) => {
-  const { email, code, password } = req.body;
-  if (typeof email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
+  const { code, password } = req.body;
+  if (typeof req.body.email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'Email, code and new password are required' });
   }
-  if (password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
-  }
+  const email = cleanEmail(req.body.email);
+  if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+  const weak = passwordProblem(password);
+  if (weak) return res.status(400).json({ error: weak });
 
   const expired = { error: 'The code has expired. Ask for a new one.', code: 'expired' };
-  const guess = await tryCode(email.trim().toLowerCase(), code.trim());
+  const guess = await tryCode(email, code.trim());
   if (!guess.user) {
     if (guess.triesLeft > 0) {
       return res.status(400).json({ error: 'That code is not right.', code: 'wrong', triesLeft: guess.triesLeft });
@@ -177,9 +177,8 @@ router.post('/change-password', requireAuth, async (req, res) => {
   if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
     return res.status(400).json({ error: 'Both the current and the new password are required' });
   }
-  if (newPassword.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters' });
-  }
+  const weak = passwordProblem(newPassword, 'New password');
+  if (weak) return res.status(400).json({ error: weak });
 
   const user = await User.findById(req.userId);
   if (!user) return res.status(404).json({ error: 'Account not found' });
