@@ -73,7 +73,7 @@ router.post('/login', async (req, res) => {
   logAction({
     userId: user._id,
     userName: user.name,
-    householdId: await signInHousehold(user._id),
+    householdId: await signInHousehold(user),
     action: 'login',
     entityType: 'auth',
   });
@@ -159,7 +159,7 @@ router.post('/reset-password', async (req, res) => {
   logAction({
     userId: user._id,
     userName: user.name,
-    householdId: await signInHousehold(user._id),
+    householdId: await signInHousehold(user),
     action: 'update',
     entityType: 'auth',
     details: { change: 'password-reset' },

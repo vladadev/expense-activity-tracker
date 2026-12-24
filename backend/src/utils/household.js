@@ -87,15 +87,23 @@ async function membersOf(householdId) {
     .filter(Boolean);
 }
 
+// For an account from before memberships existed: it has no membership of any
+// kind, only the old field. One that has left somewhere does have a record,
+// marked left, and for it the old field would be a way back in.
+async function legacyHousehold(user) {
+  if (!user.household || (await Membership.exists({ user: user._id }))) return null;
+  return user.household;
+}
+
 // The household a sign-in is written down in: the longest-standing one the
 // person is STILL in. Not `user.household`, which keeps naming the first one
 // after they have left it, and would show those who stayed when they sign in.
-async function signInHousehold(userId) {
-  const oldest = await Membership.findOne({ user: userId, status: 'active' })
+async function signInHousehold(user) {
+  const oldest = await Membership.findOne({ user: user._id, status: 'active' })
     .sort({ joinedAt: 1 })
     .select('household')
     .lean();
-  return oldest ? oldest.household : null;
+  return oldest ? oldest.household : legacyHousehold(user);
 }
 
 // Whether an id sent by the app names somebody who is in this household now.
@@ -104,4 +112,4 @@ async function isMember(userId, householdId) {
   return Boolean(await Membership.exists({ user: userId, household: householdId, status: 'active' }));
 }
 
-module.exports = { generateUniqueCode, createHouseholdFor, membersOf, isMember, signInHousehold, INVITE_TTL_HOURS, MAX_MEMBERS };
+module.exports = { generateUniqueCode, createHouseholdFor, membersOf, isMember, legacyHousehold, signInHousehold, INVITE_TTL_HOURS, MAX_MEMBERS };

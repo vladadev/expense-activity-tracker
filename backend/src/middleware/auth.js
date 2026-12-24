@@ -3,6 +3,7 @@ const { verifyToken } = require('../utils/jwt');
 const User = require('../models/User');
 const Membership = require('../models/Membership');
 const authCache = require('../utils/authCache');
+const { legacyHousehold } = require('../utils/household');
 
 // Resolves the caller AND the household whose data they're allowed to touch.
 //
@@ -84,9 +85,10 @@ async function requireAuth(req, res, next) {
   // a household moved you into it, and an app that does not send the header
   // still expects that: landing it in the household it started with would make
   // joining look like it had silently failed.
-  // The legacy field is the last resort, for an account whose memberships have
-  // not been migrated yet. "None at all" is kept too: it is a real answer,
-  // and creating or joining a household is a membership write that clears it.
+  // The legacy field is the last resort, and only for an account that never
+  // had a membership at all; see legacyHousehold. "None at all" is kept too:
+  // it is a real answer, and creating or joining a household is a membership
+  // write that clears it.
   req.householdId = await authCache.remember(
     `default:${user._id}`,
     async () => {
@@ -94,7 +96,7 @@ async function requireAuth(req, res, next) {
         .sort({ joinedAt: -1 })
         .select('household')
         .lean();
-      return first ? first.household : user.household || null;
+      return first ? first.household : legacyHousehold(user);
     },
     { keepEmpty: true }
   );

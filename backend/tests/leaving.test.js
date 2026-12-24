@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const Membership = require('../src/models/Membership');
 
 before(startTestServer);
 after(stopTestServer);
@@ -44,4 +45,25 @@ test('an attempt to leave that is refused leaves the code alone', async () => {
   assert.equal((await leave(other.token, home, 'not the name')).status, 400);
   const mine = await api('/api/households/mine', as(home), owner.token);
   assert.equal(mine.body.household.inviteCode, inviteCode);
+});
+
+// Leaving the only household makes a new one straight after. If that second
+// step fails, the account has nowhere to be, and must not land in the old one.
+test('an account that left and has nowhere else is in no household, not in its first', async () => {
+  const { owner, other, home } = await pair('Nowhere');
+  // The first household is the one the owner made; the other stays in it.
+  await Membership.updateOne({ user: owner.user.id, household: home }, { status: 'left', leftAt: new Date() });
+
+  const res = await api('/api/expenses', {}, owner.token);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.code, 'NO_HOUSEHOLD');
+  assert.equal((await api('/api/expenses', as(home), other.token)).status, 200, 'the one who stayed is not affected');
+});
+
+test('an account from before memberships existed still reaches its household', async () => {
+  const old = await createUser('BeforeMemberships');
+  await Membership.deleteMany({ user: old.user.id });
+  const res = await api('/api/households/mine', {}, old.token);
+  assert.equal(res.status, 200);
+  assert.equal(String(res.body.household.id), String(old.user.household));
 });
