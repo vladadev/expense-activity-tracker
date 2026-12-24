@@ -12,7 +12,9 @@ const PUSH_TTL_SECONDS = 2419200;
 // after the LAST action, then send one aggregated push instead of one per item.
 const LIST_FLUSH_MS = 10 * 60 * 1000;
 
-// userId -> { userName, addedTitles: [], checkedTitles: [], uncheckedTitles: [], timer }
+// One digest per person AND household: somebody in two households must not have
+// what they did in one announced to the members of the other.
+// "userId:householdId" -> { userId, userName, householdId, addedTitles: [], checkedTitles: [], uncheckedTitles: [], timer }
 const pendingListActivity = new Map();
 
 function formatAmount(amount, currency) {
@@ -92,13 +94,12 @@ function isPurchaseFlip(action, entityType, details) {
 
 // kind: 'added' | 'checked' | 'unchecked'
 function queueListActivity({ userId, userName, householdId, kind, title, entityId }) {
-  const key = String(userId);
+  const key = `${userId}:${householdId}`;
   let pending = pendingListActivity.get(key);
   if (!pending) {
-    pending = { userName, householdId, addedTitles: [], checkedTitles: [], uncheckedTitles: [], entityIds: [], timer: null };
+    pending = { userId, userName, householdId, addedTitles: [], checkedTitles: [], uncheckedTitles: [], entityIds: [], timer: null };
     pendingListActivity.set(key, pending);
   }
-  pending.householdId = householdId;
   if (entityId && !pending.entityIds.includes(String(entityId))) pending.entityIds.push(String(entityId));
   if (kind === 'added') pending.addedTitles.push(title || '?');
   else if (kind === 'checked') pending.checkedTitles.push(title || '?');
@@ -143,7 +144,7 @@ async function flushListActivity(key) {
 
   const names = [...pending.addedTitles, ...pending.checkedTitles, ...pending.uncheckedTitles];
   const body = names.slice(0, 5).join(', ') + (names.length > 5 ? '…' : '');
-  await sendToOthers(key, pending.householdId, `${pending.userName} · ${parts.join(' · ')}`, body, {
+  await sendToOthers(pending.userId, pending.householdId, `${pending.userName} · ${parts.join(' · ')}`, body, {
     entityType: 'wishlistItem',
     entityIds: pending.entityIds.slice(-20),
     household: String(pending.householdId),
@@ -221,4 +222,11 @@ async function pushActionToPartner({ userId, userName, householdId, action, enti
   });
 }
 
-module.exports = { pushActionToPartner, cancelPendingListActivity, setPushTransport };
+// Sends every pending digest now instead of when its timer runs out.
+async function flushPendingListActivity() {
+  const keys = [...pendingListActivity.keys()];
+  for (const key of keys) clearTimeout(pendingListActivity.get(key).timer);
+  await Promise.all(keys.map(flushListActivity));
+}
+
+module.exports = { pushActionToPartner, cancelPendingListActivity, flushPendingListActivity, setPushTransport };
