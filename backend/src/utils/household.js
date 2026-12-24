@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Household = require('../models/Household');
 const Category = require('../models/Category');
 const Membership = require('../models/Membership');
@@ -86,4 +87,10 @@ async function membersOf(householdId) {
     .filter(Boolean);
 }
 
-module.exports = { generateUniqueCode, createHouseholdFor, membersOf, INVITE_TTL_HOURS, MAX_MEMBERS };
+// Whether an id sent by the app names somebody who is in this household now.
+async function isMember(userId, householdId) {
+  if (typeof userId !== 'string' || !mongoose.isValidObjectId(userId)) return false;
+  return Boolean(await Membership.exists({ user: userId, household: householdId, status: 'active' }));
+}
+
+module.exports = { generateUniqueCode, createHouseholdFor, membersOf, isMember, INVITE_TTL_HOURS, MAX_MEMBERS };

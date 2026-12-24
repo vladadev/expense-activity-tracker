@@ -6,6 +6,9 @@ const { requireHousehold } = require('../middleware/auth');
 const { withDefaults } = require('../utils/plain');
 const { CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
+const { isMember } = require('../utils/household');
+
+const NOT_A_MEMBER = 'owner must be a member of this household';
 
 const router = express.Router();
 router.use(requireAuth);
@@ -78,6 +81,10 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: `currency must be one of ${CURRENCIES.join(', ')}` });
   }
 
+  if (type === 'personal' && owner && !(await isMember(owner, req.householdId))) {
+    return res.status(400).json({ error: NOT_A_MEMBER });
+  }
+
   const entry = await Savings.create({
     household: req.householdId,
     type,
@@ -115,7 +122,12 @@ router.put('/:id', async (req, res) => {
     }
     entry.type = type;
   }
-  if (entry.type === 'personal' && owner) entry.owner = owner;
+  // The app sends the owner back with every edit. Unchanged is always fine:
+  // the entries of somebody who has left stay, and can still be corrected.
+  if (entry.type === 'personal' && owner && owner !== String(entry.owner)) {
+    if (!(await isMember(owner, req.householdId))) return res.status(400).json({ error: NOT_A_MEMBER });
+    entry.owner = owner;
+  }
   if (direction) {
     if (!['deposit', 'withdrawal'].includes(direction)) {
       return res.status(400).json({ error: 'direction must be deposit or withdrawal' });
