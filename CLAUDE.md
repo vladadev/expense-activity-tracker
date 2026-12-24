@@ -71,6 +71,11 @@ https://claude.ai/artifact/FZPPbbmEo6aRk3ub8v7CgQ
    again — he was once several publishes behind without knowing.
 5. **Don't build for monetization ahead of time**, but when a new feature stores
    data, give it a `household` field from day one.
+6. **Approvals are asked for, never waited for.** He should not have to know
+   or remember that something needs his OK. When work reaches a point that
+   does, stop there and end the message with that one question, saying what
+   happens on a yes. When there are several such points ahead, list them up
+   front and say that he will be asked at each.
 
 ## Decisions already taken — don't reopen without a reason
 
