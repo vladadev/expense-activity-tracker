@@ -33,14 +33,17 @@ router.get('/', async (req, res) => {
 router.get('/summary', async (req, res) => {
   const entries = withDefaults(Savings, await Savings.find({ household: req.householdId }).populate('owner', 'name').lean());
 
-  const personal = {}; // { [ownerName]: { [currency]: balance } }
-  const together = {}; // { [currency]: balance }
+  // Keyed by what people typed, so without a prototype: on a plain object a
+  // name like `__proto__` is not a new key but the parent of every object in
+  // the process, other households' included.
+  const personal = Object.create(null); // { [ownerName]: { [currency]: balance } }
+  const together = Object.create(null); // { [currency]: balance }
 
   for (const e of entries) {
     const signedAmount = e.direction === 'withdrawal' ? -e.amount : e.amount;
     if (e.type === 'personal') {
       const ownerName = e.owner?.name || 'Unknown';
-      if (!personal[ownerName]) personal[ownerName] = {};
+      if (!personal[ownerName]) personal[ownerName] = Object.create(null);
       personal[ownerName][e.currency] = (personal[ownerName][e.currency] || 0) + signedAmount;
     } else {
       together[e.currency] = (together[e.currency] || 0) + signedAmount;

@@ -5,6 +5,9 @@ const WishlistItem = require('../models/WishlistItem');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
+const { cleanName, MAX_NAME } = require('../utils/names');
+
+const BAD_NAME = `Enter a name of up to ${MAX_NAME} ordinary characters`;
 
 const SCOPES = ['expense', 'event', 'wishlist', 'todo'];
 // Scopes whose folders behave like checkable lists (nesting + cascade delete).
@@ -74,6 +77,8 @@ router.put('/reorder', async (req, res) => {
 router.post('/', async (req, res) => {
   const { name, scope, parent, icon, color } = req.body;
   if (!name || !scope) return res.status(400).json({ error: 'name and scope are required' });
+  const newName = cleanName(name);
+  if (!newName) return res.status(400).json({ error: BAD_NAME });
   if (!SCOPES.includes(scope)) return res.status(400).json({ error: `scope must be one of ${SCOPES.join(', ')}` });
   const badLook = lookError({ icon, color });
   if (badLook) return res.status(400).json({ error: badLook });
@@ -88,14 +93,14 @@ router.post('/', async (req, res) => {
     parentId = parentFolder._id;
   }
 
-  const existing = await Category.findOne({ household: req.householdId, scope, parent: parentId, name: name.trim() });
+  const existing = await Category.findOne({ household: req.householdId, scope, parent: parentId, name: newName });
   if (existing) return res.status(409).json({ error: 'A category with this name already exists' });
 
   // New folders go to the end of their sibling group.
   const lastSibling = await Category.findOne({ household: req.householdId, scope, parent: parentId }).sort({ order: -1 }).select('order');
   const category = await Category.create({
     household: req.householdId,
-    name: name.trim(),
+    name: newName,
     scope,
     parent: parentId,
     order: (lastSibling?.order ?? -1) + 1,
@@ -129,9 +134,8 @@ router.put('/:id', async (req, res) => {
   }
   const badLook = lookError(req.body);
   if (badLook) return res.status(400).json({ error: badLook });
-  if (name !== undefined && !String(name).trim()) {
-    return res.status(400).json({ error: 'name is required' });
-  }
+  const renamed = name === undefined ? undefined : cleanName(name);
+  if (renamed === null) return res.status(400).json({ error: BAD_NAME });
 
   const category = await Category.findOne({ _id: req.params.id, household: req.householdId });
   if (!category) return res.status(404).json({ error: 'Category not found' });
@@ -176,7 +180,7 @@ router.put('/:id', async (req, res) => {
     }
   }
 
-  const nextName = name !== undefined ? String(name).trim() : category.name;
+  const nextName = renamed ?? category.name;
   const clash = await Category.findOne({
     _id: { $ne: category._id },
     household: req.householdId,

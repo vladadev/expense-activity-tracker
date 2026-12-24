@@ -7,6 +7,7 @@ const { signToken } = require('../utils/jwt');
 const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
 const { createHouseholdFor, membersOf } = require('../utils/household');
+const { cleanName, MAX_NAME } = require('../utils/names');
 
 const router = express.Router();
 
@@ -18,6 +19,8 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ error: 'Name, email, and password are required' });
   }
   if (!name.trim()) return res.status(400).json({ error: 'Name is required' });
+  const accountName = cleanName(name);
+  if (!accountName) return res.status(400).json({ error: `Enter a name of up to ${MAX_NAME} ordinary characters` });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Enter a valid email address' });
   }
@@ -29,7 +32,7 @@ router.post('/register', async (req, res) => {
   if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
 
   const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({ name: name.trim(), email: email.toLowerCase(), passwordHash });
+  const user = await User.create({ name: accountName, email: email.toLowerCase(), passwordHash });
   const household = await createHouseholdFor(user);
 
   const token = signToken(user);
@@ -128,7 +131,7 @@ router.post('/forgot-password', async (req, res) => {
     user.resetAttempts = 0;
     await user.save();
 
-    const mail = (RESET_MAIL[lang] || RESET_MAIL.sr)(user.name, code);
+    const mail = (lang === 'en' ? RESET_MAIL.en : RESET_MAIL.sr)(user.name, code);
     try {
       await sendMail({ to: user.email, ...mail });
     } catch (err) {

@@ -11,6 +11,7 @@ const {
   INVITE_TTL_HOURS,
   MAX_MEMBERS,
 } = require('../utils/household');
+const { cleanName, MAX_NAME } = require('../utils/names');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -73,14 +74,15 @@ router.get('/mine', requireHousehold, async (req, res) => {
 // belonging to several.
 router.post('/', async (req, res) => {
   const { name } = req.body;
-  if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
-    return res.status(400).json({ error: 'Household name cannot be empty' });
+  const householdName = name === undefined ? undefined : cleanName(name);
+  if (householdName === null) {
+    return res.status(400).json({ error: `Enter a household name of up to ${MAX_NAME} ordinary characters` });
   }
 
   const user = await User.findById(req.userId);
   if (!user) return res.status(401).json({ error: 'Account no longer exists' });
 
-  const household = await createHouseholdFor(user, name && name.trim());
+  const household = await createHouseholdFor(user, householdName);
   res.status(201).json({ household: { id: household._id, name: household.name, memberCount: 1 } });
 });
 

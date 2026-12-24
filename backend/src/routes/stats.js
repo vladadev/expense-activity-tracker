@@ -8,17 +8,22 @@ const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
 
+// The rollups are keyed by category and by a person's name, which are things
+// people type. `dict()` has no prototype, so a name such as `__proto__` is an
+// ordinary key there instead of the parent of every object in the process.
+const dict = () => Object.create(null);
+
 function emptyCurrencyBucket() {
   return {
     total: 0,
     personalTotal: 0,
     togetherTotal: 0,
-    byCategory: {},
+    byCategory: dict(),
     // Same category rollup split by expense type, so clients can filter
     // charts to personal/together without refetching raw expenses.
-    byCategoryPersonal: {},
-    byCategoryTogether: {},
-    byOwner: {},
+    byCategoryPersonal: dict(),
+    byCategoryTogether: dict(),
+    byOwner: dict(),
   };
 }
 
@@ -35,7 +40,7 @@ router.get('/:date', async (req, res) => {
     await Expense.find({ household: req.householdId, date: { $gte: start, $lt: end } }).populate('owner', 'name').lean()
   );
 
-  const byCurrency = {};
+  const byCurrency = dict();
 
   for (const e of expenses) {
     if (!byCurrency[e.currency]) byCurrency[e.currency] = emptyCurrencyBucket();
@@ -72,12 +77,12 @@ router.get('/range/:from/:to', async (req, res) => {
     .select('date amount currency type category owner')
     .populate('owner', 'name');
 
-  const byDay = {};
-  const byCurrency = {};
+  const byDay = dict();
+  const byCurrency = dict();
 
   for (const e of expenses) {
     const day = e.date.toISOString().slice(0, 10);
-    if (!byDay[day]) byDay[day] = {};
+    if (!byDay[day]) byDay[day] = dict();
     if (!byDay[day][e.currency]) byDay[day][e.currency] = { total: 0, personal: 0, together: 0 };
     byDay[day][e.currency].total += e.amount;
     byDay[day][e.currency][e.type] += e.amount;
