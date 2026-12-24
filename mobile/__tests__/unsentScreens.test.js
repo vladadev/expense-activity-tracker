@@ -166,7 +166,7 @@ describe('signing out with something unsent', () => {
     await sheet();
     expect(words()).toContain('1 unos nije sačuvan');
     expect(button('Pošalji, pa me odjavi')).toBeUndefined();
-    await press('Pogledaj ih');
+    await press('Pogledaj');
     expect(navigation.navigate).toHaveBeenCalled();
   });
 });
