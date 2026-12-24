@@ -5,6 +5,9 @@ import useHistory from '../api/useHistory';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useDataEvents } from '../context/DataEventsContext';
+import { useAuth } from '../context/AuthContext';
+import { useHouseholds } from '../context/HouseholdContext';
+import { useOfflineQueue } from '../context/OfflineQueueContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import Screen from '../components/Screen';
 import AddButton from '../components/buttons/AddButton';
@@ -19,6 +22,7 @@ import useJars from '../components/money/useJars';
 import { JarGlyph, Pair, Plain, savingsGold, tint } from '../components/money/parts';
 import { jarHistory, jarKeyOf } from '../utils/jars';
 import { monthRange, dayOf } from '../utils/money';
+import { withPending } from '../utils/queuedEntry';
 import { formatDayHeader } from '../i18n/dateFormat';
 import { space, radius, type, font, tabular } from '../theme/scale';
 
@@ -27,7 +31,7 @@ const KINDS = ['savings'];
 // One jar: what is in it, what moved this month, and its history, with the
 // two things you come here to do. The other jars are one tap away along the
 // top, so going from yours to the shared one is not a trip back to Money.
-export default function JarScreen({ route }) {
+export default function JarScreen({ route, navigation }) {
   const { key: startKey, currency: shownCurrency } = route.params || {};
   const { t, language, currency: defaultCurrency } = useSettings();
   const currency = shownCurrency || defaultCurrency;
@@ -40,12 +44,17 @@ export default function JarScreen({ route }) {
   const { lists, failed, reload } = useHistory(KINDS);
   const entries = lists.savings;
   const { from, to } = monthRange(0);
-  const { jars } = useJars(entries, currency, from, to);
+  const { user } = useAuth();
+  const { activeId } = useHouseholds();
+  const { pending } = useOfflineQueue();
+  const { jars, members } = useJars(entries, currency, from, to);
   const [key, setKey] = useState(startKey);
   const [sheet, setSheet] = useState(null);
 
   const jar = jars.find((j) => j.key === key) || jars[0];
-  const history = useMemo(() => (jar ? jarHistory(entries, jar.key).map((e) => ({ id: e._id, type: 'savings', subtitle: e.description, owner: e.owner?.name, amount: e.amount, currency: e.currency, date: dayOf(e), raw: e })) : []), [entries, jar]);
+  // As on Money: what waits is in the history, and not in the balance.
+  const shown = useMemo(() => withPending(lists, pending, { household: activeId, user, members }).savings, [lists, pending, activeId, user, members]);
+  const history = useMemo(() => (jar ? jarHistory(shown, jar.key).map((e) => ({ id: e._id, type: 'savings', subtitle: e.description, owner: e.owner?.name, amount: e.amount, currency: e.currency, date: dayOf(e), raw: e })) : []), [shown, jar]);
 
   const remove = useCallback(
     (row) => {
@@ -147,8 +156,8 @@ export default function JarScreen({ route }) {
             last={index === history.length - 1}
             jarLabel={() => t(item.raw.direction === 'withdrawal' ? 'jar.withdrawKind' : 'jar.depositKind')}
             personColor={personColor}
-            onPress={() => setSheet({ key: jarKeyOf(item.raw), direction: item.raw.direction, entry: item.raw })}
-            onLongPress={() => remove(item)}
+            onPress={() => (item.raw.pending || item.raw.waits ? navigation.navigate('Unsent') : setSheet({ key: jarKeyOf(item.raw), direction: item.raw.direction, entry: item.raw }))}
+            onLongPress={item.raw.pending || item.raw.waits ? undefined : () => remove(item)}
             plainSub
           />
         )}

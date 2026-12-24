@@ -1,6 +1,6 @@
 import { translations } from '../src/i18n/translations';
 import { pluralForm } from '../src/i18n/plural';
-import { canRetry, describeEntry, pendingRecords, stripState, whenLabel, whyKey } from '../src/utils/queuedEntry';
+import { canRetry, describeEntry, pendingRecords, withPending, stripState, whenLabel, whyKey } from '../src/utils/queuedEntry';
 
 const t = (key, params) => {
   const form = params?.count != null ? pluralForm(params.count, 'sr') : 'other';
@@ -106,4 +106,31 @@ test('what waits is shown on Money, only for the household on screen', () => {
   expect(got.expenses).toEqual([expect.objectContaining({ _id: 'a', amount: 1, pending: true, owner: { _id: 'u1', name: 'Ana' } })]);
   expect(got.savings).toEqual([expect.objectContaining({ _id: 'd', pending: true, owner: { _id: 'u2', name: 'Bojan' } })]);
   expect(got.income).toEqual([]);
+});
+
+describe('a record already on the server, with a change to it still waiting', () => {
+  const ctx = { household: 'h1', user: { id: 'u1', name: 'Ana' }, members: [] };
+  const lists = { expenses: [{ _id: 'e1', amount: 5 }, { _id: 'e2', amount: 6 }, { _id: 'e3', amount: 7 }], income: null, savings: [] };
+  const wait = (method, url, household = 'h1') => ({ id: `q-${method}-${url}`, method, url, data: '{"amount":9}', household });
+
+  test('says so, and keeps the figures the server has', () => {
+    const got = withPending(lists, [wait('put', '/expenses/e1'), wait('delete', '/expenses/e2')], ctx);
+    expect(got.expenses).toEqual([{ _id: 'e1', amount: 5, waits: 'change' }, { _id: 'e2', amount: 6, waits: 'delete' }, { _id: 'e3', amount: 7 }]);
+  });
+
+  test('a deletion after a change is a deletion', () => {
+    const got = withPending(lists, [wait('delete', '/expenses/e1'), wait('put', '/expenses/e1')], ctx);
+    expect(got.expenses[0].waits).toBe('delete');
+  });
+
+  test('another household, and a new order, mark nothing', () => {
+    expect(withPending(lists, [wait('delete', '/expenses/e1', 'h2'), wait('put', '/categories/reorder')], ctx).expenses).toEqual(lists.expenses);
+  });
+
+  test('new entries are added, and a list not read yet stays unread', () => {
+    const got = withPending(lists, [{ id: 'n', method: 'post', url: '/expenses', data: '{"amount":1}', household: 'h1' }, wait('delete', '/income/i1')], ctx);
+    expect(got.expenses).toHaveLength(4);
+    expect(got.expenses[3]).toMatchObject({ _id: 'n', pending: true });
+    expect(got.income).toBeNull();
+  });
 });

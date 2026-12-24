@@ -29,7 +29,7 @@ import { Initial, Pair, Plain, savingsGold } from '../components/money/parts';
 import { formatMonthYear, formatDayHeader } from '../i18n/dateFormat';
 import { localDateString, monthRange, inRange, dayOf, buildBuckets } from '../utils/money';
 import { buildFeed } from '../utils/moneyFeed';
-import { pendingRecords } from '../utils/queuedEntry';
+import { withPending } from '../utils/queuedEntry';
 import { jarKeyOf } from '../utils/jars';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import useOnceHint from '../utils/useOnceHint';
@@ -132,11 +132,10 @@ export default function MoneyFeedScreen({ navigation }) {
 
   // What waits for a connection stands in the list with everything else, and
   // is left out of every sum until the server has it.
-  const shown = useMemo(() => {
-    if (!loaded || !pending.length) return lists;
-    const extra = pendingRecords(pending, { household: activeId, user, members });
-    return Object.fromEntries(KINDS.map((k) => [k, extra[k].length ? [...lists[k], ...extra[k]] : lists[k]]));
-  }, [loaded, lists, pending, activeId, user, members]);
+  const shown = useMemo(
+    () => withPending(lists, pending, { household: activeId, user, members }),
+    [lists, pending, activeId, user, members]
+  );
   const sections = useMemo(
     () => (loaded ? buildFeed(shown, { kind, currency, ownerName, from, to, query: searchOpen ? query : '' }) : []),
     [loaded, shown, kind, currency, ownerName, from, to, query, searchOpen]
@@ -189,7 +188,7 @@ export default function MoneyFeedScreen({ navigation }) {
   const open = useCallback(
     (row) => {
       const e = row.raw;
-      if (e.pending) navigation.navigate('Unsent');
+      if (e.pending || e.waits) navigation.navigate('Unsent');
       else if (row.type === 'expense') navigation.navigate('ExpenseForm', { date: dayOf(e), expense: e });
       else if (row.type === 'income') navigation.navigate('IncomeForm', { entry: e });
       else setSheet({ key: jarKeyOf(e), direction: e.direction, entry: e });
@@ -207,7 +206,7 @@ export default function MoneyFeedScreen({ navigation }) {
         jarLabel={jarLabel}
         personColor={personColor}
         onPress={() => open(item)}
-        onLongPress={item.raw.pending ? undefined : () => remove(item)}
+        onLongPress={item.raw.pending || item.raw.waits ? undefined : () => remove(item)}
       />
     ),
     [expenseCategories, jarLabel, personColor, open, remove]

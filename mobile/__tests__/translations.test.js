@@ -38,6 +38,7 @@ const DYNAMIC_KEYS = [
   'notif.savings.create', 'notif.savings.update', 'notif.savings.delete',
   'notif.income.create', 'notif.income.update', 'notif.income.delete',
   'notif.wishlistItem.create', 'notif.wishlistItem.update', 'notif.wishlistItem.delete',
+  'unsent.waits', 'unsent.waitsChange', 'unsent.waitsDelete',
   'unsent.new.expense',
   'unsent.new.income',
   'unsent.new.savings',

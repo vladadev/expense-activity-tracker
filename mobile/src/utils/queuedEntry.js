@@ -78,8 +78,7 @@ export function whenLabel(at, t, language, now = new Date()) {
 }
 
 // New money still waiting, in the shape Money's list draws, for the household
-// on screen. Only what is new: a change or a deletion already shows on the
-// record it was made to.
+// on screen. Changes and deletions are marks on what is there: withPending.
 export function pendingRecords(pending, { household, user, members }) {
   const out = { expenses: [], income: [], savings: [] };
   for (const entry of pending) {
@@ -92,4 +91,25 @@ export function pendingRecords(pending, { household, user, members }) {
     list.push({ ...body, _id: entry.id, pending: true, owner: { _id: id, name } });
   }
   return out;
+}
+
+// The money lists as they should be drawn while something waits: new entries
+// added, and a record with a change or a deletion on its way marked as such.
+// It keeps the server's figures, so the list and the sums above it agree; left
+// unmarked, a deleted expense just stood there as if nothing had happened.
+export function withPending(lists, pending, ctx) {
+  if (!pending.length) return lists;
+  const waits = {};
+  for (const { url, method, household } of pending) {
+    const [, kind, id] = (url || '').split('/');
+    if (method === 'post' || !id || String(household) !== String(ctx.household) || waits[`${kind}/${id}`] === 'delete') continue;
+    waits[`${kind}/${id}`] = method === 'delete' ? 'delete' : 'change';
+  }
+  const added = pendingRecords(pending, ctx);
+  return Object.fromEntries(
+    Object.entries(lists).map(([kind, list]) => [
+      kind,
+      list && [...list.map((e) => (waits[`${kind}/${e._id}`] ? { ...e, waits: waits[`${kind}/${e._id}`] } : e)), ...(added[kind] || [])],
+    ])
+  );
 }

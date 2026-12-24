@@ -50,7 +50,8 @@ function FeedRow({ row, first, last, categories, jarLabel, personColor, onPress,
     prefix = out ? '−' : '';
   }
 
-  if (e.pending) sub = [t('unsent.waits'), sub].filter(Boolean).join(' · ');
+  const waiting = e.pending ? 'unsent.waits' : e.waits === 'delete' ? 'unsent.waitsDelete' : e.waits ? 'unsent.waitsChange' : null;
+  if (waiting) sub = [t(waiting), sub].filter(Boolean).join(' · ');
 
   return (
     <Pressable
