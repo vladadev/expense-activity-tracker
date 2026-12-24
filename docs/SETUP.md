@@ -71,6 +71,8 @@ copy  env\mobile.env.local  D:\Projects\duo-tracker\mobile\.env.local
 `backend/.env` holds `MONGODB_URI`, `JWT_SECRET`, `PORT` and `SENTRY_DSN`, and for
 the forgotten-password mail `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
 `MAIL_FROM` (Gmail with an app password; without them only that mail is off).
+Render has one more, `NODE_OPTIONS=--disable-proto=delete`; it is not a secret
+and is not needed locally.
 `mobile/.env.local` holds `SENTRY_AUTH_TOKEN`, which is only used when
 publishing, to upload source maps.
 

@@ -117,6 +117,25 @@ found through memberships, so a second household's reminders arrive too (until
 keeps one push token, from whichever app registered last: the real app or
 Pond (test). A task is never ticked off by its reminder.
 
+**What people type is checked in one place each.** Names of accounts,
+households and categories in `utils/names.js` (60 characters, no control
+characters, none of the names every JavaScript object already has); email
+addresses and new passwords in `utils/credentials.js`; push tokens in
+`utils/pushToken.js`. A summary keyed by something a person typed is built with
+`Object.create(null)`, never `{}`. As a second layer the server runs with
+`--disable-proto=delete`, set on Render as the variable `NODE_OPTIONS`.
+
+**A password reset code is counted before it is compared**
+(`utils/passwordReset.js`), in one conditional write per step, so the limits
+hold when requests arrive together: one mail a minute, five tries per code,
+five codes and ten wrong tries per account in 24 hours, and a code sets a
+password once.
+
+**A phone gets notifications for one account.** Registering its push token
+takes it off every other account, and signing out clears it. App 1.3.0 does
+not say which phone is signing out, so there the account's one stored token is
+cleared; it registers again the next time the app is opened.
+
 **Who may act where is remembered for a minute** (`utils/authCache.js`). The
 user and membership lookups in `middleware/auth.js` used to run on every
 request; the answers are now kept in the server's memory, and any write to a
