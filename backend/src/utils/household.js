@@ -87,10 +87,21 @@ async function membersOf(householdId) {
     .filter(Boolean);
 }
 
+// The household a sign-in is written down in: the longest-standing one the
+// person is STILL in. Not `user.household`, which keeps naming the first one
+// after they have left it, and would show those who stayed when they sign in.
+async function signInHousehold(userId) {
+  const oldest = await Membership.findOne({ user: userId, status: 'active' })
+    .sort({ joinedAt: 1 })
+    .select('household')
+    .lean();
+  return oldest ? oldest.household : null;
+}
+
 // Whether an id sent by the app names somebody who is in this household now.
 async function isMember(userId, householdId) {
   if (typeof userId !== 'string' || !mongoose.isValidObjectId(userId)) return false;
   return Boolean(await Membership.exists({ user: userId, household: householdId, status: 'active' }));
 }
 
-module.exports = { generateUniqueCode, createHouseholdFor, membersOf, isMember, INVITE_TTL_HOURS, MAX_MEMBERS };
+module.exports = { generateUniqueCode, createHouseholdFor, membersOf, isMember, signInHousehold, INVITE_TTL_HOURS, MAX_MEMBERS };

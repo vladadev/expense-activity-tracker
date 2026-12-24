@@ -6,7 +6,7 @@ const User = require('../models/User');
 const { signToken } = require('../utils/jwt');
 const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
-const { createHouseholdFor, membersOf } = require('../utils/household');
+const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, passwordProblem } = require('../utils/credentials');
 const { isPushToken } = require('../utils/pushToken');
@@ -73,7 +73,7 @@ router.post('/login', async (req, res) => {
   logAction({
     userId: user._id,
     userName: user.name,
-    householdId: user.household,
+    householdId: await signInHousehold(user._id),
     action: 'login',
     entityType: 'auth',
   });
@@ -159,7 +159,7 @@ router.post('/reset-password', async (req, res) => {
   logAction({
     userId: user._id,
     userName: user.name,
-    householdId: user.household,
+    householdId: await signInHousehold(user._id),
     action: 'update',
     entityType: 'auth',
     details: { change: 'password-reset' },
