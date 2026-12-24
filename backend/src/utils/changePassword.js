@@ -1,6 +1,5 @@
-// Changes an account's password. Exists because the app has no
-// change-password screen yet, and a password that has been written down
-// somewhere (a chat, a note, an old .env) needs a way to be retired.
+// Changes an account's password from the server's side, for when the app
+// cannot: nobody is signed in and the reset mail does not arrive.
 //
 // The new password is typed at the prompt, never passed as an argument —
 // command-line arguments end up in shell history.
@@ -11,8 +10,7 @@ const readline = require('readline');
 const bcrypt = require('bcryptjs');
 const connectDB = require('../config/db');
 const User = require('../models/User');
-
-const MIN_LENGTH = 8;
+const { cleanEmail, passwordProblem } = require('./credentials');
 
 function ask(question) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -23,7 +21,7 @@ function ask(question) {
 }
 
 async function run() {
-  const email = process.argv[2];
+  const email = cleanEmail(process.argv[2]);
   if (!email) {
     console.error('Usage: npm run change:password -- <email>');
     process.exit(1);
@@ -31,7 +29,7 @@ async function run() {
 
   await connectDB();
 
-  const user = await User.findOne({ email: email.toLowerCase() });
+  const user = await User.findOne({ email });
   if (!user) {
     console.error(`No account found for ${email}`);
     process.exit(1);
@@ -39,8 +37,9 @@ async function run() {
 
   console.log(`Changing the password for: ${user.name} (${user.email})\n`);
   const password = await ask('New password: ');
-  if (!password || password.length < MIN_LENGTH) {
-    console.error(`Password must be at least ${MIN_LENGTH} characters.`);
+  const weak = passwordProblem(password);
+  if (weak) {
+    console.error(`${weak}.`);
     process.exit(1);
   }
   const confirm = await ask('Repeat it: ');
@@ -56,10 +55,14 @@ async function run() {
   }
 
   user.passwordHash = await bcrypt.hash(password, 10);
+  // Tokens from before carry the old number and are refused.
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
 
   console.log(`\nPassword updated for ${user.email}.`);
-  console.log('Existing sessions stay signed in (tokens are valid for 30 days).');
+  // Up to a minute, because the running server remembers who is signed in
+  // for that long and does not hear about a write made by this script.
+  console.log('Every phone using this account is signed out within a minute and asks for the new password.');
   process.exit(0);
 }
 
