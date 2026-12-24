@@ -2,8 +2,8 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../config/env';
 import { reportError } from '../utils/errorReporting';
-import { offerToQueue } from './offlineHooks';
-import { mayWait } from './queueRules';
+import { offerToQueue, queueOwner, serverAnswered } from './offlineHooks';
+import { KEY_HEADER, mayWait, newKey } from './queueRules';
 import { getActiveHouseholdId, HOUSEHOLD_HEADER } from './activeHousehold';
 import { dropMemory } from './memoryCache';
 import { isRevocation, notifyRevoked, revocationPaused } from './sessionRevoked';
@@ -51,6 +51,14 @@ client.interceptors.request.use(async (config) => {
   if (household && !config.headers[HOUSEHOLD_HEADER]) {
     config.headers[HOUSEHOLD_HEADER] = household;
   }
+
+  // Numbered on the first attempt already: an answer can be lost after the
+  // server has saved the record, and then the repeat is the second one.
+  if (mayWait(config) && !config.headers[KEY_HEADER]) {
+    const key = newKey();
+    if (key) config.headers[KEY_HEADER] = key;
+  }
+  config.__owner = queueOwner();
   return config;
 });
 
@@ -73,6 +81,7 @@ export function shouldDropCache(method) {
 client.interceptors.response.use(
   (response) => {
     if (shouldDropCache(response.config?.method)) dropMemory();
+    if (!response.config?.__fromQueue) serverAnswered();
     return response;
   },
   (error) => {

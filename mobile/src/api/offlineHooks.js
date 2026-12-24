@@ -4,18 +4,33 @@
 // the client — so the provider registers itself here at mount and the
 // interceptor reaches it through this one indirection.
 
-let handler = null;
+let queue = null;
 
-export function setOfflineHandler(fn) {
-  handler = fn;
+// { owner, take(config), answered() }: whose queue it is, a write for it to
+// keep, and word that the server can be reached.
+export function setOfflineQueue(next) {
+  queue = next;
+  return () => {
+    if (queue === next) queue = null;
+  };
+}
+
+// Stamped on a request as it leaves, because by the time it fails somebody
+// else may be signed in.
+export function queueOwner() {
+  return queue ? queue.owner : null;
 }
 
 // Returns true when the write was taken over by the queue.
 export function offerToQueue(config) {
-  if (!handler) return false;
+  if (!queue || config.__owner !== queue.owner) return false;
   try {
-    return handler(config) === true;
-  } catch (err) {
+    return queue.take(config) === true;
+  } catch {
     return false;
   }
+}
+
+export function serverAnswered() {
+  if (queue) queue.answered();
 }

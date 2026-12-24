@@ -28,11 +28,21 @@ write got **no response** and was accepted into the offline queue. Reverting a
 queued write is a real bug: the change is going to be sent, so the screen would
 show the old value and then flip back minutes later.
 
+Only records are queued: `src/api/queueRules.js` lists the addresses. A new
+record route has to be added there, and its router needs `router.use(once)`
+after `requireHousehold` on the server, which is what stops a repeat from
+making a second record. Anything about the account or a household fails at once
+without a connection, on purpose.
+
+A queued entry keeps its account, its household and its key. An answer that is
+about the moment (401, 408, 425, 429, 5xx) keeps it waiting, up to seven days;
+any other refusal moves it to `refused`, for the person to see.
+
 ## 2. Temporary ids must never reach the server
 
 An optimistic create invents an id like `temp-1712…`. Mongo cannot cast that,
-and a queued request carrying one **fails forever** — it retries 20 times and
-then sits in the queue looking broken. Filter before sending:
+and a queued request carrying one can only be **refused** — the person is then
+told something was not saved. Filter before sending:
 
 ```js
 const realIds = ids.filter((id) => !String(id).startsWith('temp-'));

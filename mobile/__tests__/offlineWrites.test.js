@@ -1,5 +1,5 @@
 import client from '../src/api/client';
-import { setOfflineHandler } from '../src/api/offlineHooks';
+import { setOfflineQueue } from '../src/api/offlineHooks';
 import { mayWait } from '../src/api/queueRules';
 
 jest.mock('../src/utils/errorReporting', () => ({ reportError: jest.fn() }));
@@ -10,9 +10,12 @@ beforeAll(() => {
   client.defaults.adapter = async (config) => {
     throw Object.assign(new Error('Network Error'), { config, code: 'ERR_NETWORK' });
   };
-  setOfflineHandler((config) => {
-    offered.push(config.url);
-    return true;
+  setOfflineQueue({
+    owner: 'ana',
+    take: (config) => {
+      offered.push(config.url);
+      return true;
+    },
   });
 });
 beforeEach(() => { offered.length = 0; });
