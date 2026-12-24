@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
-    "test": "cross-env NODE_ENV=test node --test tests/auth.test.js tests/households.test.js tests/password.test.js tests/categories.test.js tests/memberships.test.js tests/authCache.test.js tests/lists.test.js tests/reminders.test.js tests/notificationTargets.test.js tests/passwordReset.test.js tests/sessionRevoke.test.js tests/hostileNames.test.js tests/listDigest.test.js tests/resetLimits.test.js tests/emailRules.test.js tests/pushToken.test.js tests/savingsOwner.test.js tests/changePasswordScript.test.js tests/signInLog.test.js tests/devOnlyScripts.test.js",
+    "test": "cross-env NODE_ENV=test node --test tests/auth.test.js tests/households.test.js tests/password.test.js tests/categories.test.js tests/memberships.test.js tests/authCache.test.js tests/lists.test.js tests/reminders.test.js tests/notificationTargets.test.js tests/passwordReset.test.js tests/sessionRevoke.test.js tests/hostileNames.test.js tests/listDigest.test.js tests/resetLimits.test.js tests/emailRules.test.js tests/pushToken.test.js tests/savingsOwner.test.js tests/changePasswordScript.test.js tests/signInLog.test.js tests/devOnlyScripts.test.js tests/leaving.test.js",
     "dev": "cross-env NODE_ENV=development nodemon src/server.js",
     "dev:prod-db": "nodemon src/server.js",
     "start": "node src/server.js",

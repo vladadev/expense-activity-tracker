@@ -177,6 +177,11 @@ router.post('/leave', requireHousehold, async (req, res) => {
     return res.status(409).json({ error: 'You are the only member, there is nothing to leave' });
   }
 
+  // Whoever leaves may know the code that is out, and it would let them back
+  // in. Before the membership ends, so that a failure here leaves a code to
+  // mint again rather than a way back.
+  await Household.updateOne({ _id: household._id }, { inviteCode: null, inviteCodeExpiresAt: null });
+
   await Membership.findOneAndUpdate(
     { user: req.userId, household: household._id, status: 'active' },
     { status: 'left', leftAt: new Date() }
