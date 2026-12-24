@@ -9,6 +9,7 @@ const { logAction } = require('../utils/audit');
 const { createHouseholdFor, membersOf } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, passwordProblem } = require('../utils/credentials');
+const { isPushToken } = require('../utils/pushToken');
 
 const router = express.Router();
 
@@ -211,7 +212,17 @@ router.post('/change-password', requireAuth, async (req, res) => {
 // Stateless JWT — logout is a client-side token clear. This endpoint exists
 // so the client has a consistent call to make (and a hook point later if we
 // ever add refresh tokens / a denylist).
-router.post('/logout', requireAuth, (req, res) => {
+//
+// It also stops notifications to the phone that is signing out. An app that
+// sends its push token clears only that one; 1.3.0 and older do not say which
+// phone they are, and there the account's one stored phone is cleared, which
+// registers again the next time the app is opened on it.
+router.post('/logout', requireAuth, async (req, res) => {
+  const { expoPushToken } = req.body || {};
+  await User.updateOne(
+    { _id: req.userId, ...(isPushToken(expoPushToken) ? { expoPushToken } : {}) },
+    { expoPushToken: null }
+  );
   logAction({
     userId: req.userId,
     userName: req.userName,
