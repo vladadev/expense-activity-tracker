@@ -292,3 +292,29 @@ describe('the app that is on the phones now', () => {
     assert.equal((await join(guest, long)).status, 404);
   });
 });
+
+describe('a refusal', () => {
+  test('carries a code, so that the app can say it in the language it is in', async () => {
+    const host = await createUser('RefuseHost');
+    const guest = await createUser('RefuseGuest');
+
+    const wrong = await join(guest, 'AAAAABBBBB');
+    assert.deepEqual([wrong.status, wrong.body.code], [404, 'WRONG_CODE']);
+
+    const own = await join(host, (await invite(host)).body.inviteCode);
+    assert.deepEqual([own.status, own.body.code], [409, 'ALREADY_IN']);
+
+    // The last place goes while they wait at the door.
+    const asked = await join(guest, (await invite(host)).body.inviteCode);
+    assert.equal(asked.status, 202);
+    const others = await Promise.all(Array.from({ length: MAX_MEMBERS - 1 }, (_, i) => createUser(`Filler${i}`)));
+    await Membership.insertMany(others.map((o) => ({ user: o.user.id, household: host.user.household })));
+    const full = await decide(host, asked.body.request.id, 'approve');
+    assert.deepEqual([full.status, full.body.code], [409, 'FULL']);
+    const noMore = await invite(host);
+    assert.deepEqual([noMore.status, noMore.body.code], [409, 'FULL']);
+
+    const gone = await decide(host, String(new (require('mongoose').Types.ObjectId)()), 'approve');
+    assert.deepEqual([gone.status, gone.body.code], [404, 'NOT_WAITING']);
+  });
+});

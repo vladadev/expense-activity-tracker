@@ -28,6 +28,7 @@ router.use(requireAuth);
 const knowsApproval = (req) => req.body?.format === 2;
 
 const same = (a, b) => String(a) === String(b);
+const FULL = { error: 'This household is already full', code: 'FULL' };
 const waiting = () => ({ status: 'waiting', expiresAt: { $gt: new Date() } });
 
 // Answers with a refusal thrown by changeMembers; anything else goes on.
@@ -140,7 +141,7 @@ router.post('/', async (req, res) => {
 router.post('/invite', requireHousehold, async (req, res) => {
   const memberCount = await Membership.countDocuments({ household: req.householdId, status: 'active' });
   if (memberCount >= MAX_MEMBERS) {
-    return res.status(409).json({ error: 'This household is already full' });
+    return res.status(409).json(FULL);
   }
   res.json(await invite.mint(req.householdId, { old: !knowsApproval(req) }));
 });
@@ -167,7 +168,7 @@ router.post('/join', async (req, res) => {
   const wait = await take(key);
   if (wait > 0) return tooSoon(res, wait);
 
-  const wrong = { error: 'That invite code is invalid or has expired' };
+  const wrong = { error: 'That invite code is invalid or has expired', code: 'WRONG_CODE' };
   const household = await invite.findByCode(code);
   if (!household) return res.status(404).json(wrong);
   await giveBack(key);
@@ -176,12 +177,12 @@ router.post('/join', async (req, res) => {
   // Refused before the code is used up, so that it still works for whoever it
   // was meant for.
   if (await Membership.exists({ ...mine, status: 'active' })) {
-    return res.status(409).json({ error: 'You are already in this household' });
+    return res.status(409).json({ error: 'You are already in this household', code: 'ALREADY_IN' });
   }
   const already = { error: 'You have already asked. A member of the household has to approve it.', code: 'WAITING_APPROVAL' };
   if (await JoinRequest.exists({ ...mine, ...waiting() })) return res.status(409).json(already);
   if ((await Membership.countDocuments({ household: household._id, status: 'active' })) >= MAX_MEMBERS) {
-    return res.status(409).json({ error: 'This household is already full' });
+    return res.status(409).json(FULL);
   }
   if (!(await invite.useUp(household._id, code))) return res.status(404).json(wrong);
 
@@ -217,7 +218,7 @@ router.delete('/requests/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-const NO_REQUEST = { error: 'That request is no longer waiting' };
+const NO_REQUEST = { error: 'That request is no longer waiting', code: 'NOT_WAITING' };
 
 // POST /api/households/requests/:id/approve — let them in. Any member can.
 router.post('/requests/:id/approve', requireHousehold, refusing(async (req, res) => {
@@ -228,7 +229,7 @@ router.post('/requests/:id/approve', requireHousehold, refusing(async (req, res)
     if (!request) throw new Refused(404, NO_REQUEST);
     if (members.some((m) => same(m.user, request.user))) return { household, userId: request.user };
     // Undoes the deletion above: they go on waiting for a place.
-    if (members.length >= MAX_MEMBERS) throw new Refused(409, { error: 'This household is already full' });
+    if (members.length >= MAX_MEMBERS) throw new Refused(409, FULL);
     await Membership.create([{ user: request.user, household: household._id }], { session });
     return { household, userId: request.user };
   });
