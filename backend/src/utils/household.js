@@ -1,36 +1,14 @@
 const mongoose = require('mongoose');
+const authCache = require('./authCache');
 const Household = require('../models/Household');
 const Category = require('../models/Category');
 const Membership = require('../models/Membership');
 const User = require('../models/User');
 const { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_EVENT_CATEGORIES } = require('../config/categories');
 
-// Unambiguous alphabet: no O/0, I/1, or similar-looking pairs, because these
-// codes get read aloud or typed from a screenshot.
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CODE_LENGTH = 6;
-const INVITE_TTL_HOURS = 72;
 // Six is a household, not a company. The number exists so an invite code
 // cannot quietly become a public door.
 const MAX_MEMBERS = 6;
-
-function generateCode() {
-  let code = '';
-  for (let i = 0; i < CODE_LENGTH; i++) {
-    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
-  }
-  return code;
-}
-
-// Retries on the (unlikely) chance of colliding with a live code.
-async function generateUniqueCode() {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const code = generateCode();
-    const taken = await Household.exists({ inviteCode: code });
-    if (!taken) return code;
-  }
-  throw new Error('Could not generate a unique invite code');
-}
 
 // Every new account gets its own household immediately, so the app is fully
 // usable alone — inviting a partner is an optional step afterwards, not a
@@ -39,6 +17,7 @@ async function createHouseholdFor(user, name) {
   const household = await Household.create({
     name: name || `${user.name}'s household`,
     createdBy: user._id,
+    owner: user._id,
   });
 
   const defaults = [
@@ -87,6 +66,50 @@ async function membersOf(householdId) {
     .filter(Boolean);
 }
 
+// The people in it now, the longest-standing first.
+const activeMembers = (householdId, session = null) =>
+  Membership.find({ household: householdId, status: 'active' }).sort({ joinedAt: 1, _id: 1 }).session(session);
+
+// Who owns it: whoever is written down, for as long as they are in it, and
+// otherwise the longest-standing member. `members` as activeMembers gives them.
+function ownerOf(household, members) {
+  const written = household.owner && members.find((m) => String(m.user) === String(household.owner));
+  const owner = written || members[0];
+  return owner ? owner.user : null;
+}
+
+// Thrown out of changeMembers to undo everything and answer with this.
+class Refused extends Error {
+  constructor(status, body) {
+    super(body.error);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+// Every change to who is in a household goes through here, one at a time.
+//
+// Counting the members and then adding one let everybody who arrived together
+// count the same number, and a household of six ended up with nine; two people
+// leaving together each saw the other still there. Writing to the household
+// first makes the second change wait for the first and then start over, seeing
+// what the first one did.
+async function changeMembers(householdId, work) {
+  let result;
+  try {
+    await mongoose.connection.transaction(async (session) => {
+      const household = await Household.findOneAndUpdate({ _id: householdId }, { $inc: { membersVersion: 1 } }, { new: true, session });
+      if (!household) throw new Refused(404, { error: 'Household not found' });
+      result = await work({ household, session, members: await activeMembers(householdId, session) });
+    });
+  } finally {
+    // The models empty this as they write, which here is before the change can
+    // be seen: a request in between would remember the old answer.
+    authCache.forgetAll();
+  }
+  return result;
+}
+
 // For an account from before memberships existed: it has no membership of any
 // kind, only the old field. One that has left somewhere does have a record,
 // marked left, and for it the old field would be a way back in.
@@ -112,4 +135,15 @@ async function isMember(userId, householdId) {
   return Boolean(await Membership.exists({ user: userId, household: householdId, status: 'active' }));
 }
 
-module.exports = { generateUniqueCode, createHouseholdFor, membersOf, isMember, legacyHousehold, signInHousehold, INVITE_TTL_HOURS, MAX_MEMBERS };
+module.exports = {
+  createHouseholdFor,
+  membersOf,
+  activeMembers,
+  ownerOf,
+  changeMembers,
+  Refused,
+  isMember,
+  legacyHousehold,
+  signInHousehold,
+  MAX_MEMBERS,
+};

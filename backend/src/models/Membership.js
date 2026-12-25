@@ -18,6 +18,8 @@ const membershipSchema = new mongoose.Schema(
     // Decides the member's colour, and the order they are listed in.
     joinedAt: { type: Date, default: Date.now },
     leftAt: { type: Date, default: null },
+    // Set when the owner removed them, empty when they left by themselves.
+    removedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     // Kept as an explicit value rather than inferred from leftAt, because the
     // unique index below has to filter on it. A partial index can filter on a
     // value; it cannot filter on a field being absent.

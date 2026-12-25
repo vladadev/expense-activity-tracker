@@ -1,7 +1,7 @@
 const { test, before, after, describe } = require('node:test');
 const { MAX_MEMBERS } = require('../src/utils/household');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 
 before(startTestServer);
 after(stopTestServer);
@@ -111,12 +111,7 @@ describe('invites', () => {
     const a = await userWithExpense('InviteA', 'shared-history');
     const b = await createUser('InviteB');
 
-    const invite = await api('/api/households/invite', { method: 'POST' }, a.token);
-    assert.equal(invite.status, 200);
-    assert.match(invite.body.inviteCode, /^[A-Z2-9]{6}$/);
-
-    const join = await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, b.token);
-    assert.equal(join.status, 200);
+    await bring(a.token, b.token);
 
     const seenByB = await api('/api/expenses', {}, b.token);
     assert.ok(seenByB.body.expenses.some((e) => e.description === 'shared-history'));
@@ -147,13 +142,7 @@ describe('invites', () => {
     const a = await createUser('FullA');
     for (let i = 0; i < MAX_MEMBERS - 1; i++) {
       const joiner = await createUser(`FullJoiner${i}`);
-      const invite = await api('/api/households/invite', { method: 'POST' }, a.token);
-      const joined = await api(
-        '/api/households/join',
-        { method: 'POST', body: { code: invite.body.inviteCode } },
-        joiner.token
-      );
-      assert.equal(joined.status, 200, `joiner ${i} should have been let in`);
+      await bring(a.token, joiner.token);
     }
 
     const another = await api('/api/households/invite', { method: 'POST' }, a.token);
@@ -163,8 +152,7 @@ describe('invites', () => {
   test('a household below the limit still accepts invites', async () => {
     const a = await createUser('RoomA');
     const b = await createUser('RoomB');
-    const invite = await api('/api/households/invite', { method: 'POST' }, a.token);
-    await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, b.token);
+    await bring(a.token, b.token);
 
     const another = await api('/api/households/invite', { method: 'POST' }, a.token);
     assert.equal(another.status, 200);
@@ -175,8 +163,7 @@ describe('leaving a household', () => {
   async function pairedHousehold() {
     const a = await userWithExpense('LeaveA', 'joint-history');
     const b = await createUser('LeaveB');
-    const invite = await api('/api/households/invite', { method: 'POST' }, a.token);
-    await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, b.token);
+    await bring(a.token, b.token);
     const mine = await api('/api/households/mine', {}, b.token);
     return { a, b, householdName: mine.body.household.name };
   }

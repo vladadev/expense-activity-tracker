@@ -1,7 +1,7 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 const WishlistItem = require('../src/models/WishlistItem');
 const { checkReminders } = require('../src/utils/reminders');
 
@@ -46,10 +46,7 @@ describe('reminders', () => {
   test('a member who left does not get the household reminders', async () => {
     const owner = await createUser('StaysHome');
     const leaver = await createUser('LeftHome');
-    const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    assert.equal(invite.status, 200);
-    const code = invite.body.inviteCode || invite.body.code;
-    assert.equal((await api('/api/households/join', { method: 'POST', body: { code } }, leaver.token)).status, 200);
+    await bring(owner.token, leaver.token);
     const households = (await api('/api/households', {}, leaver.token)).body.households;
     const shared = households.find((h) => h.memberCount === 2) || households[households.length - 1];
     const leaverToken = `ExponentPushToken[left-${Date.now()}]`;

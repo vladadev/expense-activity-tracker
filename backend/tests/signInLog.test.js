@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 const { outbox } = require('../src/utils/mailer');
 
 before(startTestServer);
@@ -24,9 +24,7 @@ async function signInsIn(householdId, token, wanted, action = 'login') {
 async function leftTheFirstOne(prefix) {
   const leaver = await createUser(`${prefix}Leaver`);
   const stays = await createUser(`${prefix}Stays`);
-  const invite = await api('/api/households/invite', { method: 'POST' }, leaver.token);
-  const joined = await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, stays.token);
-  const { id: left, name } = joined.body.household;
+  const { id: left, name } = await bring(leaver.token, stays.token);
   const res = await api('/api/households/leave', { ...as(left), method: 'POST', body: { confirmName: name } }, leaver.token);
   assert.equal(res.status, 200);
   return { leaver, stays, left, now: res.body.household.id };
@@ -58,8 +56,7 @@ test('nor when they set a new password by mail', async () => {
 test('somebody still in their first household is logged there, also after joining another', async () => {
   const owner = await createUser('SignInOwner');
   const both = await createUser('SignInBoth');
-  const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-  await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, both.token);
+  await bring(owner.token, both.token);
 
   await api('/api/auth/login', { method: 'POST', body: { email: both.email, password: 'password123' } });
   assert.deepEqual(await signInsIn(both.user.household, both.token, both.user.name), [both.user.name]);

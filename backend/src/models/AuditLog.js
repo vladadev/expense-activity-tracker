@@ -12,7 +12,7 @@ const auditLogSchema = new mongoose.Schema(
     },
     entityType: {
       type: String,
-      enum: ['auth', 'expense', 'event', 'pushToken', 'category', 'savings', 'wishlistCategory', 'wishlistItem', 'income'],
+      enum: ['auth', 'expense', 'event', 'pushToken', 'category', 'savings', 'wishlistCategory', 'wishlistItem', 'income', 'member'],
       required: true,
     },
     entityId: { type: String, default: null },

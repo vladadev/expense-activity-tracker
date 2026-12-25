@@ -7,11 +7,20 @@ const mongoose = require('mongoose');
 const householdSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
-    // Short human-readable code a partner types to join. Rotatable, and
-    // cleared once the household is full.
-    inviteCode: { type: String, default: null, uppercase: true, trim: true },
+    // The code a partner types to ask to be let in, only as a hash. One at a
+    // time, for a day, for one person. See utils/invite.js.
+    inviteCodeHash: { type: String, default: null },
     inviteCodeExpiresAt: { type: Date, default: null },
+    // The six-character code of 1.3.0 as first installed, which reads it back
+    // and so needs it readable. Goes away with that version.
+    inviteCode: { type: String, default: null, uppercase: true, trim: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    // Who may remove a member. Empty on households from before there was one,
+    // and then it is the longest-standing member; see ownerOf.
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // Raised by every change to who is in it, which makes two such changes
+    // wait for each other; see changeMembers.
+    membersVersion: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
@@ -23,6 +32,11 @@ const householdSchema = new mongoose.Schema(
 householdSchema.index(
   { inviteCode: 1 },
   { unique: true, partialFilterExpression: { inviteCode: { $type: 'string' } } }
+);
+
+householdSchema.index(
+  { inviteCodeHash: 1 },
+  { unique: true, partialFilterExpression: { inviteCodeHash: { $type: 'string' } } }
 );
 
 module.exports = mongoose.model('Household', householdSchema);

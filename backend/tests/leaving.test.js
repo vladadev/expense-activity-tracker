@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 const Membership = require('../src/models/Membership');
 
 before(startTestServer);
@@ -8,7 +8,7 @@ after(stopTestServer);
 
 const as = (householdId) => ({ headers: { 'X-Household-Id': String(householdId) } });
 const invite = (token, household) => api('/api/households/invite', { ...as(household), method: 'POST' }, token);
-const join = (token, code) => api('/api/households/join', { method: 'POST', body: { code } }, token);
+const join = (token, code) => api('/api/households/join', { method: 'POST', body: { code, format: 2 } }, token);
 const leave = (token, household, confirmName) =>
   api('/api/households/leave', { ...as(household), method: 'POST', body: { confirmName } }, token);
 
@@ -16,9 +16,8 @@ async function pair(prefix) {
   const owner = await createUser(`${prefix}Owner`);
   const other = await createUser(`${prefix}Other`);
   const home = owner.user.household;
-  const joined = await join(other.token, (await invite(owner.token, home)).body.inviteCode);
-  assert.equal(joined.status, 200);
-  return { owner, other, home, name: joined.body.household.name };
+  const { name } = await bring(owner.token, other.token, home);
+  return { owner, other, home, name };
 }
 
 test('a code that was out when somebody left does not let them back in', async () => {
@@ -36,7 +35,7 @@ test('somebody who left can be invited back with a new code', async () => {
   const { owner, other, home, name } = await pair('Back');
   await leave(other.token, home, name);
   const fresh = await invite(owner.token, home);
-  assert.equal((await join(other.token, fresh.body.inviteCode)).status, 200);
+  assert.equal((await join(other.token, fresh.body.inviteCode)).status, 202);
 });
 
 test('an attempt to leave that is refused leaves the code alone', async () => {

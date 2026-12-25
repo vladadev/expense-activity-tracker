@@ -1,6 +1,6 @@
 const { test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 const { setPushTransport, flushPendingListActivity } = require('../src/utils/actionPush');
 const User = require('../src/models/User');
 const AuditLog = require('../src/models/AuditLog');
@@ -12,9 +12,7 @@ afterEach(() => setPushTransport(null));
 const inHousehold = (id) => ({ 'X-Household-Id': String(id) });
 
 async function pair(host, guest) {
-  const invite = await api('/api/households/invite', { method: 'POST' }, host.token);
-  const joined = await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, guest.token);
-  assert.equal(joined.status, 200);
+  await bring(host.token, guest.token);
 }
 
 async function addItem(user, household, title) {

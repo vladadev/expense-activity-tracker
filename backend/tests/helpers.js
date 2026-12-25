@@ -104,6 +104,20 @@ async function createUser(name = 'Tester') {
   return { token: res.body.token, user: res.body.user, email };
 }
 
+// Takes `guest` all the way into a household of `host`'s: a code, the request,
+// and the approval. The household, as the host sees it afterwards.
+async function bring(hostToken, guestToken, household) {
+  const headers = household ? { 'X-Household-Id': String(household) } : {};
+  const must = (res, status, what) => {
+    if (res.status !== status) throw new Error(`${what}: ${res.status} ${JSON.stringify(res.body)}`);
+    return res.body;
+  };
+  const invite = must(await api('/api/households/invite', { method: 'POST', headers, body: { format: 2 } }, hostToken), 200, 'invite');
+  const asked = must(await api('/api/households/join', { method: 'POST', body: { code: invite.inviteCode, format: 2 } }, guestToken), 202, 'join');
+  const done = must(await api(`/api/households/requests/${asked.request.id}/approve`, { method: 'POST', headers }, hostToken), 200, 'approve');
+  return done.household;
+}
+
 // Removes every account these tests made, plus everything in their households.
 async function cleanupTestData() {
   if (createdEmails.length === 0) return;
@@ -124,12 +138,13 @@ async function cleanupTestData() {
     ...new Set([...users.map((u) => u.household), ...memberships.map((m) => m.household)].filter(Boolean)),
   ];
 
-  const scoped = ['expenses', 'events', 'incomes', 'savings', 'categories', 'wishlistitems', 'auditlogs', 'sentwrites'];
+  const scoped = ['expenses', 'events', 'incomes', 'savings', 'categories', 'wishlistitems', 'auditlogs', 'sentwrites', 'joinrequests'];
   for (const name of scoped) {
     await db.collection(name).deleteMany({ household: { $in: householdIds } });
   }
   await db.collection('memberships').deleteMany({ household: { $in: householdIds } });
   await db.collection('memberships').deleteMany({ user: { $in: userIds } });
+  await db.collection('joinrequests').deleteMany({ user: { $in: userIds } });
   await db.collection('households').deleteMany({ _id: { $in: householdIds } });
   await db.collection('users').deleteMany({ email: { $in: createdEmails } });
   createdEmails.length = 0;
@@ -140,4 +155,4 @@ function removeLater(email) {
   createdEmails.push(email);
 }
 
-module.exports = { removeLater, startTestServer, stopTestServer, api, createUser, cleanupTestData, uniqueEmail };
+module.exports = { bring, removeLater, startTestServer, stopTestServer, api, createUser, cleanupTestData, uniqueEmail };

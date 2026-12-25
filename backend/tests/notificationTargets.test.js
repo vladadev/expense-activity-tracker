@@ -1,7 +1,7 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 const Expense = require('../src/models/Expense');
 const Income = require('../src/models/Income');
 const Savings = require('../src/models/Savings');
@@ -34,10 +34,7 @@ async function waitFor(check, ms = 3000) {
 }
 
 async function pairIn(ownerToken, partnerToken, household) {
-  const invite = await api('/api/households/invite', { method: 'POST', headers: { 'X-Household-Id': String(household) } }, ownerToken);
-  assert.equal(invite.status, 200, JSON.stringify(invite.body));
-  const joined = await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, partnerToken);
-  assert.equal(joined.status, 200, JSON.stringify(joined.body));
+  await bring(ownerToken, partnerToken, household);
 }
 
 describe('one record by id', () => {

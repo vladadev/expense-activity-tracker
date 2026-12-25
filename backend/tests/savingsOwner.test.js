@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 
 before(startTestServer);
 after(stopTestServer);
@@ -19,8 +19,7 @@ test('savings can only be put on somebody who is in the household', async () => 
   const partner = await createUser('SavePartner');
   const stranger = await createUser('SaveStranger');
   const home = host.user.household;
-  const invite = await api('/api/households/invite', { method: 'POST' }, host.token);
-  await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, partner.token);
+  await bring(host.token, partner.token);
 
   const theirs = await save(host, partner.user.id, home);
   assert.equal(theirs.status, 201);

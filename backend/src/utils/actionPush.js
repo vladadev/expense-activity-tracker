@@ -52,18 +52,10 @@ function setPushTransport(fn) {
 // `data` rides along unseen: it is what the phone reads when the push is
 // tapped, to open the record it is about ({ entityType, entityId(s),
 // household, action }).
-async function sendToOthers(userId, householdId, title, body, data) {
-  // Scoped to the actor's household: without this filter, every household on
-  // the server would receive every other household's activity.
-  if (!householdId) return;
-  // Members come from memberships, not from each account's own household
-  // field: that field is only the first household an account had, so
-  // activity in a second one (made later, or joined) used to reach nobody.
-  const memberships = await Membership.find({ household: householdId, status: 'active' }).select('user');
-  const memberIds = memberships.map((m) => String(m.user)).filter((id) => id !== String(userId));
-  if (memberIds.length === 0) return;
+async function sendToPeople(userIds, title, body, data) {
+  if (userIds.length === 0) return;
   const recipients = await User.find({
-    _id: { $in: memberIds },
+    _id: { $in: userIds },
     expoPushToken: { $nin: [null, ''] },
   }).select('expoPushToken');
   await Promise.all(
@@ -80,6 +72,21 @@ async function sendToOthers(userId, householdId, title, body, data) {
     )
   );
 }
+
+// Everybody in the household except the ones named, usually whoever did it.
+async function sendToMembers(householdId, except, title, body, data) {
+  // Scoped to the actor's household: without this filter, every household on
+  // the server would receive every other household's activity.
+  if (!householdId) return;
+  // Members come from memberships, not from each account's own household
+  // field: that field is only the first household an account had, so
+  // activity in a second one (made later, or joined) used to reach nobody.
+  const memberships = await Membership.find({ household: householdId, status: 'active' }).select('user');
+  const skip = new Set(except.map(String));
+  await sendToPeople(memberships.map((m) => String(m.user)).filter((id) => !skip.has(id)), title, body, data);
+}
+
+const sendToOthers = (userId, householdId, title, body, data) => sendToMembers(householdId, [userId], title, body, data);
 
 function isPurchaseFlip(action, entityType, details) {
   return (
@@ -229,4 +236,4 @@ async function flushPendingListActivity() {
   await Promise.all(keys.map(flushListActivity));
 }
 
-module.exports = { pushActionToPartner, cancelPendingListActivity, flushPendingListActivity, setPushTransport };
+module.exports = { sendToPeople, sendToMembers, pushActionToPartner, cancelPendingListActivity, flushPendingListActivity, setPushTransport };

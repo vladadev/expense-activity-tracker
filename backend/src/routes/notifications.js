@@ -14,6 +14,10 @@ router.use(requireHousehold);
 // as a notification to your partner.
 const NOTIFIABLE_ENTITIES = ['expense', 'event', 'savings', 'income', 'wishlistItem'];
 
+// Who asked to come in, came and went is worth telling too, to an app that has
+// words for it: 1.3.0 as first installed does not, and asks without `members`.
+const kindsFor = (req) => (req.query.members === '1' ? [...NOTIFIABLE_ENTITIES, 'member'] : NOTIFIABLE_ENTITIES);
+
 // GET /api/notifications — the OTHER person's actions only (per household
 // transparency model, seeing your own actions echoed back isn't useful).
 router.get('/', async (req, res) => {
@@ -22,7 +26,7 @@ router.get('/', async (req, res) => {
 
   const logs = await AuditLog.find({
     household: req.householdId,
-    entityType: { $in: NOTIFIABLE_ENTITIES },
+    entityType: { $in: kindsFor(req) },
     user: { $ne: req.userId },
   })
     .sort({ createdAt: -1 })
@@ -45,7 +49,7 @@ router.get('/unread-count', async (req, res) => {
 
   const query = {
     household: req.householdId,
-    entityType: { $in: NOTIFIABLE_ENTITIES },
+    entityType: { $in: kindsFor(req) },
     user: { $ne: req.userId },
   };
   if (me?.notificationsSeenAt) {

@@ -1,6 +1,6 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser, uniqueEmail } = require('./helpers');
+const { startTestServer, stopTestServer, api, createUser, bring, uniqueEmail } = require('./helpers');
 const Attempt = require('../src/models/Attempt');
 const { FREE, pauseFor, take, forgive } = require('../src/utils/slowDown');
 
@@ -8,6 +8,7 @@ before(startTestServer);
 after(stopTestServer);
 
 const signIn = (email, password) => api('/api/auth/login', { method: 'POST', body: { email, password } });
+const join = (user, code) => api('/api/households/join', { method: 'POST', body: { code, format: 2 } }, user.token);
 // As if the pause had been sat out.
 const pauseOver = (key) => Attempt.updateOne({ _id: key }, { until: new Date(Date.now() - 1) });
 
@@ -86,5 +87,33 @@ describe('changing the password', () => {
       api('/api/auth/change-password', { method: 'POST', body: { currentPassword, newPassword: 'brand-new-one' } }, user.token);
     for (let i = 0; i < FREE; i++) assert.equal((await change('wrong-one')).status, 401);
     assert.equal((await change('password123')).status, 429);
+  });
+});
+
+describe('joining', () => {
+  test('codes cannot be tried one after another', async () => {
+    const guest = await createUser('SlowGuest');
+    for (let i = 0; i < FREE; i++) assert.equal((await join(guest, `ZZZZZZZZZ${i + 2}`)).status, 404);
+    const held = await join(guest, 'ZZZZZZZZZZ');
+    assert.equal(held.status, 429);
+    assert.ok(held.body.retryAfter > 0);
+  });
+
+  // Anybody can make a good code, in a household of their own.
+  test('using a good code of one\'s own does not wipe out the wrong ones', async () => {
+    const guest = await createUser('TrickGuest');
+    for (let i = 0; i < FREE - 1; i++) assert.equal((await join(guest, `ZZZZZZZZZ${i + 2}`)).status, 404);
+    const own = await api('/api/households/invite', { method: 'POST', body: { format: 2 } }, guest.token);
+    assert.equal((await join(guest, own.body.inviteCode)).status, 409);
+    assert.equal((await join(guest, 'ZZZZZZZZZ9')).status, 404);
+    assert.equal((await join(guest, 'ZZZZZZZZZ9')).status, 429);
+  });
+
+  test('good codes are not counted against anybody', async () => {
+    const guest = await createUser('ManyGuest');
+    for (let i = 0; i < FREE + 1; i++) {
+      const host = await createUser(`ManyHost${i}`);
+      await bring(host.token, guest.token);
+    }
   });
 });

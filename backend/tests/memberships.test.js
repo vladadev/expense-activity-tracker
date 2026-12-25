@@ -1,6 +1,6 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 
 before(startTestServer);
 after(stopTestServer);
@@ -99,19 +99,13 @@ describe('joining adds a household instead of moving between them', () => {
     const joiner = await createUser('JoinJoiner');
     const [joinersOwn] = await myHouseholds(joiner.token);
 
-    const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    const joined = await api(
-      '/api/households/join',
-      { method: 'POST', body: { code: invite.body.inviteCode } },
-      joiner.token
-    );
-    assert.equal(joined.status, 200);
+    const joined = await bring(owner.token, joiner.token);
 
     const households = await myHouseholds(joiner.token);
     assert.equal(households.length, 2);
     const ids = households.map((h) => String(h.id));
     assert.ok(ids.includes(String(joinersOwn.id)), 'their own household should still be there');
-    assert.ok(ids.includes(String(joined.body.household.id)), 'the shared one should have been added');
+    assert.ok(ids.includes(String(joined.id)), 'the shared one should have been added');
   });
 
   test('what they write in one household does not appear in the other', async () => {
@@ -119,13 +113,8 @@ describe('joining adds a household instead of moving between them', () => {
     const joiner = await createUser('SplitJoiner');
     const [joinersOwn] = await myHouseholds(joiner.token);
 
-    const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    const joined = await api(
-      '/api/households/join',
-      { method: 'POST', body: { code: invite.body.inviteCode } },
-      joiner.token
-    );
-    const shared = joined.body.household.id;
+    const joined = await bring(owner.token, joiner.token);
+    const shared = joined.id;
 
     await addExpense(as(joiner.token, joinersOwn.id), 'kept-private');
 
@@ -138,8 +127,7 @@ describe('joining adds a household instead of moving between them', () => {
     const owner = await createUser('TwiceOwner');
     const joiner = await createUser('TwiceJoiner');
 
-    const first = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    await api('/api/households/join', { method: 'POST', body: { code: first.body.inviteCode } }, joiner.token);
+    await bring(owner.token, joiner.token);
 
     const second = await api('/api/households/invite', { method: 'POST' }, owner.token);
     const again = await api(
@@ -183,13 +171,8 @@ describe('leaving one of several households', () => {
   async function sharedHousehold(prefix) {
     const owner = await createUser(`${prefix}Owner`);
     const joiner = await createUser(`${prefix}Joiner`);
-    const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    const joined = await api(
-      '/api/households/join',
-      { method: 'POST', body: { code: invite.body.inviteCode } },
-      joiner.token
-    );
-    return { owner, joiner, shared: joined.body.household.id, name: joined.body.household.name };
+    const joined = await bring(owner.token, joiner.token);
+    return { owner, joiner, shared: joined.id, name: joined.name };
   }
 
   test('leaving takes away access to that one only', async () => {
@@ -237,8 +220,7 @@ describe('leaving one of several households', () => {
     const refused = await call('/api/expenses', {}, as(joiner.token, ownersHome));
     assert.equal(refused.status, 403);
 
-    const invite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, joiner.token);
+    await bring(owner.token, joiner.token);
 
     const allowed = await call('/api/expenses', {}, as(joiner.token, ownersHome));
     assert.equal(allowed.status, 200);
@@ -281,23 +263,13 @@ describe('members are listed in the order they joined', () => {
     const second = await createUser('OrderSecond');
     const third = await createUser('OrderThird');
 
-    const firstInvite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    const joined = await api(
-      '/api/households/join',
-      { method: 'POST', body: { code: firstInvite.body.inviteCode } },
-      second.token
-    );
-    const shared = joined.body.household.id;
+    const joined = await bring(owner.token, second.token);
+    const shared = joined.id;
 
     const before = await call('/api/households/mine', {}, as(owner.token, shared));
     const orderBefore = before.body.household.members.map((m) => m.name);
 
-    const secondInvite = await api('/api/households/invite', { method: 'POST' }, owner.token);
-    await api(
-      '/api/households/join',
-      { method: 'POST', body: { code: secondInvite.body.inviteCode } },
-      third.token
-    );
+    await bring(owner.token, third.token);
 
     const after = await call('/api/households/mine', {}, as(owner.token, shared));
     const orderAfter = after.body.household.members.map((m) => m.name);
