@@ -6,7 +6,6 @@ const cors = require('cors');
 const compression = require('compression');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const { hopCheck } = require('./utils/hopCheck');
 const { Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
@@ -24,9 +23,11 @@ const householdRoutes = require('./routes/households');
 
 const app = express();
 
-// Render terminates TLS in front of the app; without this the rate limiter
-// sees every request as coming from the proxy's IP instead of the client's.
-app.set('trust proxy', 1);
+// Two machines stand in front of the server: Cloudflare, then Render. Measured
+// on the live server on 25 December 2026. One too few, and everybody who comes
+// through the same Cloudflare machine shares one limit; one too many, and a
+// caller can write any address they like into the request.
+app.set('trust proxy', 2);
 
 app.use(helmet());
 app.use(cors());
@@ -62,9 +63,9 @@ const apiLimiter = rateLimit({
 app.get('/health', (req, res) => res.json({ ok: true }));
 
 // Rate limits are real behaviour, but a test suite legitimately fires hundreds
-// of requests in seconds and would trip them. Disabled only under NODE_ENV=test.
-if (process.env.NODE_ENV !== 'test') {
-  app.use('/api', hopCheck());
+// of requests in seconds and would trip them. Disabled only under NODE_ENV=test,
+// except in the file that tests them.
+if (process.env.NODE_ENV !== 'test' || process.env.LIMITS_IN_TESTS === 'on') {
   app.use('/api', apiLimiter);
   app.use('/api/auth/login', loginLimiter);
   app.use('/api/auth/forgot-password', loginLimiter);

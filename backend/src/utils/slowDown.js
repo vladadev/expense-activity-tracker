@@ -7,6 +7,7 @@
 // A try is counted BEFORE it is checked. Checking first and counting the wrong
 // ones afterwards lets any number that arrive together all be looked at.
 const crypto = require('crypto');
+const { ipKeyGenerator } = require('express-rate-limit');
 const Attempt = require('../models/Attempt');
 
 const FREE = 5;
@@ -29,6 +30,10 @@ function keyFor(about, ...parts) {
     .digest('hex');
   return `${about}:${digest}`;
 }
+
+// Where a request comes from. A home is given a whole range of the long (IPv6)
+// addresses, so the range counts as one place, as it does for the limits.
+const placeOf = (req) => ipKeyGenerator(req.ip || '', 56);
 
 // Counts one try. 0 when it may go ahead, otherwise the seconds left to wait.
 async function take(key) {
@@ -106,4 +111,4 @@ function tooSoon(res, seconds) {
   });
 }
 
-module.exports = { FREE, pauseFor, keyFor, take, forgive, giveBack, tooSoon };
+module.exports = { FREE, pauseFor, keyFor, placeOf, take, forgive, giveBack, tooSoon };

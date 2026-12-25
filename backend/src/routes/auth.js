@@ -10,7 +10,7 @@ const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/hou
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, passwordProblem } = require('../utils/credentials');
 const { isPushToken } = require('../utils/pushToken');
-const { keyFor, take, forgive, tooSoon } = require('../utils/slowDown');
+const { keyFor, placeOf, take, forgive, tooSoon } = require('../utils/slowDown');
 
 const router = express.Router();
 
@@ -65,7 +65,7 @@ router.post('/login', async (req, res) => {
   // Counted for this account from this place, so that somebody guessing from
   // elsewhere does not keep its owner waiting. Before looking the account up,
   // and the same when there is none: a pause must not say that it exists.
-  const key = keyFor('login', address, req.ip);
+  const key = keyFor('login', address, placeOf(req));
   const wait = await take(key);
   if (wait > 0) return tooSoon(res, wait);
 
