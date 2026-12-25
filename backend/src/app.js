@@ -5,7 +5,7 @@ const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { useLimits } = require('./middleware/limits');
 const { Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
@@ -40,36 +40,13 @@ app.use(compression());
 // and an unbounded limit is a free memory-exhaustion vector.
 app.use(express.json({ limit: '100kb' }));
 
-// Brute-force protection on login. Everything else sits behind a JWT, so the
-// login endpoint is the only door an attacker can knock on repeatedly.
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many login attempts. Try again in 15 minutes.' },
-});
-
-// Broad ceiling for the authenticated API — generous enough that normal use
-// never notices, low enough to blunt a scripted hammering.
-const apiLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 300,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many requests. Slow down and try again shortly.' },
-});
-
 app.get('/health', (req, res) => res.json({ ok: true }));
 
 // Rate limits are real behaviour, but a test suite legitimately fires hundreds
 // of requests in seconds and would trip them. Disabled only under NODE_ENV=test,
 // except in the file that tests them.
 if (process.env.NODE_ENV !== 'test' || process.env.LIMITS_IN_TESTS === 'on') {
-  app.use('/api', apiLimiter);
-  app.use('/api/auth/login', loginLimiter);
-  app.use('/api/auth/forgot-password', loginLimiter);
-  app.use('/api/auth/reset-password', loginLimiter);
+  useLimits(app);
 }
 app.use('/api/auth', authRoutes);
 app.use('/api/expenses', expenseRoutes);
