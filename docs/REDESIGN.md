@@ -576,6 +576,31 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [x] **Joining a household, and its members** (25 December 2026). Drawn on
+      the canvas in the row "Ulazak u domaćinstvo i članovi", live on both
+      phones with update `01a2aae5`; he confirmed it works there. The rules he
+      approved:
+      - a code has ten characters, lasts 24 hours and lets in one person. It is
+        shown only on the phone that made it, until the app is closed; after
+        that one can only make a new one or cancel it;
+      - whoever enters a code waits until a member approves, and sees nothing
+        of the household until then, not even its name. Any member invites and
+        approves; the request shows on Home, in the bell and on the household
+        screen;
+      - the owner is whoever made the household. Only the owner removes a
+        member (typing the household's name) or hands ownership over; nobody
+        removes the owner. When the owner leaves, the longest-standing member
+        becomes it. What a removed person entered stays;
+      - a removed member's app moves to another household of theirs and says
+        what happened; the others are notified;
+      - after five wrong passwords or codes there is a pause of a minute, then
+        longer, fifteen at most, never a lock.
+      In `HouseholdPondScreen.js`, `utils/household.js` and
+      `api/membershipLost.js`. Shipped with it: a wrong current password was
+      reported as "Lozinka promenjena"; now it says it is wrong.
+      Not checked: the notification of a request arriving on a real phone,
+      which takes a second account that enters a code.
+
 - [x] **What has not reached the server** (24 December 2026). Drawn on the
       canvas in the row "Unosi bez interneta", built as drawn, live on both
       phones with update `01a2a903`; he checked it there himself. In
