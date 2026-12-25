@@ -5,6 +5,7 @@ const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
 const once = require('../middleware/once');
 const { withDefaults } = require('../utils/plain');
+const fields = require('../utils/fields');
 const { CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
 
@@ -13,14 +14,22 @@ router.use(requireAuth);
 router.use(requireHousehold);
 router.use(once);
 
+const FIELDS = {
+  amount: fields.amount,
+  description: fields.text(fields.MAX.description),
+  date: fields.moneyDay,
+};
+// Any day may be asked for; which days may be saved is up to each record.
+const DAYS = { from: fields.planDay, to: fields.planDay };
+
 // Shared household view — both users see all income entries, same
 // transparency model as expenses/savings/events.
 router.get('/', async (req, res) => {
-  const { from, to } = req.query;
+  const { from, to } = fields.read(req.query, DAYS);
   const query = { household: req.householdId };
   if (from || to) {
     query.date = {};
-    if (from) query.date.$gte = new Date(from);
+    if (from) query.date.$gte = from;
     if (to) {
       const end = new Date(to);
       end.setDate(end.getDate() + 1);
@@ -41,7 +50,8 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { amount, currency, description, date } = req.body;
+  const { currency } = req.body;
+  const { amount, description, date } = fields.read(req.body, FIELDS);
   if (amount == null) {
     return res.status(400).json({ error: 'amount is required' });
   }
@@ -55,7 +65,7 @@ router.post('/', async (req, res) => {
     amount,
     currency: currency || DEFAULT_CURRENCY,
     description: description || '',
-    date: date ? new Date(date) : new Date(),
+    date: date || new Date(),
   });
 
   logAction({
@@ -72,7 +82,8 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const { amount, currency, description, date } = req.body;
+  const { currency } = req.body;
+  const { amount, description, date } = fields.read(req.body, FIELDS);
   const entry = await Income.findOne({ _id: req.params.id, household: req.householdId });
   if (!entry) return res.status(404).json({ error: 'Entry not found' });
 
@@ -86,7 +97,7 @@ router.put('/:id', async (req, res) => {
     entry.currency = currency;
   }
   if (description != null) entry.description = description;
-  if (date) entry.date = new Date(date);
+  if (date) entry.date = date;
 
   await entry.save();
 

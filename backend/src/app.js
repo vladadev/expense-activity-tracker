@@ -6,6 +6,7 @@ const cors = require('cors');
 const compression = require('compression');
 const helmet = require('helmet');
 const { useLimits } = require('./middleware/limits');
+const { Invalid, textQuery } = require('./utils/fields');
 const { Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
@@ -48,6 +49,7 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 if (process.env.NODE_ENV !== 'test' || process.env.LIMITS_IN_TESTS === 'on') {
   useLimits(app);
 }
+app.use('/api', textQuery);
 app.use('/api/auth', authRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/events', eventRoutes);
@@ -81,6 +83,7 @@ app.use((err, req, res, next) => {
   // Client-caused errors get an accurate status and a message the app can
   // show; anything else is logged server-side and reported generically so
   // internals (stack traces, driver errors) never reach the client.
+  if (err instanceof Invalid) return res.status(err.status).json(err.body);
   if (err.type === 'entity.too.large') {
     return res.status(413).json({ error: 'Request is too large.' });
   }

@@ -6,6 +6,8 @@ const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
 const once = require('../middleware/once');
 const { withDefaults } = require('../utils/plain');
+const fields = require('../utils/fields');
+const { MAX_NAME } = require('../utils/names');
 const { EXPENSE_TYPES, CURRENCIES, DEFAULT_CURRENCY } = require('../config/categories');
 const { logAction } = require('../utils/audit');
 
@@ -13,6 +15,15 @@ const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
 router.use(once);
+
+const FIELDS = {
+  amount: fields.amount,
+  category: fields.text(MAX_NAME),
+  description: fields.text(fields.MAX.description),
+  date: fields.moneyDay,
+};
+// Any day may be asked for; which days may be saved is up to each record.
+const DAYS = { date: fields.planDay, from: fields.planDay, to: fields.planDay };
 
 async function categoryExists(householdId, name) {
   return Category.exists({ household: householdId, scope: 'expense', name });
@@ -22,18 +33,17 @@ async function categoryExists(householdId, name) {
 // Returns expenses for BOTH users (shared household view), not just req.userId,
 // since "together" expenses and each other's spend are meant to be visible.
 router.get('/', async (req, res) => {
-  const { date, from, to } = req.query;
+  const { date, from, to } = fields.read(req.query, DAYS);
   const query = { household: req.householdId };
 
   if (date) {
-    const start = new Date(date);
     const end = new Date(date);
     end.setDate(end.getDate() + 1);
-    query.date = { $gte: start, $lt: end };
+    query.date = { $gte: date, $lt: end };
   } else if (from || to) {
     query.date = {};
-    if (from) query.date.$gte = new Date(from);
-    if (to) query.date.$lte = new Date(to);
+    if (from) query.date.$gte = from;
+    if (to) query.date.$lte = to;
   }
 
   // Lean: Money reads the whole history through this route — see utils/plain.
@@ -51,13 +61,14 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { amount, category, type, description, date, currency } = req.body;
+  const { type, currency } = req.body;
+  const { amount, category, description, date } = fields.read(req.body, FIELDS);
 
   if (amount == null || !category || !type) {
     return res.status(400).json({ error: 'amount, category, and type are required' });
   }
   if (!(await categoryExists(req.householdId, category))) {
-    return res.status(400).json({ error: `Unknown category: ${category}` });
+    throw fields.goneCategory('category', category);
   }
   if (!EXPENSE_TYPES.includes(type)) {
     return res.status(400).json({ error: `type must be one of ${EXPENSE_TYPES.join(', ')}` });
@@ -71,7 +82,7 @@ router.post('/', async (req, res) => {
   const expense = await Expense.create({
     household: req.householdId,
     owner: req.userId,
-    date: date ? new Date(date) : new Date(),
+    date: date || new Date(),
     amount,
     currency: currency || DEFAULT_CURRENCY,
     category,
@@ -93,7 +104,8 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const { amount, category, type, description, date, currency } = req.body;
+  const { type, currency } = req.body;
+  const { amount, category, description, date } = fields.read(req.body, FIELDS);
   const expense = await Expense.findOne({ _id: req.params.id, household: req.householdId });
 
   if (!expense) return res.status(404).json({ error: 'Expense not found' });
@@ -105,7 +117,7 @@ router.put('/:id', async (req, res) => {
   if (amount != null) expense.amount = amount;
   if (category) {
     if (!(await categoryExists(req.householdId, category))) {
-      return res.status(400).json({ error: `Unknown category: ${category}` });
+      throw fields.goneCategory('category', category);
     }
     expense.category = category;
   }
@@ -122,7 +134,7 @@ router.put('/:id', async (req, res) => {
     expense.currency = currency;
   }
   if (description != null) expense.description = description;
-  if (date) expense.date = new Date(date);
+  if (date) expense.date = date;
 
   await expense.save();
 

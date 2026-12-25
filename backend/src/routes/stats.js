@@ -3,10 +3,14 @@ const Expense = require('../models/Expense');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
 const { withDefaults } = require('../utils/plain');
+const fields = require('../utils/fields');
 
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
+
+// A leap year, and a day for the hour that summer time takes or gives.
+const YEAR_MS = 367 * 24 * 60 * 60 * 1000;
 
 // The rollups are keyed by category and by a person's name, which are things
 // people type. `dict()` has no prototype, so a name such as `__proto__` is an
@@ -31,8 +35,8 @@ function emptyCurrencyBucket() {
 // No cross-currency conversion — each currency gets its own totals so figures
 // always match exactly what was actually spent.
 router.get('/:date', async (req, res) => {
-  const start = new Date(req.params.date);
-  const end = new Date(req.params.date);
+  const { date: start } = fields.read(req.params, { date: fields.planDay });
+  const end = new Date(start);
   end.setDate(end.getDate() + 1);
 
   const expenses = withDefaults(
@@ -66,9 +70,10 @@ router.get('/:date', async (req, res) => {
 // GET /api/stats/range/:from/:to — for monthly graphs, grouped by day then currency,
 // plus a currency-level rollup (byCategory, byOwner) covering the whole range.
 router.get('/range/:from/:to', async (req, res) => {
-  const start = new Date(req.params.from);
-  const end = new Date(req.params.to);
+  const { from: start, to } = fields.read(req.params, { from: fields.planDay, to: fields.planDay });
+  const end = new Date(to);
   end.setDate(end.getDate() + 1);
+  if (end - start > YEAR_MS) throw new fields.Invalid('to', 'date', 'A year at most');
 
   // Not lean, unlike the routes around it: this one selects a few fields, and
   // putting defaults back on a lean read would add the ones it left out. It

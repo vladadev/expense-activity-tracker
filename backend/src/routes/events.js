@@ -5,6 +5,8 @@ const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
 const once = require('../middleware/once');
 const { withDefaults } = require('../utils/plain');
+const fields = require('../utils/fields');
+const { MAX_NAME } = require('../utils/names');
 const { logAction } = require('../utils/audit');
 
 const router = express.Router();
@@ -12,24 +14,34 @@ router.use(requireAuth);
 router.use(requireHousehold);
 router.use(once);
 
+const FIELDS = {
+  title: fields.text(fields.MAX.title),
+  type: fields.text(MAX_NAME),
+  notes: fields.text(fields.MAX.notes),
+  date: fields.planDay,
+  startTime: fields.time,
+  reminderEnabled: fields.flag,
+  reminderAt: fields.planDay,
+};
+const DAYS = { date: fields.planDay, from: fields.planDay, to: fields.planDay };
+
 async function categoryExists(householdId, name) {
   return Category.exists({ household: householdId, scope: 'event', name });
 }
 
 // Shared household view — both users see all events (plans, birthdays, reminders).
 router.get('/', async (req, res) => {
-  const { date, from, to } = req.query;
+  const { date, from, to } = fields.read(req.query, DAYS);
   const query = { household: req.householdId };
 
   if (date) {
-    const start = new Date(date);
     const end = new Date(date);
     end.setDate(end.getDate() + 1);
-    query.date = { $gte: start, $lt: end };
+    query.date = { $gte: date, $lt: end };
   } else if (from || to) {
     query.date = {};
-    if (from) query.date.$gte = new Date(from);
-    if (to) query.date.$lte = new Date(to);
+    if (from) query.date.$gte = from;
+    if (to) query.date.$lte = to;
   }
 
   // All-day entries (startTime null) sort above timed ones within the same
@@ -44,10 +56,7 @@ router.get('/', async (req, res) => {
 // PUT /reorder — manual ordering of all-day entries. Registered before /:id
 // so "reorder" isn't parsed as an event id.
 router.put('/reorder', async (req, res) => {
-  const { ids } = req.body;
-  if (!Array.isArray(ids) || ids.length === 0) {
-    return res.status(400).json({ error: 'ids array is required' });
-  }
+  const { ids } = fields.read(req.body, { ids: fields.ids });
   await Promise.all(ids.map((id, index) => Event.updateOne({ _id: id, household: req.householdId }, { order: index })));
   res.json({ ok: true });
 });
@@ -59,17 +68,17 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { title, type, notes, date, startTime, reminderEnabled, reminderAt } = req.body;
+  const { title, type, notes, date, startTime, reminderEnabled, reminderAt } = fields.read(req.body, FIELDS);
 
   if (!title || !type) {
     return res.status(400).json({ error: 'title and type are required' });
   }
   if (!(await categoryExists(req.householdId, type))) {
-    return res.status(400).json({ error: `Unknown category: ${type}` });
+    throw fields.goneCategory('type', type);
   }
 
   // New all-day entries go to the end of that day's all-day group.
-  const eventDate = date ? new Date(date) : new Date();
+  const eventDate = date || new Date();
   let order = 0;
   if (!startTime) {
     const dayEnd = new Date(eventDate);
@@ -90,7 +99,7 @@ router.post('/', async (req, res) => {
     startTime: startTime || null,
     order,
     reminderEnabled: !!reminderEnabled,
-    reminderAt: reminderAt ? new Date(reminderAt) : null,
+    reminderAt: reminderAt || null,
   });
 
   logAction({
@@ -107,7 +116,7 @@ router.post('/', async (req, res) => {
 });
 
 router.put('/:id', async (req, res) => {
-  const { title, type, notes, date, startTime, reminderEnabled, reminderAt } = req.body;
+  const { title, type, notes, date, startTime, reminderEnabled, reminderAt } = fields.read(req.body, FIELDS);
   const event = await Event.findOne({ _id: req.params.id, household: req.householdId });
   if (!event) return res.status(404).json({ error: 'Event not found' });
 
@@ -116,16 +125,16 @@ router.put('/:id', async (req, res) => {
   if (title) event.title = title;
   if (type) {
     if (!(await categoryExists(req.householdId, type))) {
-      return res.status(400).json({ error: `Unknown category: ${type}` });
+      throw fields.goneCategory('type', type);
     }
     event.type = type;
   }
   if (notes != null) event.notes = notes;
-  if (date) event.date = new Date(date);
-  if (startTime !== undefined) event.startTime = startTime || null;
+  if (date) event.date = date;
+  if (startTime !== undefined) event.startTime = startTime;
   if (reminderEnabled != null) event.reminderEnabled = reminderEnabled;
   if (reminderAt !== undefined) {
-    event.reminderAt = reminderAt ? new Date(reminderAt) : null;
+    event.reminderAt = reminderAt;
     event.reminderSent = false; // reset so a changed reminder time fires again
   }
 

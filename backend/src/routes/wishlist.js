@@ -7,15 +7,27 @@ const { requireHousehold } = require('../middleware/auth');
 const once = require('../middleware/once');
 const { CURRENCIES } = require('../config/categories');
 const { logAction } = require('../utils/audit');
+const fields = require('../utils/fields');
 
 const router = express.Router();
 router.use(requireAuth);
 router.use(requireHousehold);
 router.use(once);
 
+const FIELDS = {
+  category: fields.id,
+  title: fields.text(fields.MAX.title),
+  price: fields.price,
+  link: fields.link,
+  notes: fields.text(fields.MAX.notes),
+  purchased: fields.flag,
+  reminderEnabled: fields.flag,
+  reminderAt: fields.planDay,
+};
+
 // Shared household view — both users see and can edit the full wishlist.
 router.get('/items', async (req, res) => {
-  const { category } = req.query;
+  const { category } = fields.read(req.query, { category: fields.id });
   const query = { household: req.householdId };
   if (category) query.category = category;
   const items = await WishlistItem.find(query)
@@ -28,16 +40,9 @@ router.get('/items', async (req, res) => {
 // PUT /items/reorder — bulk-persist a manual sort order. Must be registered
 // before /items/:id so "reorder" isn't parsed as an item id.
 router.put('/items/reorder', async (req, res) => {
-  const { ids } = req.body;
-  if (!Array.isArray(ids) || ids.length === 0) {
-    return res.status(400).json({ error: 'ids array is required' });
-  }
   // A client that reorders while a create is still in flight can send the
-  // placeholder id it is using locally. Casting that to an ObjectId throws,
-  // so it is refused up front with an answer the caller can act on.
-  if (!ids.every((id) => mongoose.Types.ObjectId.isValid(id))) {
-    return res.status(400).json({ error: 'ids must all be valid ids' });
-  }
+  // placeholder id it is using locally, which is refused here.
+  const { ids } = fields.read(req.body, { ids: fields.ids });
   await Promise.all(ids.map((id, index) => WishlistItem.updateOne({ _id: id, household: req.householdId }, { order: index })));
   res.json({ ok: true });
 });
@@ -52,12 +57,13 @@ router.get('/items/:id', async (req, res) => {
 });
 
 router.post('/items', async (req, res) => {
-  const { category, title, price, currency, link, notes, reminderEnabled, reminderAt } = req.body;
+  const { currency } = req.body;
+  const { category, title, price, link, notes, reminderEnabled, reminderAt } = fields.read(req.body, FIELDS);
   if (!category || !title) {
     return res.status(400).json({ error: 'category and title are required' });
   }
   const folder = await Category.findOne({ _id: category, household: req.householdId, scope: { $in: ['wishlist', 'todo'] } });
-  if (!folder) return res.status(400).json({ error: 'Unknown wishlist folder' });
+  if (!folder) throw fields.goneList();
   if (currency && !CURRENCIES.includes(currency)) {
     return res.status(400).json({ error: `currency must be one of ${CURRENCIES.join(', ')}` });
   }
@@ -74,7 +80,7 @@ router.post('/items', async (req, res) => {
     notes: notes || '',
     order: (last?.order ?? -1) + 1,
     reminderEnabled: !!reminderEnabled,
-    reminderAt: reminderEnabled && reminderAt ? new Date(reminderAt) : null,
+    reminderAt: (reminderEnabled && reminderAt) || null,
     addedBy: req.userId,
   });
 
@@ -92,7 +98,8 @@ router.post('/items', async (req, res) => {
 });
 
 router.put('/items/:id', async (req, res) => {
-  const { title, price, currency, link, notes, purchased, category, reminderEnabled, reminderAt } = req.body;
+  const { currency } = req.body;
+  const { title, price, link, notes, purchased, category, reminderEnabled, reminderAt } = fields.read(req.body, FIELDS);
   const item = await WishlistItem.findOne({ _id: req.params.id, household: req.householdId });
   if (!item) return res.status(404).json({ error: 'Item not found' });
 
@@ -125,7 +132,7 @@ router.put('/items/:id', async (req, res) => {
   }
   if (category) {
     const folder = await Category.findOne({ _id: category, household: req.householdId, scope: { $in: ['wishlist', 'todo'] } });
-    if (!folder) return res.status(400).json({ error: 'Unknown wishlist folder' });
+    if (!folder) throw fields.goneList();
     item.category = category;
   }
   if (reminderEnabled != null) {
@@ -133,10 +140,9 @@ router.put('/items/:id', async (req, res) => {
     if (!reminderEnabled) item.reminderAt = null;
   }
   if (reminderAt !== undefined) {
-    const nextAt = reminderAt ? new Date(reminderAt) : null;
     // Rescheduling to a new time re-arms an already-delivered reminder.
-    if (String(nextAt) !== String(item.reminderAt)) item.reminderSent = false;
-    item.reminderAt = nextAt;
+    if (String(reminderAt) !== String(item.reminderAt)) item.reminderSent = false;
+    item.reminderAt = reminderAt;
   }
 
   await item.save();

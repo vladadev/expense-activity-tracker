@@ -1,5 +1,4 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const Category = require('../models/Category');
 const WishlistItem = require('../models/WishlistItem');
 const requireAuth = require('../middleware/auth');
@@ -7,6 +6,7 @@ const { requireHousehold } = require('../middleware/auth');
 const once = require('../middleware/once');
 const { logAction } = require('../utils/audit');
 const { cleanName, MAX_NAME } = require('../utils/names');
+const fields = require('../utils/fields');
 
 const BAD_NAME = `Enter a name of up to ${MAX_NAME} ordinary characters`;
 
@@ -47,6 +47,9 @@ router.use(requireAuth);
 router.use(requireHousehold);
 router.use(once);
 
+// `name`, `scope` and `sortBy` have checks of their own below.
+const FIELDS = { parent: fields.id, icon: fields.text(12), color: fields.text(7) };
+
 // GET /api/categories?scope=expense — shared household view, all categories visible to both users.
 router.get('/', async (req, res) => {
   const { scope } = req.query;
@@ -62,25 +65,19 @@ router.get('/', async (req, res) => {
 // PUT /reorder — bulk-persist a manual folder order. Registered before /:id
 // so "reorder" isn't parsed as a category id.
 router.put('/reorder', async (req, res) => {
-  const { ids } = req.body;
-  if (!Array.isArray(ids) || ids.length === 0) {
-    return res.status(400).json({ error: 'ids array is required' });
-  }
   // A client that reorders while a create is still in flight can send the
-  // placeholder id it is using locally. Casting that to an ObjectId throws,
-  // so it is refused up front with an answer the caller can act on.
-  if (!ids.every((id) => mongoose.Types.ObjectId.isValid(id))) {
-    return res.status(400).json({ error: 'ids must all be valid ids' });
-  }
+  // placeholder id it is using locally, which is refused here.
+  const { ids } = fields.read(req.body, { ids: fields.ids });
   await Promise.all(ids.map((id, index) => Category.updateOne({ _id: id, household: req.householdId }, { order: index })));
   res.json({ ok: true });
 });
 
 router.post('/', async (req, res) => {
-  const { name, scope, parent, icon, color } = req.body;
+  const { name, scope } = req.body;
+  const { parent, icon, color } = fields.read(req.body, FIELDS);
   if (!name || !scope) return res.status(400).json({ error: 'name and scope are required' });
   const newName = cleanName(name);
-  if (!newName) return res.status(400).json({ error: BAD_NAME });
+  if (!newName) throw fields.badName(BAD_NAME);
   if (!SCOPES.includes(scope)) return res.status(400).json({ error: `scope must be one of ${SCOPES.join(', ')}` });
   const badLook = lookError({ icon, color });
   if (badLook) return res.status(400).json({ error: badLook });
@@ -127,7 +124,8 @@ router.post('/', async (req, res) => {
 // Rename and/or move. `parent` is only meaningful for list scopes; pass null
 // to move a subfolder back out to the root.
 router.put('/:id', async (req, res) => {
-  const { name, parent } = req.body;
+  const { name } = req.body;
+  const { parent } = fields.read(req.body, FIELDS);
   const has = (key) => Object.prototype.hasOwnProperty.call(req.body, key);
   const movingParent = has('parent');
   const lookKeys = ['icon', 'color', 'sortBy'].filter(has);
@@ -137,7 +135,7 @@ router.put('/:id', async (req, res) => {
   const badLook = lookError(req.body);
   if (badLook) return res.status(400).json({ error: badLook });
   const renamed = name === undefined ? undefined : cleanName(name);
-  if (renamed === null) return res.status(400).json({ error: BAD_NAME });
+  if (renamed === null) throw fields.badName(BAD_NAME);
 
   const category = await Category.findOne({ _id: req.params.id, household: req.householdId });
   if (!category) return res.status(404).json({ error: 'Category not found' });
