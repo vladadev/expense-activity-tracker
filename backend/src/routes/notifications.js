@@ -1,6 +1,7 @@
 const express = require('express');
 const AuditLog = require('../models/AuditLog');
 const User = require('../models/User');
+const JoinRequest = require('../models/JoinRequest');
 const requireAuth = require('../middleware/auth');
 const { requireHousehold } = require('../middleware/auth');
 const { withDefaults } = require('../utils/plain');
@@ -18,6 +19,18 @@ const NOTIFIABLE_ENTITIES = ['expense', 'event', 'savings', 'income', 'wishlistI
 // words for it: 1.3.0 as first installed does not, and asks without `members`.
 const kindsFor = (req) => (req.query.members === '1' ? [...NOTIFIABLE_ENTITIES, 'member'] : NOTIFIABLE_ENTITIES);
 
+// Whether a request to come in can still be answered. Said here because the
+// list leaves out the reader's own actions, their own answer among them, and
+// a request that was taken back or ran out leaves no entry at all.
+async function markWaiting(logs, household) {
+  const asked = logs.filter((log) => log.entityType === 'member' && log.details?.change === 'asked');
+  if (!asked.length) return;
+  const waiting = await JoinRequest.find({ household, status: 'waiting', expiresAt: { $gt: new Date() } }).select('user').lean();
+  const people = new Set(waiting.map((r) => String(r.user)));
+  // Newest first: an older request by the same person was answered before.
+  for (const log of asked) log.waiting = people.delete(String(log.entityId));
+}
+
 // GET /api/notifications — the OTHER person's actions only (per household
 // transparency model, seeing your own actions echoed back isn't useful).
 router.get('/', async (req, res) => {
@@ -33,6 +46,7 @@ router.get('/', async (req, res) => {
     .limit(limit)
     .lean();
   withDefaults(AuditLog, logs);
+  await markWaiting(logs, req.householdId);
 
   const seenAt = me?.notificationsSeenAt;
   const notifications = logs.map((log) => ({

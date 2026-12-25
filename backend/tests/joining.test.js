@@ -318,3 +318,29 @@ describe('a refusal', () => {
     assert.deepEqual([gone.status, gone.body.code], [404, 'NOT_WAITING']);
   });
 });
+
+describe('the request in the bell', () => {
+  const asks = async (user, household) =>
+    (await api('/api/notifications?members=1', as(household), user.token)).body.notifications.filter((n) => n.details?.change === 'asked');
+
+  test('says whether it still waits, also to the member who answered it', async () => {
+    const host = await createUser('BellHost');
+    const guest = await createUser('BellGuest');
+    const home = host.user.household;
+    const ask = async () => (await join(guest, (await invite(host)).body.inviteCode)).body.request.id;
+
+    const first = await ask();
+    assert.deepEqual((await asks(host, home)).map((n) => n.waiting), [true]);
+    await decide(host, first, 'decline');
+    assert.deepEqual((await asks(host, home)).map((n) => n.waiting), [false]);
+
+    // Asked again: only the new one waits. Taken back: neither.
+    const second = await ask();
+    assert.deepEqual((await asks(host, home)).map((n) => n.waiting), [true, false]);
+    assert.equal((await api(`/api/households/requests/${second}`, { method: 'DELETE' }, guest.token)).status, 200);
+    assert.deepEqual((await asks(host, home)).map((n) => n.waiting), [false, false]);
+
+    await decide(host, await ask(), 'approve');
+    assert.deepEqual((await asks(host, home)).map((n) => n.waiting), [false, false, false]);
+  });
+});
