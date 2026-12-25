@@ -10,6 +10,7 @@ const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/hou
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, passwordProblem } = require('../utils/credentials');
 const { isPushToken } = require('../utils/pushToken');
+const { keyFor, take, forgive, tooSoon } = require('../utils/slowDown');
 
 const router = express.Router();
 
@@ -59,7 +60,16 @@ router.post('/login', async (req, res) => {
   }
 
   const address = cleanEmail(email);
-  const user = address && (await User.findOne({ email: address }));
+  if (!address) return res.status(401).json({ error: 'Invalid email or password' });
+
+  // Counted for this account from this place, so that somebody guessing from
+  // elsewhere does not keep its owner waiting. Before looking the account up,
+  // and the same when there is none: a pause must not say that it exists.
+  const key = keyFor('login', address, req.ip);
+  const wait = await take(key);
+  if (wait > 0) return tooSoon(res, wait);
+
+  const user = await User.findOne({ email: address });
   if (!user) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
@@ -68,6 +78,7 @@ router.post('/login', async (req, res) => {
   if (!valid) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
+  await forgive(key);
 
   const token = signToken(user);
   logAction({
@@ -184,8 +195,12 @@ router.post('/change-password', requireAuth, async (req, res) => {
   const user = await User.findById(req.userId);
   if (!user) return res.status(404).json({ error: 'Account not found' });
 
+  const key = keyFor('password', req.userId);
+  const wait = await take(key);
+  if (wait > 0) return tooSoon(res, wait);
   const valid = await bcrypt.compare(currentPassword, user.passwordHash);
   if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
+  await forgive(key);
 
   if (await bcrypt.compare(newPassword, user.passwordHash)) {
     return res.status(400).json({ error: 'The new password must be different from the current one' });
