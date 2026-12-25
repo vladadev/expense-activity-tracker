@@ -6,6 +6,7 @@ const cors = require('cors');
 const compression = require('compression');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const { hopCheck } = require('./utils/hopCheck');
 const { Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
@@ -63,6 +64,7 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 // Rate limits are real behaviour, but a test suite legitimately fires hundreds
 // of requests in seconds and would trip them. Disabled only under NODE_ENV=test.
 if (process.env.NODE_ENV !== 'test') {
+  app.use('/api', hopCheck());
   app.use('/api', apiLimiter);
   app.use('/api/auth/login', loginLimiter);
   app.use('/api/auth/forgot-password', loginLimiter);
