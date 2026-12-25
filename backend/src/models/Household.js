@@ -11,9 +11,6 @@ const householdSchema = new mongoose.Schema(
     // time, for a day, for one person. See utils/invite.js.
     inviteCodeHash: { type: String, default: null },
     inviteCodeExpiresAt: { type: Date, default: null },
-    // The six-character code of 1.3.0 as first installed, which reads it back
-    // and so needs it readable. Goes away with that version.
-    inviteCode: { type: String, default: null, uppercase: true, trim: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     // Who may remove a member. Empty on households from before there was one,
     // and then it is the longest-standing member; see ownerOf.
@@ -29,11 +26,6 @@ const householdSchema = new mongoose.Schema(
 // but `default: null` means the field is present-and-null on every household
 // without a live code — which made the second such household collide. A
 // partial index filters on the value, so only real string codes are indexed.
-householdSchema.index(
-  { inviteCode: 1 },
-  { unique: true, partialFilterExpression: { inviteCode: { $type: 'string' } } }
-);
-
 householdSchema.index(
   { inviteCodeHash: 1 },
   { unique: true, partialFilterExpression: { inviteCodeHash: { $type: 'string' } } }

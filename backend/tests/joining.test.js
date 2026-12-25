@@ -1,5 +1,6 @@
 const { test, before, after, afterEach, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const mongoose = require('mongoose');
 const { startTestServer, stopTestServer, api, createUser, bring } = require('./helpers');
 const { setPushTransport } = require('../src/utils/actionPush');
 const { MAX_MEMBERS } = require('../src/utils/household');
@@ -49,7 +50,7 @@ describe('the code', () => {
     const stored = await Household.findById(host.user.household).lean();
     assert.ok(!JSON.stringify(stored).includes(body.inviteCode), 'the code itself is not in the database');
     const seen = await mine(host);
-    assert.equal(seen.inviteCode, null, 'so it cannot be read back');
+    assert.ok(!JSON.stringify(seen).includes(body.inviteCode), 'so it cannot be read back');
     assert.equal(new Date(seen.invite.expiresAt).getTime(), new Date(body.expiresAt).getTime(), 'only that there is one');
   });
 
@@ -255,41 +256,48 @@ describe('six members at most', () => {
   });
 });
 
-// 1.3.0 as installed takes six characters and reads the code back from the
-// household. It must keep working until both phones have the update.
-describe('the app that is on the phones now', () => {
+// 1.3.0 before its update of 25 December 2026 made codes of six characters and
+// has no screen to approve with. A phone that has not updated is told so, in
+// words, because it shows the words of a refusal and knows none of the codes.
+describe('an app from before the approval', () => {
   const oldInvite = (user) => api('/api/households/invite', { ...as(user.user.household), method: 'POST' }, user.token);
   const oldJoin = (user, code) => api('/api/households/join', { method: 'POST', body: { code } }, user.token);
 
-  test('still gets a six-character code it can read back', async () => {
-    const host = await createUser('NowHost');
-    const { body } = await oldInvite(host);
-    assert.match(body.inviteCode, /^[A-HJ-NP-Z2-9]{6}$/);
-    const seen = await mine(host);
-    assert.equal(seen.inviteCode, body.inviteCode);
-    assert.ok((new Date(seen.inviteCodeExpiresAt) - Date.now()) / 3600000 <= 24);
+  test('is told to update when it wants a code, and gets none', async () => {
+    const host = await createUser('PastHost');
+    const { inviteCode, expiresAt } = (await invite(host)).body;
+    assert.ok(inviteCode);
+    const refused = await oldInvite(host);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, 'UPDATE_APP');
+    assert.match(refused.body.error, /update/i);
+    assert.equal(refused.body.inviteCode, undefined);
+    assert.equal((await mine(host)).invite.expiresAt, expiresAt, 'the code that is out stays good');
   });
 
-  test('is told in words that the request waits, since it knows no such answer', async () => {
-    const host = await createUser('WordsHost');
-    const guest = await createUser('WordsGuest');
-    const asked = await oldJoin(guest, (await oldInvite(host)).body.inviteCode);
-    assert.equal(asked.status, 409);
-    assert.equal(asked.body.code, 'WAITING_APPROVAL');
-    assert.ok(asked.body.error);
-    const [request] = (await mine(host)).requests;
-    assert.equal((await decide(host, request.id, 'approve')).status, 200);
-    assert.equal((await listOf(guest)).households.length, 2);
+  test('is told to update when it enters one, which is not used up by it', async () => {
+    const host = await createUser('PastOwner');
+    const guest = await createUser('PastGuest');
+    const { inviteCode } = (await invite(host)).body;
+    const refused = await oldJoin(guest, inviteCode);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.code, 'UPDATE_APP');
+    assert.deepEqual((await mine(host)).requests, []);
+    assert.equal((await join(guest, inviteCode)).status, 202);
   });
 
-  test('a code in one form replaces a code in the other', async () => {
-    const host = await createUser('BothHost');
-    const guest = await createUser('BothGuest');
-    const short = (await oldInvite(host)).body.inviteCode;
-    const long = (await invite(host)).body.inviteCode;
+  test('a code of six characters left from before opens nothing and is not shown', async () => {
+    const host = await createUser('LeftHost');
+    const guest = await createUser('LeftGuest');
+    const short = Date.now().toString(36).slice(-6).toUpperCase();
+    await Household.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(String(host.user.household)) },
+      { $set: { inviteCode: short, inviteCodeExpiresAt: new Date(Date.now() + 3600000) } }
+    );
     assert.equal((await join(guest, short)).status, 404);
-    await oldInvite(host);
-    assert.equal((await join(guest, long)).status, 404);
+    const seen = await mine(host);
+    assert.equal(seen.invite, null);
+    assert.ok(!JSON.stringify(seen).includes(short));
   });
 });
 

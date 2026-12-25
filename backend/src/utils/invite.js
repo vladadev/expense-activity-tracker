@@ -6,29 +6,23 @@ const Household = require('../models/Household');
 // codes get read aloud or typed from a screenshot.
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const LENGTH = 10;
-// What 1.3.0 as first installed can type and show. Goes away once both phones
-// have the update that knows the long one.
-const OLD_LENGTH = 6;
 const TTL_HOURS = 24;
 
-const randomCode = (length) => Array.from({ length }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
+const randomCode = () => Array.from({ length: LENGTH }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 
 // Keyed, so that a copy of the database is not enough to try codes against it.
 const hashOf = (code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`invite:${code}`).digest('hex');
 
-const NONE = { inviteCode: null, inviteCodeHash: null, inviteCodeExpiresAt: null };
+const NONE = { inviteCodeHash: null, inviteCodeExpiresAt: null };
 
-// Makes a code and cancels the one before it. The long one is given out once,
-// here, and only its hash is kept.
-async function mint(householdId, { old = false } = {}) {
+// Makes a code and cancels the one before it. It is given out once, here, and
+// only its hash is kept.
+async function mint(householdId) {
   const expiresAt = new Date(Date.now() + TTL_HOURS * 60 * 60 * 1000);
   for (let attempt = 0; attempt < 10; attempt++) {
-    const code = randomCode(old ? OLD_LENGTH : LENGTH);
+    const code = randomCode();
     try {
-      await Household.updateOne(
-        { _id: householdId },
-        { ...NONE, ...(old ? { inviteCode: code } : { inviteCodeHash: hashOf(code) }), inviteCodeExpiresAt: expiresAt }
-      );
+      await Household.updateOne({ _id: householdId }, { inviteCodeHash: hashOf(code), inviteCodeExpiresAt: expiresAt });
       return { inviteCode: code, expiresAt };
     } catch (err) {
       // Somebody else's live code, by chance.
@@ -43,10 +37,7 @@ function clean(value) {
   return typeof value === 'string' ? value.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
 }
 
-const liveWith = (code) => ({
-  ...(code.length === OLD_LENGTH ? { inviteCode: code } : { inviteCodeHash: hashOf(code) }),
-  inviteCodeExpiresAt: { $gt: new Date() },
-});
+const liveWith = (code) => ({ inviteCodeHash: hashOf(code), inviteCodeExpiresAt: { $gt: new Date() } });
 
 const findByCode = (code) => Household.findOne(liveWith(code));
 

@@ -122,16 +122,16 @@ describe('invites', () => {
     const b = await createUser('ReuseB');
     const c = await createUser('ReuseC');
 
-    const invite = await api('/api/households/invite', { method: 'POST' }, a.token);
-    await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, b.token);
+    const invite = await api('/api/households/invite', { method: 'POST', body: { format: 2 } }, a.token);
+    await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode, format: 2 } }, b.token);
 
-    const second = await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode } }, c.token);
+    const second = await api('/api/households/join', { method: 'POST', body: { code: invite.body.inviteCode, format: 2 } }, c.token);
     assert.equal(second.status, 404);
   });
 
   test('an unknown code is rejected', async () => {
     const a = await createUser('BadCode');
-    const res = await api('/api/households/join', { method: 'POST', body: { code: 'ZZZZZZ' } }, a.token);
+    const res = await api('/api/households/join', { method: 'POST', body: { code: 'ZZZZZZZZZZ', format: 2 } }, a.token);
     assert.equal(res.status, 404);
   });
 
@@ -145,7 +145,7 @@ describe('invites', () => {
       await bring(a.token, joiner.token);
     }
 
-    const another = await api('/api/households/invite', { method: 'POST' }, a.token);
+    const another = await api('/api/households/invite', { method: 'POST', body: { format: 2 } }, a.token);
     assert.equal(another.status, 409);
   });
 
@@ -154,7 +154,7 @@ describe('invites', () => {
     const b = await createUser('RoomB');
     await bring(a.token, b.token);
 
-    const another = await api('/api/households/invite', { method: 'POST' }, a.token);
+    const another = await api('/api/households/invite', { method: 'POST', body: { format: 2 } }, a.token);
     assert.equal(another.status, 200);
   });
 });

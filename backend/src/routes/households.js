@@ -24,8 +24,16 @@ const router = express.Router();
 router.use(requireAuth);
 
 // An app that knows the ten-character code, and that joining has to be
-// approved, says so with this. 1.3.0 as first installed does not.
-const knowsApproval = (req) => req.body?.format === 2;
+// approved, says so with { format: 2 }. One that does not has no screen to
+// approve with, so it is told to update. In words: it shows the words of a
+// refusal, whatever its code.
+function knowsApproval(req, res, next) {
+  if (req.body?.format === 2) return next();
+  res.status(409).json({
+    error: 'This version of the app is too old for invitations. Update it: close the app, open it, and do that once more.',
+    code: 'UPDATE_APP',
+  });
+}
 
 const same = (a, b) => String(a) === String(b);
 const FULL = { error: 'This household is already full', code: 'FULL' };
@@ -96,7 +104,7 @@ router.get('/mine', requireHousehold, async (req, res) => {
     activeMembers(household._id),
     JoinRequest.find({ household: household._id, ...waiting() }).sort({ createdAt: 1 }).populate('user', 'name email').lean(),
   ]);
-  const live = household.inviteCodeExpiresAt > new Date() && (household.inviteCode || household.inviteCodeHash);
+  const live = household.inviteCodeExpiresAt > new Date() && household.inviteCodeHash;
 
   res.json({
     household: {
@@ -111,10 +119,6 @@ router.get('/mine', requireHousehold, async (req, res) => {
       // That a code is out and until when. The code itself was given to the
       // phone that made it, and is not kept in a form that can be read back.
       invite: live ? { expiresAt: household.inviteCodeExpiresAt } : null,
-      // For 1.3.0 as first installed. Never echo an expired code back, it
-      // would look joinable but fail.
-      inviteCode: live ? household.inviteCode : null,
-      inviteCodeExpiresAt: live && household.inviteCode ? household.inviteCodeExpiresAt : null,
     },
   });
 });
@@ -138,12 +142,12 @@ router.post('/', async (req, res) => {
 
 // POST /api/households/invite { format: 2 } — make a code, cancelling the one
 // before it.
-router.post('/invite', requireHousehold, async (req, res) => {
+router.post('/invite', knowsApproval, requireHousehold, async (req, res) => {
   const memberCount = await Membership.countDocuments({ household: req.householdId, status: 'active' });
   if (memberCount >= MAX_MEMBERS) {
     return res.status(409).json(FULL);
   }
-  res.json(await invite.mint(req.householdId, { old: !knowsApproval(req) }));
+  res.json(await invite.mint(req.householdId));
 });
 
 // DELETE /api/households/invite — cancel the code that is out.
@@ -160,7 +164,7 @@ router.delete('/invite', requireHousehold, async (req, res) => {
 //
 // Joining ADDS a household rather than moving between them. The caller keeps
 // their own, which is where their private spending lives.
-router.post('/join', async (req, res) => {
+router.post('/join', knowsApproval, async (req, res) => {
   const code = invite.clean(req.body.code);
   if (!code) return res.status(400).json({ error: 'Invite code is required' });
 
@@ -199,13 +203,6 @@ router.post('/join', async (req, res) => {
   const person = await User.findById(req.userId).select('name email').lean();
   await news.asked({ household, person });
 
-  if (!knowsApproval(req)) {
-    // It shows the words of a refusal, and has no other way of being told.
-    return res.status(409).json({
-      error: 'The request was sent. You will be in as soon as a member of the household approves it.',
-      code: 'WAITING_APPROVAL',
-    });
-  }
   res.status(202).json({ request: { id: request._id, status: request.status, createdAt: request.createdAt } });
 });
 

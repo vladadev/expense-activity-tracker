@@ -129,10 +129,10 @@ describe('joining adds a household instead of moving between them', () => {
 
     await bring(owner.token, joiner.token);
 
-    const second = await api('/api/households/invite', { method: 'POST' }, owner.token);
+    const second = await api('/api/households/invite', { method: 'POST', body: { format: 2 } }, owner.token);
     const again = await api(
       '/api/households/join',
-      { method: 'POST', body: { code: second.body.inviteCode } },
+      { method: 'POST', body: { code: second.body.inviteCode, format: 2 } },
       joiner.token
     );
     assert.equal(again.status, 409);
