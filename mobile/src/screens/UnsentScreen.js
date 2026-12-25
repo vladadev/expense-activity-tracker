@@ -95,7 +95,7 @@ export default function UnsentScreen() {
             const { title } = describeEntry(entry, t);
             return (
               <>
-                <EntryLine entry={entry} tone="refused" why={t(whyKey(entry))} />
+                <EntryLine entry={entry} tone="refused" why={t(whyKey(entry), { max: entry.max })} />
                 <View style={styles.acts}>
                   <Pressable onPress={() => askDiscard(entry)} accessibilityRole="button" accessibilityLabel={`${t('unsent.discard')}: ${title}`} style={({ pressed }) => [styles.discard, pressed && { opacity: 0.5 }]}>
                     <Text style={[styles.discardText, { color: theme.danger }]}>{t('unsent.discard')}</Text>

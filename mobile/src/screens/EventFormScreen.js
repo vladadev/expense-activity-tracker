@@ -29,6 +29,7 @@ import { paperColor } from '../components/receipt/Receipt';
 import { categoryShades } from '../utils/categoryColor';
 import { visibleCategories } from '../utils/categoryUsage';
 import { TIME_PRESETS, reminderFor, reminderPresetOf, shiftDay, defaultReminder, reminderShort } from '../utils/planForm';
+import { MAX } from '../utils/refused';
 
 function todayKey() {
   const d = new Date();
@@ -191,6 +192,7 @@ export default function EventFormScreen({ route, navigation }) {
             <TextInput
               ref={titleRef}
               value={title}
+              maxLength={MAX.title}
               onChangeText={(v) => {
                 setTitle(v);
                 if (titleError) setTitleError('');
@@ -354,6 +356,7 @@ export default function EventFormScreen({ route, navigation }) {
             placeholder={t('eventForm.notesPlaceholder')}
             value={notes}
             onChangeText={setNotes}
+            maxLength={MAX.notes}
             multiline
           />
         </>
@@ -380,6 +383,7 @@ export default function EventFormScreen({ route, navigation }) {
             placeholder={t('eventForm.titlePlaceholder')}
             value={title}
             onChangeText={setTitle}
+            maxLength={MAX.title}
             onClearError={() => titleError && setTitleError('')}
             error={titleError}
             returnKeyType="next"
@@ -431,6 +435,7 @@ export default function EventFormScreen({ route, navigation }) {
             placeholder={t('eventForm.notesPlaceholder')}
             value={notes}
             onChangeText={setNotes}
+            maxLength={MAX.notes}
             multiline
           />
 

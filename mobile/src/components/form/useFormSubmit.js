@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../Toast';
 import { useSettings } from '../../context/SettingsContext';
+import { refusedText } from '../../utils/refused';
 
 // Saving, and the three endings it can have.
 //
@@ -48,7 +49,7 @@ export default function useFormSubmit({ run, success, navigation, errorMessage, 
         return;
       }
       // No answer and not queued: the kind of change that will not wait.
-      const reason = err.response ? err.response.data?.error : err.code && t('toast.needsConnection');
+      const reason = err.response ? refusedText(err, t) : err.code && t('toast.needsConnection');
       toast.error(reason || errorMessage, () => self.current?.());
     } finally {
       if (alive.current) setSubmitting(false);

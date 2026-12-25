@@ -37,6 +37,13 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Kafa 450din')).toMatchObject({ title: 'Kafa', price: 450, currency: 'RSD' });
   });
 
+  it('leaves in the name a number that cannot be a price', () => {
+    for (const line of ['Šifra 12345678901234', 'Kod 1.569,501', 'Vijak 10000000000']) {
+      expect(parseQuickAdd(line)).toMatchObject({ title: line, price: null });
+    }
+    expect(parseQuickAdd('Stan 9999999999')).toMatchObject({ title: 'Stan', price: 9999999999 });
+  });
+
   // The rule is "the last number", so this one does misfire; the chip's ×
   // puts it back. Pinned so a change to the rule is a decision, not a slip.
   it('takes a trailing number even when it was part of the name', () => {

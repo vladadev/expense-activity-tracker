@@ -27,6 +27,7 @@ import { useHouseholds } from '../context/HouseholdContext';
 import useLastTarget from '../utils/useLastTarget';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import { listSummary, homeGroups, soonTasks, sumOf, pickTarget, resolveTarget, targetOf } from '../utils/listModel';
+import { saveRefused } from '../utils/refused';
 
 // The Lists tab in the redesign: every list as one row that says what is in
 // it, "Uskoro" on top of To-Do, and — from the next step on — a bar at the
@@ -142,7 +143,7 @@ export default function ListsScreen({ navigation }) {
     if (pending) {
       pending.done();
       addItem({ ...pending.payload, category: list._id }).catch((err) => {
-        if (!err?.queued) toast.error(t('toast.saveFailed'));
+        if (!err?.queued) toast.error(saveRefused(err, t));
       });
     }
     setSavedTarget(targetOf(list));

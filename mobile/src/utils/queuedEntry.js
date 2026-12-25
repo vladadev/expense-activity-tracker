@@ -6,6 +6,7 @@
 
 import { formatShortDateTime, formatTime } from '../i18n/dateFormat';
 import { categoryIcon } from './categoryIcon';
+import { whyOf } from './refused';
 
 function bodyOf(entry) {
   try {
@@ -53,6 +54,7 @@ export function whyKey(entry) {
   if (entry.reason === 'expired' && !entry.status) return 'unsent.why.expired';
   if (entry.status === 403) return 'unsent.why.forbidden';
   if (isGone(entry)) return 'unsent.why.gone';
+  if (whyOf({ code: 'INVALID', why: entry.why })) return `invalid.${entry.why}`;
   return 'unsent.why.refused';
 }
 

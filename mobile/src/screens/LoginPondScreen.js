@@ -13,6 +13,7 @@ import { tint } from '../components/money/parts';
 import { font, type, HIT } from '../theme/scale';
 import { isEmail, cleanInviteCode, groupInviteCode, INVITE_LENGTH, cleanResetCode, resetFailure, signInFailure, signUpNotice } from '../utils/authForm';
 import { leaveNotice } from '../utils/pendingNotice';
+import { refusedText } from '../utils/refused';
 
 // The front door of the design build (docs/REDESIGN.md, "The login screen",
 // direction C): first what the app is for, then the form as a sheet over it.
@@ -185,7 +186,7 @@ export default function LoginPondScreen() {
     } catch (err) {
       const status = err.response?.status;
       setErrors({
-        form: status === 409 ? t('auth.emailTaken') : err.response?.data?.error || t('auth.registerFailed'),
+        form: status === 409 ? t('auth.emailTaken') : refusedText(err, t) || err.response?.data?.error || t('auth.registerFailed'),
       });
       setBusy(false);
     }
@@ -210,7 +211,7 @@ export default function LoginPondScreen() {
           status === 503
             ? t('auth.mailNotSetUp')
             : status === 429
-              ? err.response.data?.error
+              ? refusedText(err, t)
               : t('auth.sendFailed'),
       });
     } finally {
@@ -237,7 +238,7 @@ export default function LoginPondScreen() {
             : f.kind === 'expired'
               ? t('auth.codeExpired')
               : undefined,
-        form: f.kind === 'network' ? t('login.failedMessage') : f.kind === 'other' ? err.response?.data?.error : undefined,
+        form: f.kind === 'network' ? t('login.failedMessage') : f.kind === 'other' ? refusedText(err, t) || err.response?.data?.error : undefined,
       });
       setBusy(false);
     }
@@ -357,6 +358,7 @@ export default function LoginPondScreen() {
                   theme={theme}
                   error={errors.name}
                   value={name}
+                  maxLength={60}
                   placeholder={t('auth.namePlaceholder')}
                   autoCapitalize="words"
                   onChangeText={(v) => { setName(v); clear('name'); }}

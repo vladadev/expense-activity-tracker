@@ -10,6 +10,7 @@ import { useToast } from '../Toast';
 import { CURRENCIES } from '../../config/categories';
 import { cleanAmount } from '../../utils/amountInput';
 import { targetLabel, targetOf } from '../../utils/listModel';
+import { MAX, cleanLink, saveRefused } from '../../utils/refused';
 import { Glyph } from '../category/CategoryTile';
 import { font, HIT } from '../../theme/scale';
 import Sheet from './Sheet';
@@ -150,7 +151,8 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
       out.price = price;
       out.currency = currency;
     }
-    if (draft.link.trim() !== was.link) out.link = draft.link.trim();
+    const link = cleanLink(draft.link);
+    if (link !== null && link !== was.link) out.link = link;
     if (draft.notes !== was.notes) out.notes = draft.notes;
     const at = draft.reminderEnabled ? draft.reminderAt : null;
     const wasAt = was.reminderEnabled ? was.reminderAt : null;
@@ -167,10 +169,12 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
   function save(extra = {}) {
     if (settled.current) return;
     settled.current = true;
+    // The rest is saved all the same.
+    if (draft.link !== original.current?.link && cleanLink(draft.link) === null) toast.error(t('invalid.link'));
     const patch = { ...changes(), ...extra };
     if (Object.keys(patch).length === 0) return;
     updateItem(item._id, patch).catch((err) => {
-      if (!err?.queued) toast.error(t('toast.saveFailed'));
+      if (!err?.queued) toast.error(saveRefused(err, t));
     });
   }
 
@@ -246,6 +250,7 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
             <TextInput
               value={draft.title}
               onChangeText={(v) => set({ title: v })}
+              maxLength={MAX.title}
               multiline
               style={[styles.title, { color: theme.text }]}
               accessibilityLabel={t('lists.itemName')}
@@ -295,6 +300,7 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                 <TextInput
                   value={draft.link}
                   onChangeText={(v) => set({ link: v })}
+                  maxLength={MAX.link}
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="url"
@@ -304,11 +310,11 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                   numberOfLines={1}
                   accessibilityLabel={t('lists.link')}
                 />
-                {!!draft.link.trim() && (
+                {!!cleanLink(draft.link) && (
                   <Pressable
                     onPress={() => {
-                      const url = /^https?:\/\//i.test(draft.link.trim()) ? draft.link.trim() : `https://${draft.link.trim()}`;
-                      Linking.openURL(url).catch(() => {});
+                      const link = cleanLink(draft.link);
+                      Linking.openURL(/^https?:\/\//i.test(link) ? link : `https://${link}`).catch(() => {});
                     }}
                     hitSlop={8}
                     accessibilityRole="link"
@@ -323,6 +329,7 @@ export default function ItemSheet({ item, scope, visible, onClose }) {
                 <TextInput
                   value={draft.notes}
                   onChangeText={(v) => set({ notes: v })}
+                  maxLength={MAX.notes}
                   multiline
                   placeholder="—"
                   placeholderTextColor={theme.textSecondary}

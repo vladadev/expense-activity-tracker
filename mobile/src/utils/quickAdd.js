@@ -10,6 +10,8 @@
 // on the line it was pasted.
 
 const LINK = /^(https?:\/\/|www\.)\S+$/i;
+// The same limits as the price field: ten digits, and two decimals at most.
+const isPrice = (n) => n < 1e10 && Number(n.toFixed(2)) === n;
 const NUMBER = /^\d(?:[\d.,]*\d)?$/;
 
 const CURRENCY_WORDS = {
@@ -49,7 +51,7 @@ function priceToken(token) {
   const m = /^(\d(?:[\d.,]*\d)?)(din|dinara|rsd|€|eur|evra|e|\$|usd)?$/i.exec(token);
   if (!m) return null;
   const value = parseNumberToken(m[1]);
-  if (value == null) return null;
+  if (value == null || !isPrice(value)) return null;
   return { value, currency: m[2] ? CURRENCY_WORDS[m[2].toLowerCase()] : null };
 }
 

@@ -13,6 +13,7 @@ import { cleanAmount } from '../../utils/amountInput';
 import { lastAmount, quickAmounts } from '../../utils/jars';
 import DecideButton from '../buttons/DecideButton';
 import { localDateString } from '../../utils/money';
+import { MAX, refusedText } from '../../utils/refused';
 import { formatLongDate } from '../../i18n/dateFormat';
 import { JarGlyph, Plain, savingsGold, tint } from './parts';
 import { space, radius, type, font, HIT, tabular } from '../../theme/scale';
@@ -107,7 +108,7 @@ export default function JarSheet({ visible, onClose, jars, entries, startKey, st
         close();
         return;
       }
-      toast.error(err.response?.data?.error || t('savings.saveError'), () => save(close));
+      toast.error(refusedText(err, t) || t('savings.saveError'), () => save(close));
     }
   }
 
@@ -220,6 +221,7 @@ export default function JarSheet({ visible, onClose, jars, entries, startKey, st
             <TextInput
               value={note}
               onChangeText={setNote}
+              maxLength={MAX.description}
               placeholder={t('jar.notePlaceholder')}
               placeholderTextColor={theme.textSecondary}
               style={styles.note}

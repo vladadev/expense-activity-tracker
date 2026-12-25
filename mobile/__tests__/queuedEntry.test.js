@@ -58,6 +58,7 @@ describe('why it was not saved', () => {
     [{ status: 409 }, 'unsent.why.refused', true],
     [{ status: 422 }, 'unsent.why.refused', false],
     [{ status: 400 }, 'unsent.why.refused', true],
+    [{ status: 400, why: 'long', max: 500 }, 'invalid.long', true],
   ])('%o', (e, key, again) => {
     expect(whyKey(e)).toBe(key);
     expect(canRetry(e)).toBe(again);

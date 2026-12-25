@@ -15,7 +15,7 @@ Talk to him in Serbian (Latin script). Code, commits and docs are in English.
 An expense and activity tracker that started as a private app for one
 household of two and is being taken to the Google Play Store, possibly paid.
 
-- `mobile/` — Expo SDK 54, React Native 0.81. Tests: `npx jest` (725 passing
+- `mobile/` — Expo SDK 54, React Native 0.81. Tests: `npx jest` (744 passing
   as of December 2026), lint: `npx eslint src`.
 - `backend/` — Express + Mongoose on MongoDB Atlas. `npm run dev` runs it
   locally against the dev database; `npm test` uses node:test and refuses any

@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import client from '../api/client';
+import { MAX } from '../utils/refused';
 import { CURRENCIES } from '../config/categories';
 import { useSettings } from '../context/SettingsContext';
 import { useDataEvents } from '../context/DataEventsContext';
@@ -77,6 +78,7 @@ export default function IncomeFormScreen({ route, navigation }) {
         placeholder={t('finance.descriptionPlaceholder')}
         value={description}
         onChangeText={setDescription}
+        maxLength={MAX.description}
         returnKeyType="done"
       />
     </FormScreen>

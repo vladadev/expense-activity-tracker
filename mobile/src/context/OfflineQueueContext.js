@@ -5,6 +5,7 @@ import client from '../api/client';
 import { HOUSEHOLD_HEADER } from '../api/activeHousehold';
 import { setOfflineQueue } from '../api/offlineHooks';
 import { KEY_HEADER, QUEUE_PREFIX, endsThePass, isExpired, isLater, mayWait, newKey, pauseAfter, queueKey } from '../api/queueRules';
+import { whyOf } from '../utils/refused';
 import { useAuth } from './AuthContext';
 
 // Writes that could not reach the server, kept until they can.
@@ -150,7 +151,7 @@ export function OfflineQueueProvider({ children }) {
       } catch (err) {
         const status = err.response?.status;
         if (status && !isLater(status)) {
-          patch(id, { state: 'refused', status, reason: err.response.data?.error || null });
+          patch(id, { state: 'refused', status, reason: err.response.data?.error || null, ...whyOf(err.response.data) });
           settled += 1;
           continue;
         }

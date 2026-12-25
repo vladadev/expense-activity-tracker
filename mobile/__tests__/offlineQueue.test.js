@@ -171,6 +171,14 @@ describe('what happens to an entry', () => {
     expect(await onDisk()).toContain('amount');
   });
 
+  test('a refusal keeps its reason, so that it can be said in either language', async () => {
+    close = await open(ANA);
+    await save({ amount: 1 });
+    answer = () => ({ status: 400, data: { error: 'x', code: 'INVALID', field: 'description', why: 'long', max: 500 } });
+    await flush();
+    expect(queue.refused).toMatchObject([{ status: 400, why: 'long', max: 500 }]);
+  });
+
   test.each([400, 403, 404, 409, 422])('refused with %i, it is shown rather than dropped, and not sent again', async (status) => {
     close = await open(ANA);
     await save({ amount: 1 });

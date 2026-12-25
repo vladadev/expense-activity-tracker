@@ -28,6 +28,7 @@ import NewListSheet from '../components/lists/NewListSheet';
 import { deleteSectionKeepingItems } from '../utils/listActions';
 import useKeyboardHeight from '../utils/useKeyboardHeight';
 import { findCategory, sectionsOf, boughtOf, listSummary, targetOf, resolveTarget, childrenOf, subtreeIds } from '../utils/listModel';
+import { saveRefused } from '../utils/refused';
 
 // How long a ticked thing stays where it was, struck through, before it moves
 // to "Kupljeno" — long enough to take a slip back, short enough not to wait on.
@@ -346,7 +347,7 @@ export default function ListScreen({ navigation, route }) {
   }
 
   const failed = (err) => {
-    if (!err?.queued) toast.error(t('toast.saveFailed'));
+    if (!err?.queued) toast.error(saveRefused(err, t));
   };
 
   function pickFromMenu(key) {

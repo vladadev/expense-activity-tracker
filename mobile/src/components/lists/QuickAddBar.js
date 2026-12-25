@@ -10,6 +10,7 @@ import { useToast } from '../Toast';
 import { shadesFor } from '../../utils/categoryColor';
 import { listColor } from '../../utils/listLook';
 import { parseQuickAdd, reminderChoices } from '../../utils/quickAdd';
+import { MAX, saveRefused } from '../../utils/refused';
 import { resolveTarget, targetLabel, isPendingId } from '../../utils/listModel';
 import { restoreTarget, restoreOnSubmit } from '../../utils/listHistory';
 import useListHistory from '../../utils/useListHistory';
@@ -98,12 +99,17 @@ export default function QuickAddBar({ scope, target, onPickTarget, onOpen, onNew
     const opened = target;
     toast.added(t('lists.addedTo', { where: label }), () => onOpen(opened));
     promise.catch((err) => {
-      if (!err?.queued) toast.error(t('toast.saveFailed'));
+      if (!err?.queued) toast.error(saveRefused(err, t));
     });
   }
 
   function submit() {
     if (!hasText) return;
+    // Said before it is sent, while the text is still in the bar.
+    if (parsed.title.length > MAX.title) {
+      toast.error(t('invalid.long', { max: MAX.title }));
+      return;
+    }
     if (!resolved) {
       // No list yet: make one, and what was typed goes into it once it
       // exists. It used to be dropped, so the first thing ever typed on an

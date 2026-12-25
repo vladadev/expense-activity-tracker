@@ -5,6 +5,7 @@ import { useCategories } from '../context/CategoriesContext';
 import { useTheme } from '../context/ThemeContext';
 import Screen from '../components/Screen';
 import { useToast } from '../components/Toast';
+import { saveRefused } from '../utils/refused';
 
 export default function ManageCategoriesScreen({ route }) {
   const { t } = useSettings();
@@ -20,6 +21,12 @@ export default function ManageCategoriesScreen({ route }) {
 
   const categories = tab === 'expense' ? expenseCategories : eventCategories;
 
+  // Without a connection it is kept and will be sent, which is not a failure.
+  function failed(err) {
+    if (err.queued) toast.success(t('toast.offline'));
+    else toast.error(saveRefused(err, t));
+  }
+
   async function handleAdd() {
     if (!newName.trim()) return;
     setSubmitting(true);
@@ -27,7 +34,8 @@ export default function ManageCategoriesScreen({ route }) {
       await addCategory(tab, newName.trim());
       setNewName('');
     } catch (err) {
-      toast.error(err.response?.data?.error || t('manageCategories.duplicateError'));
+      if (err.queued) setNewName('');
+      failed(err);
     } finally {
       setSubmitting(false);
     }
@@ -44,7 +52,8 @@ export default function ManageCategoriesScreen({ route }) {
       await renameCategory(category._id, tab, editingName.trim());
       setEditingId(null);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('manageCategories.duplicateError'));
+      if (err.queued) setEditingId(null);
+      failed(err);
     }
   }
 
@@ -74,6 +83,7 @@ export default function ManageCategoriesScreen({ route }) {
           placeholderTextColor={theme.textSecondary}
           value={newName}
           onChangeText={setNewName}
+          maxLength={60}
         />
         <TouchableOpacity style={styles.addButton} onPress={handleAdd} disabled={submitting}>
           <Text style={styles.addButtonText}>{t('common.add')}</Text>
@@ -92,6 +102,7 @@ export default function ManageCategoriesScreen({ route }) {
                 style={[styles.input, { flex: 1, marginRight: 8 }]}
                 value={editingName}
                 onChangeText={setEditingName}
+                maxLength={60}
                 autoFocus
                 onSubmitEditing={() => saveEdit(item)}
               />

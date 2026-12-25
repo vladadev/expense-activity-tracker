@@ -22,6 +22,7 @@ import CategorySheet from '../components/category/CategorySheet';
 import { peekHistory, loadHistory } from '../api/history';
 import { rankCategories, visibleCategories, categoryMonth } from '../utils/categoryUsage';
 import { cleanAmount } from '../utils/amountInput';
+import { MAX } from '../utils/refused';
 import { formatReceiptStamp } from '../i18n/dateFormat';
 import { IS_DESIGN } from '../theme/variant';
 import { space, type, font } from '../theme/scale';
@@ -242,6 +243,7 @@ export default function ExpenseFormScreen({ route, navigation }) {
         placeholder={t('expenseForm.descriptionPlaceholder')}
         value={description}
         onChangeText={setDescription}
+        maxLength={MAX.description}
         returnKeyType="done"
       />
     </FormScreen>

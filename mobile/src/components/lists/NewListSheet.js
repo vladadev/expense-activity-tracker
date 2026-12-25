@@ -8,6 +8,7 @@ import { useToast } from '../Toast';
 import { CATEGORY_PALETTE, shadesFor } from '../../utils/categoryColor';
 import { categoryIcon } from '../../utils/categoryIcon';
 import { listColor } from '../../utils/listLook';
+import { saveRefused } from '../../utils/refused';
 import { Glyph } from '../category/CategoryTile';
 import { font } from '../../theme/scale';
 import ListIcon from './ListIcon';
@@ -97,7 +98,7 @@ export default function NewListSheet({ visible, scope, list = null, onDone, onCl
     } catch (err) {
       setBusy(false);
       if (err?.queued) close();
-      else toast.error(t('toast.saveFailed'));
+      else toast.error(saveRefused(err, t));
     }
   }
 
