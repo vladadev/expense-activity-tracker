@@ -12,7 +12,9 @@ const live = (at, now) => at && new Date(at) > now;
 export function inviteState(household, minted, now = new Date()) {
   const at = household?.invite?.expiresAt;
   if (!live(at, now)) return { kind: 'none' };
-  const hours = Math.ceil((new Date(at) - now) / 3600000);
+  // At most the day a code lasts: by a clock a little behind the server's it
+  // is a few seconds more, which rounds up to 25.
+  const hours = Math.min(24, Math.ceil((new Date(at) - now) / 3600000));
   const ours = minted && new Date(minted.expiresAt).getTime() === new Date(at).getTime();
   return ours ? { kind: 'code', code: minted.code, hours } : { kind: 'hidden', hours };
 }

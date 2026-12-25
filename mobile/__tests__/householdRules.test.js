@@ -18,6 +18,10 @@ describe('the invitation, as this phone can show it', () => {
     expect(inviteState({ invite: { expiresAt: mine.expiresAt } }, mine, now)).toEqual({ kind: 'code', code: mine.code, hours: 24 });
   });
 
+  test('a phone whose clock is behind the server never says more than the day it lasts', () => {
+    expect(inviteState({ invite: { expiresAt: until(24.01) } }, null, now).hours).toBe(24);
+  });
+
   test('made on another phone, or before the app was closed: only that there is one', () => {
     expect(inviteState({ invite: { expiresAt: until(20.2) } }, null, now)).toEqual({ kind: 'hidden', hours: 21 });
   });
