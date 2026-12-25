@@ -14,6 +14,9 @@ import { useSettings } from '../../context/SettingsContext';
 // The third ending — a real error, with a response behind it — keeps the form
 // open with its values intact and offers the retry on the toast, because the
 // thing to do about "the server said no" is almost always "try that again".
+//
+// `run` may show a failure itself, on the field it belongs to. It then throws
+// the error on with `shown` set: returning would read as success.
 export default function useFormSubmit({ run, success, navigation, errorMessage, celebrate = false }) {
   const [submitting, setSubmitting] = useState(false);
   const toast = useToast();
@@ -38,6 +41,7 @@ export default function useFormSubmit({ run, success, navigation, errorMessage, 
       else toast.success(success);
       navigation.goBack();
     } catch (err) {
+      if (err.shown) return;
       if (err.queued) {
         toast.success(t('toast.offline'));
         navigation.goBack();

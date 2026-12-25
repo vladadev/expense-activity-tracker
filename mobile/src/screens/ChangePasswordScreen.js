@@ -4,6 +4,7 @@ import { useSettings } from '../context/SettingsContext';
 import FormScreen from '../components/form/FormScreen';
 import TextField from '../components/form/TextField';
 import useFormSubmit from '../components/form/useFormSubmit';
+import { slowDown } from '../utils/household';
 
 const MIN_LENGTH = 8;
 
@@ -28,14 +29,14 @@ export default function ChangePasswordScreen({ navigation }) {
     try {
       await changePassword(current, next);
     } catch (err) {
-      // A wrong current password belongs on that field, not on a toast and not
-      // in a banner at the top of a form the person has to scroll back up to.
-      if (err.response?.status === 401) {
-        setErrors({ current: err.response?.data?.error || t('password.failed') });
+      // A wrong current password, and the pause after too many of them, belong
+      // on that field, not on a toast and not in a banner at the top of a form
+      // the person has to scroll back up to.
+      const wait = slowDown(err);
+      if (err.response?.status === 401 || wait) {
+        setErrors({ current: wait ? t(wait.key, wait.params) : t('password.wrongCurrent') });
         currentRef.current?.focus();
-        // Swallowed on purpose: the field is now saying it, and the submit
-        // hook would otherwise say it again on a toast.
-        return;
+        err.shown = true;
       }
       throw err;
     }
