@@ -34,21 +34,23 @@ const PREFIX = 'cache_v1:';
 // The household is part of the key. Without it, switching from one household
 // to another would serve the previous one's figures from the cache until the
 // network answered — the same URL, a different household, the same key.
-function keyFor(url, params) {
+//
+// `noHousehold` is for what is about the person and not a household.
+function keyFor(url, { params, noHousehold } = {}) {
   const suffix = params ? JSON.stringify(params) : '';
-  const household = getActiveHouseholdId() || 'none';
+  const household = (!noHousehold && getActiveHouseholdId()) || 'none';
   return `${PREFIX}${household}:${url}${suffix}`;
 }
 
 // What we already know, right now, without waiting for anything. A screen can
 // render its first frame from this instead of a skeleton.
 export function peekCache(url, params) {
-  const hit = readMemory(keyFor(url, params));
+  const hit = readMemory(keyFor(url, { params }));
   return hit ? hit.data : null;
 }
 
 export async function cachedGet(url, config) {
-  const key = keyFor(url, config?.params);
+  const key = keyFor(url, config);
 
   // Young enough to answer with. No request, no skeleton, no wait. Writes
   // clear this cache wholesale, so the only thing this can be behind is a
@@ -61,6 +63,21 @@ export async function cachedGet(url, config) {
   const pending = readInflight(key);
   if (pending) return pending;
   return trackInflight(key, fetchAndRemember(key, url, config));
+}
+
+// The same, but always asked: for what somebody else changes and this person
+// came to look at — who is waiting to be let in, who is still a member.
+export function freshGet(url, config) {
+  return fetchAndRemember(keyFor(url, config), url, config);
+}
+
+// The copy kept on the phone, without asking anybody. Null when there is none.
+export async function lastCopy(url, config) {
+  try {
+    return JSON.parse(await AsyncStorage.getItem(keyFor(url, config)))?.data ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchAndRemember(key, url, config) {
@@ -91,6 +108,18 @@ async function fetchAndRemember(key, url, config) {
     } catch (parseErr) {
       throw err;
     }
+  }
+}
+
+// What was kept of one household, once the person is no longer in it.
+export async function forgetHousehold(id) {
+  dropMemory();
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const its = keys.filter((k) => k.startsWith(`${PREFIX}${id}:`));
+    if (its.length) await AsyncStorage.multiRemove(its);
+  } catch (err) {
+    // Nothing to do about it, and it must not get in the way of moving on.
   }
 }
 

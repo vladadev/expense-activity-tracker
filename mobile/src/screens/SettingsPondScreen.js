@@ -18,6 +18,7 @@ import MemberCard from '../components/settings/MemberCard';
 import { Group, Row, MiniSegment } from '../components/settings/parts';
 import { formatTime, formatShortDateTime } from '../i18n/dateFormat';
 import { latestActivity, memberCard } from '../utils/activityFeed';
+import { memberLine } from '../utils/memberNews';
 import { localDayKey } from '../utils/notificationFeed';
 import { isErrorReportingEnabled, sendTestEvent } from '../utils/errorReporting';
 import { checkForUpdateNow } from '../utils/useAppUpdates';
@@ -57,7 +58,7 @@ export default function SettingsPondScreen({ navigation }) {
       cachedGet('/households/mine')
         .then((res) => !cancelled && setHousehold(res.data.household))
         .catch(() => {});
-      cachedGet('/audit-log', { params: { limit: 20 } })
+      cachedGet('/audit-log', { params: { limit: 20, members: 1 } })
         .then((res) => !cancelled && setLatest(latestActivity(res.data.logs)))
         .catch(() => {});
       return () => {
@@ -74,6 +75,7 @@ export default function SettingsPondScreen({ navigation }) {
     if (!latest) return null;
     const when = new Date(latest.createdAt);
     const time = localDayKey(when) === localDayKey(new Date()) ? formatTime(when) : formatShortDateTime(when, language);
+    if (latest.entityType === 'member') return [memberLine(latest, t).title, time].join(' · ');
     const kind = t(`notif.kind.${latest.entityType}.${latest.action}`);
     const known = !kind.startsWith('notif.');
     const me = user && String(latest.user?._id || latest.user) === String(user.id);

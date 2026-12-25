@@ -32,6 +32,11 @@ function keysUsedIn(source) {
 
 // Keys assembled at runtime from a variable, which a static scan cannot see.
 const DYNAMIC_KEYS = [
+  'household.no.WRONG_CODE', 'household.no.FULL', 'household.no.ALREADY_IN',
+  'household.no.WAITING_APPROVAL', 'household.no.NOT_WAITING', 'household.no.NOT_OWNER',
+  'slowDown',
+  'member.asked', 'member.joined', 'member.declined', 'member.left', 'member.owner',
+  'member.by.joined', 'member.by.declined', 'member.by.removed', 'member.by.owner',
   'finance.filter.expense', 'finance.filter.income', 'finance.filter.all',
   'notif.expense.create', 'notif.expense.update', 'notif.expense.delete',
   'notif.event.create', 'notif.event.update', 'notif.event.delete',

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Money from '../AmountText';
 import CategoryTile from '../category/CategoryTile';
 import { Initial, tint } from '../money/parts';
+import { memberLine } from '../../utils/memberNews';
 import { space, radius, type, font, tabular } from '../../theme/scale';
 
 // One record in a feed — the bell's list and the activity log — in Money's
@@ -81,6 +82,13 @@ export function describe(log, { t, theme, gold, categories, scopeOf }) {
       if (log.action === 'update' && typeof log.details?.before === 'string') out.was = log.details.before;
       break;
     }
+    case 'member': {
+      const { who, title, by } = memberLine(log, t);
+      out.tile = { person: who };
+      out.title = title;
+      out.kind = by;
+      break;
+    }
     case 'auth':
       out.tile = { icon: AUTH_ICONS[log.action] || 'person-outline', color: theme.textSecondary };
       out.title = t(`activity.kind.auth.${log.action}`);
@@ -103,6 +111,14 @@ export function describe(log, { t, theme, gold, categories, scopeOf }) {
 }
 
 export function Tile({ tile, person, personColor, theme, styles, stacked = false }) {
+  // News of a person: they are the tile, and who decided it is in words.
+  if (tile.person) {
+    return (
+      <View style={styles.tileWrap}>
+        <Initial name={tile.person} color={personColor(tile.person)} size={38} />
+      </View>
+    );
+  }
   let inner;
   if (tile.category) {
     inner = <CategoryTile name={tile.category} categories={tile.categories} size={38} />;
@@ -125,7 +141,8 @@ export function Tile({ tile, person, personColor, theme, styles, stacked = false
 }
 
 export const FeedRow = memo(function FeedRow({ row, info, sub, openable, unread, first, last, child, onPress, styles, theme, personColor, trailing }) {
-  const deleted = row.action === 'delete';
+  // A person who left is logged as a deletion, but is not a crossed-out record.
+  const deleted = row.action === 'delete' && row.entityType !== 'member';
   return (
     <Pressable
       onPress={onPress}

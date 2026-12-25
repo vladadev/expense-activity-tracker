@@ -27,6 +27,7 @@ import EmptyState, { PondPad } from '../components/EmptyState';
 import StaleNotice from '../components/StaleNotice';
 import { SkeletonBlock, useDeferredSkeleton } from '../components/Skeleton';
 import FirstStepsCard from '../components/home/FirstStepsCard';
+import AskedCard from '../components/household/AskedCard';
 import { decideFirstSteps, stepsDone, stepsSince, firstStepsKey } from '../utils/firstSteps';
 import { space, radius, type, HIT } from '../theme/scale';
 import { Ionicons } from '@expo/vector-icons';
@@ -76,7 +77,7 @@ export default function HomeScreen({ navigation }) {
   const { t, formatPlain, currency: preferredCurrency } = useSettings();
   const { theme } = useTheme();
   const { user } = useAuth();
-  const { activeId, active } = useHouseholds();
+  const { activeId, active, requests: asked } = useHouseholds();
   const personColor = usePersonColor();
   const people = useHouseholdPeople();
   const insets = useSafeAreaInsets();
@@ -291,6 +292,7 @@ export default function HomeScreen({ navigation }) {
               variant={steps.variant}
               done={steps.done}
               householdName={active?.name}
+              waiting={asked.length > 0}
               onStep={openStep}
               onHide={hideSteps}
               already={records.expenses.filter((e) => String(e.owner?._id ?? e.owner) !== String(viewerId)).length}
@@ -348,7 +350,11 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          {loaded && steps?.celebrate && (
+          {/* A code they entered: waiting, or declined. In place of the rows
+              below and never beside them, so that Home stays one screen. */}
+          {loaded && asked.length > 0 && <AskedCard line onPress={() => navigation.navigate('Settings', { screen: 'Household' })} />}
+
+          {loaded && !asked.length && steps?.celebrate && (
             <View style={styles.inviteRow}>
               <View style={[styles.inviteMain, { paddingLeft: space.sm }]}>
                 <View style={{ width: 56, height: 48 }}>
@@ -368,7 +374,7 @@ export default function HomeScreen({ navigation }) {
           {/* Income and the first expense are in, so the month card is back:
               what is left of the steps is one quiet row, not a card that
               keeps the figures hidden. */}
-          {loaded && steps && !steps.celebrate && steps.variant === 'creator' && steps.done.income && steps.done.expense && !steps.done.invite && (
+          {loaded && !asked.length && steps && !steps.celebrate && steps.variant === 'creator' && steps.done.income && steps.done.expense && !steps.done.invite && (
             <View style={styles.inviteRow}>
               <Pressable onPress={() => openStep('invite')} style={styles.inviteMain} accessibilityRole="button">
                 <View style={styles.inviteBadge}>
@@ -383,44 +389,50 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
 
-          <View style={styles.sectionHead}>
-            <Text style={styles.section}>{t('home.today')}</Text>
-            <View style={{ flex: 1 }} />
-            <Pressable onPress={() => navigation.navigate('Calendar')} hitSlop={8}>
-              <Text style={styles.link}>{t('nav.calendar')}</Text>
-            </Pressable>
-          </View>
+          {/* An empty day gives its place to the line above: the greeting
+              already says that nothing is planned, and Plan is below. */}
+          {!(loaded && asked.length > 0 && today.length === 0) && (
+            <>
+              <View style={styles.sectionHead}>
+                <Text style={styles.section}>{t('home.today')}</Text>
+                <View style={{ flex: 1 }} />
+                <Pressable onPress={() => navigation.navigate('Calendar')} hitSlop={8}>
+                  <Text style={styles.link}>{t('nav.calendar')}</Text>
+                </Pressable>
+              </View>
 
-          {!loaded ? (
-            <View style={styles.card}>
-              {showSkeleton ? <SkeletonBlock width="70%" height={14} y={320} /> : <Text style={styles.sublabel}> </Text>}
-            </View>
-          ) : today.length === 0 ? (
-            // The line under the greeting already says the day is empty, so
-            // this says what to do about it.
-            // The same row as every other empty part, but without its frog:
-            // Home's frog is already in the pond above, and one is enough.
-            <EmptyState
-              size="row"
-              frog={false}
-              text={t('emptyRow.today')}
-              link={t('emptyRow.addPlan')}
-              onPress={() => navigation.navigate('EventForm', { date: todayKey })}
-            />
-          ) : (
-            <View style={styles.list}>
-              {today.slice(0, 3).map((e, i) => (
-                <View
-                  key={e._id}
-                  style={[styles.row, { borderLeftColor: personColor(e.owner?.name) }, i > 0 && styles.rowDivided]}
-                >
-                  <Text style={styles.time}>{e.startTime || t('agenda.allDayShort')}</Text>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {e.title}
-                  </Text>
+              {!loaded ? (
+                <View style={styles.card}>
+                  {showSkeleton ? <SkeletonBlock width="70%" height={14} y={320} /> : <Text style={styles.sublabel}> </Text>}
                 </View>
-              ))}
-            </View>
+              ) : today.length === 0 ? (
+                // The line under the greeting already says the day is empty, so
+                // this says what to do about it.
+                // The same row as every other empty part, but without its frog:
+                // Home's frog is already in the pond above, and one is enough.
+                <EmptyState
+                  size="row"
+                  frog={false}
+                  text={t('emptyRow.today')}
+                  link={t('emptyRow.addPlan')}
+                  onPress={() => navigation.navigate('EventForm', { date: todayKey })}
+                />
+              ) : (
+                <View style={styles.list}>
+                  {today.slice(0, 3).map((e, i) => (
+                    <View
+                      key={e._id}
+                      style={[styles.row, { borderLeftColor: personColor(e.owner?.name) }, i > 0 && styles.rowDivided]}
+                    >
+                      <Text style={styles.time}>{e.startTime || t('agenda.allDayShort')}</Text>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {e.title}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
           )}
 
           {tomorrow.length > 0 && (

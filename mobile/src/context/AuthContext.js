@@ -3,9 +3,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import client, { TOKEN_KEY, setAuthToken, clearAuthToken } from '../api/client';
 import { identifyUser, clearUser } from '../utils/errorReporting';
 import { clearOfflineCache } from '../api/cachedGet';
-import { activeHouseholdKey } from '../api/activeHousehold';
 import { queueKey } from '../api/queueRules';
 import { onSessionRevoked, pauseRevocation } from '../api/sessionRevoked';
+import { refusal } from '../utils/household';
 
 const AuthContext = createContext(null);
 
@@ -88,10 +88,10 @@ export function AuthProvider({ children }) {
     setUser(res.data.user);
   }
 
-  // An invite code joins the partner's household in the same step. It is
-  // redeemed before `user` is set, so the app's first draw already lands in
-  // that household instead of the empty one every sign-up gets. A code that
-  // fails does not undo the account: the caller gets `joinError` and says so.
+  // An invite code asks for a place in somebody's household in the same step;
+  // until one of them approves, the app opens in the person's own. A code that
+  // fails does not undo the account: the caller gets `joinError`, the reason
+  // as { key, params }, and says so.
   async function register(name, email, password, inviteCode) {
     const res = await client.post('/auth/register', { name, email, password });
     await AsyncStorage.multiSet([
@@ -100,21 +100,20 @@ export function AuthProvider({ children }) {
     ]);
     setAuthToken(res.data.token);
 
-    let joined = null;
+    let asked = false;
     let joinError = null;
     if (inviteCode) {
       try {
-        const j = await client.post('/households/join', { code: inviteCode });
-        joined = j.data.household;
-        await AsyncStorage.setItem(activeHouseholdKey(res.data.user.id), String(joined.id));
+        await client.post('/households/join', { code: inviteCode, format: 2 });
+        asked = true;
       } catch (err) {
-        joinError = err.response?.data?.error || 'network';
+        joinError = refusal(err);
       }
     }
 
     setEndedByPassword(null);
     setUser(res.data.user);
-    return { user: res.data.user, joined, joinError };
+    return { user: res.data.user, asked, joinError };
   }
 
   // The last step of a forgotten password: the server sets it and signs in.

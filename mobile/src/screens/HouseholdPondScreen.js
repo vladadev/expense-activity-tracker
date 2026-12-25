@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, TextInput, Share, StyleSheet } from 'react-native';
+import { AppState, View, Text, Pressable, ScrollView, TextInput, Share, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
-import { cachedGet } from '../api/cachedGet';
+import { freshGet } from '../api/cachedGet';
+import { dropMemory } from '../api/memoryCache';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useHouseholds } from '../context/HouseholdContext';
+import { useNotifications } from '../context/NotificationsContext';
 import { usePersonColor } from '../context/PersonColorsContext';
 import Screen from '../components/Screen';
 import ListSkeleton from '../components/ListSkeleton';
 import LoadFailed from '../components/LoadFailed';
 import FormError from '../components/FormError';
 import { useToast } from '../components/Toast';
-import AddButton from '../components/buttons/AddButton';
 import DecideButton, { DecideBar } from '../components/buttons/DecideButton';
 import { Group, Row } from '../components/settings/parts';
-import { Perforation, paperColor } from '../components/receipt/Receipt';
+import AskedCard from '../components/household/AskedCard';
+import InviteTicket from '../components/household/InviteTicket';
+import MemberSheet from '../components/household/MemberSheet';
+import OwnerTag from '../components/household/OwnerTag';
+import RequestCard from '../components/household/RequestCard';
 import { Initial, tint } from '../components/money/parts';
+import { cleanInviteCode, groupInviteCode, INVITE_LENGTH } from '../utils/authForm';
+import { inviteState, isOwner, nextOwner, refusal } from '../utils/household';
 import { font, space, type } from '../theme/scale';
 
-// The household in the redesign: which one you are looking at, who is in it,
-// the invite printed as a ticket, and leaving set apart at the bottom.
+// The household in the redesign: who is asking to come in, which one you are
+// looking at, who is in it, the invite printed as a ticket, and leaving set
+// apart at the bottom.
 
 export default function HouseholdPondScreen({ route }) {
   const personColor = usePersonColor();
@@ -30,12 +38,20 @@ export default function HouseholdPondScreen({ route }) {
   const { theme } = useTheme();
   const toast = useToast();
   const { user, refreshUser } = useAuth();
-  const { households, activeId, switchTo, join: joinHousehold, leave: leaveHousehold, create } = useHouseholds();
+  const {
+    households, activeId, requests: asked, minted, switchTo, create, refresh,
+    join: joinHousehold, leave: leaveHousehold, makeInvite, cancelInvite,
+  } = useHouseholds();
+  const { unreadCount } = useNotifications();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [household, setHousehold] = useState(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The request being answered, and the member the owner has opened.
+  const [answering, setAnswering] = useState(null);
+  const [member, setMember] = useState(null);
+  const scroll = useRef(null);
 
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
@@ -49,65 +65,142 @@ export default function HouseholdPondScreen({ route }) {
   const [leaveText, setLeaveText] = useState('');
   const [leaveError, setLeaveError] = useState('');
 
+  // Always asked for, never the copy in memory: other people change this
+  // screen, and a request to come in is what one opens it for. An answer that
+  // comes after a later question is dropped.
+  const asking = useRef(0);
+  const lookedFor = useRef(null);
+  const known = useRef(households);
+  known.current = households;
   const load = useCallback(async () => {
+    asking.current += 1;
+    const turn = asking.current;
     try {
-      const res = await cachedGet('/households/mine');
+      const res = await freshGet('/households/mine');
+      if (turn !== asking.current) return;
       setHousehold(res.data.household);
       setFailed(false);
+      // Came from "X asks to come in", and nobody is waiting any more.
+      if (lookedFor.current && !res.data.household.requests?.length) toast.info(t('household.requestGone'));
+      lookedFor.current = null;
+      // Somebody came or went by another member's hand: the count beside the
+      // household's name, the colours and the filters are from before it.
+      const { id, members } = res.data.household;
+      const listed = known.current.find((h) => String(h.id) === String(id));
+      if (listed?.memberCount != null && listed.memberCount !== members.length) {
+        dropMemory();
+        refresh();
+      }
     } catch {
-      setFailed(true);
+      if (turn === asking.current) setFailed(true);
     }
-  }, []);
+  }, [refresh, toast, t]);
 
+  const askedParam = route?.params?.asked;
+  useEffect(() => {
+    if (!askedParam) return;
+    lookedFor.current = askedParam;
+    load();
+  }, [askedParam, load]);
+
+  // On opening, on coming back to the app, on moving to another household,
+  // and when the bell says something has happened.
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') load();
+      });
+      return () => sub.remove();
+    }, [load, activeId, unreadCount])
   );
 
-  // Opened from the first-steps card ("Pozovi partnera"): make a code if
-  // there is no live one, then go straight to sending it. Once per visit.
+  const say = (err) => {
+    const { key, params } = refusal(err);
+    return t(key, params);
+  };
+
+  // The share sheet already offers "Copy" beside the messaging apps, and it
+  // ships with React Native, so it works over an OTA update.
+  const share = useCallback(
+    async (code) => {
+      try {
+        await Share.share({ message: `${t('household.shareThisCode')}: ${groupInviteCode(code)}` });
+      } catch {
+        // Dismissed.
+      }
+    },
+    [t]
+  );
+
+  // Opened from the first-steps card ("Pozovi partnera"): straight to sending
+  // the code, made now if there is none. One that is out but was made on
+  // another phone is left alone, since a new one would switch it off. Once
+  // per visit.
   const inviteAsked = useRef(!!route?.params?.invite);
   useEffect(() => {
     if (!inviteAsked.current || !household) return;
     inviteAsked.current = false;
+    const state = inviteState(household, minted);
+    if (!household.canInvite || state.kind === 'hidden') return;
     (async () => {
-      let code = household.inviteCode;
-      const live = code && household.inviteCodeExpiresAt && new Date(household.inviteCodeExpiresAt) > new Date();
       try {
-        if (!live) {
-          await client.post('/households/invite');
-          const res = await cachedGet('/households/mine');
-          setHousehold(res.data.household);
-          code = res.data.household.inviteCode;
-        }
-        if (code) await Share.share({ message: `${t('household.shareThisCode')}: ${code}` });
-      } catch {
-        // Dismissed, or the code could not be made: the screen shows why.
+        const code = state.kind === 'code' ? state.code : (await makeInvite()).code;
+        load();
+        await share(code);
+      } catch (err) {
+        const { key, params } = refusal(err);
+        toast.error(t(key, params));
       }
     })();
-  }, [household, t]);
+  }, [household, minted, makeInvite, load, share, toast, t]);
 
-  async function generateCode() {
+  async function handleMakeCode() {
     setBusy(true);
     try {
-      await client.post('/households/invite');
-      toast.success(t('toast.inviteCreated'));
+      await makeInvite();
       await load();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('toast.saveFailed'));
+      toast.error(say(err));
     } finally {
       setBusy(false);
     }
   }
 
-  // The share sheet already offers "Copy" beside the messaging apps, and it
-  // ships with React Native, so it works over an OTA update.
-  async function shareCode() {
+  async function handleCancelCode() {
+    setBusy(true);
     try {
-      await Share.share({ message: `${t('household.shareThisCode')}: ${household.inviteCode}` });
-    } catch {
-      // Dismissed.
+      await cancelInvite();
+      toast.success(t('household.codeCancelled'));
+      await load();
+    } catch (err) {
+      toast.error(say(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Who is in the household is also in the colours, the filters and the count
+  // beside its name.
+  const peopleChanged = useCallback(
+    // What was done is done; a read that fails after it is not its failure.
+    () => Promise.all([load(), refresh(), refreshUser().catch(() => {})]),
+    [load, refresh, refreshUser]
+  );
+
+  async function answer(request, what) {
+    setAnswering(request.id);
+    try {
+      await client.post(`/households/requests/${request.id}/${what}`);
+      toast.success(what === 'approve' ? t('household.newMember', { name: request.name }) : t('household.requestDeclined'));
+      if (what === 'approve') await peopleChanged();
+      else await load();
+    } catch (err) {
+      toast.error(say(err));
+      // Another member may have answered first.
+      if (err.response) await load();
+    } finally {
+      setAnswering(null);
     }
   }
 
@@ -138,20 +231,19 @@ export default function HouseholdPondScreen({ route }) {
   }
 
   async function handleJoin() {
-    if (!joinCode.trim()) {
-      setJoinError(t('household.codeRequired'));
+    if (joinCode.length !== INVITE_LENGTH) {
+      setJoinError(t('auth.inviteTooShort'));
       return;
     }
     setBusy(true);
     setJoinError('');
     try {
-      const joined = await joinHousehold(joinCode.trim());
-      await refreshUser();
+      await joinHousehold(joinCode);
       closeJoin();
-      await load();
-      toast.success(t('household.joined', { name: joined.name }));
+      // The card that says what happens now is at the top.
+      scroll.current?.scrollTo?.({ y: 0, animated: true });
     } catch (err) {
-      setJoinError(err.response?.data?.error || t('wishlist.saveFailed'));
+      setJoinError(say(err));
     } finally {
       setBusy(false);
     }
@@ -167,7 +259,7 @@ export default function HouseholdPondScreen({ route }) {
     try {
       await leaveHousehold(leaveText.trim());
       toast.success(t('toast.householdLeft'));
-      await refreshUser();
+      await refreshUser().catch(() => {});
       closeLeave();
       await load();
     } catch (err) {
@@ -202,11 +294,11 @@ export default function HouseholdPondScreen({ route }) {
   }
 
   const isAlone = household.members.length < 2;
-  const hoursLeft = household.inviteCodeExpiresAt
-    ? Math.max(0, Math.round((new Date(household.inviteCodeExpiresAt) - Date.now()) / 3600000))
-    : 0;
-  const code = household.inviteCode ? `${household.inviteCode.slice(0, 3)} ${household.inviteCode.slice(3)}` : null;
-  const paper = paperColor(theme);
+  const ownerHere = isOwner(household, user?.id);
+  const heir = nextOwner(household, user?.id);
+  // What is on screen until the household just switched to has been read.
+  const settled = !activeId || String(household.id) === String(activeId);
+  const invite = inviteState(household, minted);
 
   const houseTile = (on) => (
     <View style={[styles.tile, { backgroundColor: on ? tint(theme.primary, theme.isDark ? 0.2 : 0.12) : theme.isDark ? '#26312C' : '#EFEAE0' }]}>
@@ -219,7 +311,19 @@ export default function HouseholdPondScreen({ route }) {
 
   return (
     <Screen title={t('household.title')} showBack>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {settled &&
+          (household.requests || []).map((request) => (
+            <RequestCard
+              key={request.id}
+              request={request}
+              busy={answering === request.id}
+              onApprove={() => answer(request, 'approve')}
+              onDecline={() => answer(request, 'decline')}
+            />
+          ))}
+        <AskedCard />
+
         <Group label={t('household.yours')}>
           {households.map((h) => {
             const on = String(h.id) === String(activeId);
@@ -243,6 +347,7 @@ export default function HouseholdPondScreen({ route }) {
               </View>
             }
             title={<Text style={{ color: theme.primary, fontFamily: font.bodySemiBold }}>{t('household.createTitleShort')}</Text>}
+            sub={t('household.newSub')}
             onPress={() => setShowCreate(true)}
           />
         </Group>
@@ -271,59 +376,40 @@ export default function HouseholdPondScreen({ route }) {
           </View>
         )}
 
-        <Group label={`${t('household.members')} · ${household.members.length}`}>
-          {household.members.map((m) => {
-            const me = String(m._id) === String(user?.id);
-            return (
-              <Row
-                key={m._id}
-                lead={<Initial name={m.name} color={personColor(m.name)} size={36} />}
-                title={m.name}
-                sub={me ? `${t('household.you')} · ${m.email}` : m.email}
-              />
-            );
-          })}
-        </Group>
+        <View pointerEvents={settled ? 'auto' : 'none'} style={!settled && { opacity: 0.45 }}>
+          <Group label={`${t('household.members')} · ${household.members.length}`}>
+            {household.members.map((m) => {
+              const me = String(m._id) === String(user?.id);
+              const canManage = ownerHere && !me;
+              return (
+                <Row
+                  key={m._id}
+                  lead={<Initial name={m.name} color={personColor(m.name)} size={36} />}
+                  title={m.name}
+                  sub={me ? `${t('household.you')} · ${m.email}` : m.email}
+                  right={isOwner(household, m._id) ? <OwnerTag /> : null}
+                  chevron={canManage}
+                  onPress={canManage ? () => setMember(m) : undefined}
+                  accessibilityLabel={m.name}
+                />
+              );
+            })}
+          </Group>
 
-        {household.canInvite && (
-          <>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>{t('household.invitePartner')}</Text>
-            <View
-              style={[
-                styles.ticket,
-                { backgroundColor: paper },
-                theme.isDark
-                  ? { borderWidth: 1, borderColor: theme.border }
-                  : { shadowColor: '#14201C', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-              ]}
-            >
-              <View style={styles.ticketHead}>
-                <Text style={[styles.mono, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {t('household.ticket', { name: household.name.toUpperCase() })}
-                </Text>
-                {code ? <Text style={[styles.mono, { color: theme.textSecondary }]}>{t('household.validFor', { hours: hoursLeft })}</Text> : null}
-              </View>
-              {code ? (
-                <>
-                  <Text style={[styles.code, { color: theme.text }]} selectable accessibilityLabel={household.inviteCode}>
-                    {code}
-                  </Text>
-                  <Text style={styles.ticketHint}>{t('household.ticketHint')}</Text>
-                </>
-              ) : (
-                <Text style={[styles.ticketHint, { marginTop: space.sm, textAlign: 'left' }]}>{t('household.ticketEmpty')}</Text>
-              )}
-              <Perforation />
-              <View style={styles.ticketFoot}>
-                {code ? (
-                  <AddButton label={t('household.share')} icon="share" filled onPress={shareCode} />
-                ) : (
-                  <AddButton label={t('household.generateCode')} icon="key" filled disabled={busy} onPress={generateCode} />
-                )}
-              </View>
-            </View>
-          </>
-        )}
+          {household.canInvite && (
+            <>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{t('household.invitePartner')}</Text>
+              <InviteTicket
+                name={household.name}
+                state={invite}
+                busy={busy}
+                onMake={handleMakeCode}
+                onShare={() => share(invite.code)}
+                onCancel={handleCancelCode}
+              />
+            </>
+          )}
+        </View>
 
         {showJoin ? (
           <View style={styles.formCard}>
@@ -333,14 +419,16 @@ export default function HouseholdPondScreen({ route }) {
               style={[styles.input, styles.codeInput, !!joinError && styles.inputError]}
               placeholder={t('household.codePlaceholder')}
               placeholderTextColor={theme.textSecondary}
-              value={joinCode}
+              value={groupInviteCode(joinCode)}
               onChangeText={(v) => {
-                setJoinCode(v.replace(/\s/g, '').toUpperCase());
+                setJoinCode(cleanInviteCode(v));
                 if (joinError) setJoinError('');
               }}
               autoCapitalize="characters"
+              // The keyboard covers the button.
+              returnKeyType="send"
+              onSubmitEditing={handleJoin}
               autoCorrect={false}
-              maxLength={6}
               autoFocus
             />
             <FormError message={joinError} />
@@ -349,8 +437,8 @@ export default function HouseholdPondScreen({ route }) {
               <DecideButton label={t('household.join')} grow={2} busy={busy} onPress={handleJoin} />
             </DecideBar>
           </View>
-        ) : (
-          <Pressable onPress={() => setShowJoin(true)} accessibilityRole="button" style={styles.haveCode}>
+        ) : asked.some((r) => r.status === 'waiting') ? null : (
+          <Pressable onPress={() => setShowJoin(true)} accessibilityRole="button" accessibilityLabel={t('household.enterCode')} style={styles.haveCode}>
             <Text style={styles.haveCodeText}>
               {t('household.haveCode')} <Text style={{ color: theme.primary, fontFamily: font.bodySemiBold }}>{t('household.enterIt')}</Text>
             </Text>
@@ -363,6 +451,7 @@ export default function HouseholdPondScreen({ route }) {
               <View style={[styles.formCard, { borderWidth: 1, borderColor: tint(theme.danger, 0.4), marginTop: space.sm }]}>
                 <Text style={[styles.formTitle, { color: theme.danger }]}>{t('household.leaveTitle')}</Text>
                 <Text style={styles.formBody}>{t('household.leaveBody')}</Text>
+                {heir ? <Text style={[styles.formBody, { color: theme.text }]}>{t('household.leaveOwner', { name: heir.name })}</Text> : null}
                 <Text style={[styles.formBody, { color: theme.text }]}>{t('household.leaveConfirmPrompt', { name: household.name })}</Text>
                 <TextInput
                   style={[styles.input, !!leaveError && styles.inputError]}
@@ -383,7 +472,7 @@ export default function HouseholdPondScreen({ route }) {
                 </DecideBar>
               </View>
             ) : (
-              <Pressable onPress={() => setShowLeave(true)} accessibilityRole="button" style={({ pressed }) => [styles.leave, pressed && { opacity: 0.6 }]}>
+              <Pressable onPress={() => setShowLeave(true)} accessibilityRole="button" accessibilityLabel={t('household.leave')} style={({ pressed }) => [styles.leave, pressed && { opacity: 0.6 }]}>
                 <View style={styles.leaveLine}>
                   <Ionicons name="log-out-outline" size={17} color={theme.danger} />
                   <Text style={[styles.leaveText, { color: theme.danger }]}>{t('household.leave')}</Text>
@@ -394,6 +483,7 @@ export default function HouseholdPondScreen({ route }) {
           </View>
         )}
       </ScrollView>
+      <MemberSheet member={member} household={household} onClose={() => setMember(null)} onChanged={peopleChanged} />
     </Screen>
   );
 }
@@ -422,15 +512,8 @@ function createStyles(theme) {
       color: theme.text,
       backgroundColor: theme.background,
     },
-    codeInput: { fontFamily: font.monoMedium, fontSize: 20, letterSpacing: 6, textAlign: 'center' },
+    codeInput: { fontFamily: font.monoMedium, fontSize: 20, letterSpacing: 3, textAlign: 'center' },
     inputError: { borderColor: theme.danger },
-
-    ticket: { borderRadius: 18, overflow: 'hidden', marginBottom: 12 },
-    ticketHead: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm, paddingHorizontal: space.md, paddingTop: 14 },
-    mono: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1.3, flexShrink: 1 },
-    code: { fontFamily: font.monoMedium, fontSize: 32, letterSpacing: 6, textAlign: 'center', marginTop: 12, marginBottom: 4 },
-    ticketHint: { ...type.secondary, fontSize: 12.5, color: theme.textSecondary, textAlign: 'center', paddingHorizontal: space.md, marginBottom: 10 },
-    ticketFoot: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.md, paddingTop: 4, paddingBottom: 14 },
 
     haveCode: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
     haveCodeText: { ...type.secondary, fontSize: 13.5, color: theme.textSecondary, textAlign: 'center' },

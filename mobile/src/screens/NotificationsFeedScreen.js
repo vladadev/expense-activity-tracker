@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { useNotifications } from '../context/NotificationsContext';
 import { useHouseholds } from '../context/HouseholdContext';
 import { useCategories } from '../context/CategoriesContext';
@@ -19,6 +20,7 @@ import { formatDayHeader, formatTime, formatShortDateTime } from '../i18n/dateFo
 import { groupNotifications, filterRows, sectionRows, notificationTarget, previousAmount, localDayKey } from '../utils/notificationFeed';
 import { openNotificationTarget } from '../utils/openNotification';
 import EmptyState from '../components/EmptyState';
+import AddButton from '../components/buttons/AddButton';
 import { space, radius, type, font } from '../theme/scale';
 
 // The bell, redesigned: rows in Money's style, one person's burst folded into
@@ -39,7 +41,8 @@ export default function NotificationsFeedScreen({ navigation }) {
   const personColor = usePersonColor();
   const toast = useToast();
   const { notifications, loaded, failed, unreadCount, loadNotifications, markSeen } = useNotifications();
-  const { households, activeId, switchTo } = useHouseholds();
+  const { user } = useAuth();
+  const { households, activeId, switchTo, refresh } = useHouseholds();
   const { expenseCategories, eventCategories, wishlistCategories, todoCategories } = useCategories();
   const [filter, setFilter] = useState('all');
   const [open, setOpen] = useState(() => new Set());
@@ -93,9 +96,11 @@ export default function NotificationsFeedScreen({ navigation }) {
         t,
         households,
         activeId,
+        viewerId: user?.id,
+        refreshHouseholds: refresh,
         findList,
       }),
-    [navigation, toast, switchTo, t, households, activeId, findList]
+    [navigation, toast, switchTo, refresh, user, t, households, activeId, findList]
   );
 
   const toggle = useCallback((key) => {
@@ -129,12 +134,15 @@ export default function NotificationsFeedScreen({ navigation }) {
         if (was != null) parts.push(t('notif.was', { amount: formatAmount(was, info.currency) }));
         if (info.folder && log.action === 'create') parts.push(info.folder);
         parts.push(when);
-        const openable = !!notificationTarget(row);
+        // A request to come in that still waits (the server knows): the only
+        // news of a member with something to do about it.
+        const asks = log.waiting === true;
+        const openable = log.entityType === 'member' ? asks : !!notificationTarget(row);
         return (
           <FeedRow
             row={row}
             info={info}
-            sub={parts.join(' · ')}
+            sub={parts.filter(Boolean).join(' · ')}
             openable={openable}
             unread={unread}
             first={first}
@@ -143,6 +151,7 @@ export default function NotificationsFeedScreen({ navigation }) {
             styles={styles}
             theme={theme}
             personColor={personColor}
+            trailing={asks ? <AddButton label={t('notif.look')} icon={null} onPress={() => openRow(row)} /> : null}
           />
         );
       }

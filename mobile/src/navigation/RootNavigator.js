@@ -30,6 +30,7 @@ import NotificationsFeedScreen from '../screens/NotificationsFeedScreen';
 import LoginScreen from '../screens/LoginScreen';
 import LoginPondScreen from '../screens/LoginPondScreen';
 import PendingNotice from '../components/PendingNotice';
+import HouseholdNews from '../components/household/HouseholdNews';
 import HomeScreen from '../screens/HomeScreen';
 import CalendarScreen from '../screens/CalendarScreen';
 import DayDetailScreen from '../screens/DayDetailScreen';
@@ -271,6 +272,7 @@ function AppStack() {
             <Stack.Screen name="Unsent" component={GUARDED.Unsent} />
           </Stack.Navigator>
           <PendingNotice />
+          <HouseholdNews />
           {/* Only the design build opens what a push is about, for now. */}
           {IS_DESIGN && <NotificationTapHandler />}
           </ToastProvider>

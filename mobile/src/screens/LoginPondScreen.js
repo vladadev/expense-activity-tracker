@@ -11,7 +11,7 @@ import DecideButton from '../components/buttons/DecideButton';
 import { PondPad } from '../components/EmptyState';
 import { tint } from '../components/money/parts';
 import { font, type, HIT } from '../theme/scale';
-import { isEmail, cleanInviteCode, cleanResetCode, resetFailure } from '../utils/authForm';
+import { isEmail, cleanInviteCode, groupInviteCode, INVITE_LENGTH, cleanResetCode, resetFailure, signInFailure, signUpNotice } from '../utils/authForm';
 import { leaveNotice } from '../utils/pendingNotice';
 
 // The front door of the design build (docs/REDESIGN.md, "The login screen",
@@ -156,10 +156,7 @@ export default function LoginPondScreen() {
     try {
       await login(email.trim(), password);
     } catch (err) {
-      const status = err.response?.status;
-      setErrors({
-        form: status === 401 ? t('auth.wrongCredentials') : err.response?.data?.error || t('login.failedMessage'),
-      });
+      setErrors({ form: signInFailure(err, t) });
       setBusy(false);
     }
   }
@@ -169,7 +166,7 @@ export default function LoginPondScreen() {
     if (!name.trim()) next.name = t('auth.nameRequired');
     if (!isEmail(email)) next.email = t('auth.emailRequired');
     if (password.length < 8) next.password = t('auth.passwordTooShort');
-    if (inviteOpen && invite && invite.length < 6) next.invite = t('auth.inviteTooShort');
+    if (inviteOpen && invite && invite.length < INVITE_LENGTH) next.invite = t('auth.inviteTooShort');
     setErrors(next);
     if (next.invite) return inviteRef.current?.focus();
     if (next.name) return nameRef.current?.focus();
@@ -177,14 +174,14 @@ export default function LoginPondScreen() {
     if (next.password) return passwordRef.current?.focus();
     setBusy(true);
     try {
-      const { joined, joinError } = await register(
+      const result = await register(
         name.trim(),
         email.trim(),
         password,
-        inviteOpen && invite.length === 6 ? invite : null
+        inviteOpen && invite.length === INVITE_LENGTH ? invite : null
       );
-      if (joined) leaveNotice('success', t('auth.joined', { name: joined.name }));
-      else if (joinError) leaveNotice('error', t('auth.joinFailed'));
+      const notice = signUpNotice(result, t);
+      if (notice) leaveNotice(...notice);
     } catch (err) {
       const status = err.response?.status;
       setErrors({
@@ -327,10 +324,9 @@ export default function LoginPondScreen() {
                       styles={styles}
                       theme={theme}
                       error={errors.invite}
-                      value={invite}
-                      placeholder="4F7K2Q"
+                      value={groupInviteCode(invite)}
+                      placeholder={t('household.codePlaceholder')}
                       autoCapitalize="characters"
-                      maxLength={8}
                       onChangeText={(v) => {
                         setInvite(cleanInviteCode(v));
                         clear('invite');

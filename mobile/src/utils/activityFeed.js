@@ -16,11 +16,12 @@ const BY_ENTITY = {
   wishlistCategory: 'lists',
   auth: 'account',
   pushToken: 'account',
+  member: 'member',
 };
 
 const BY_SCOPE = { expense: 'money', event: 'plan', wishlist: 'lists', todo: 'lists' };
 
-// 'money' | 'plan' | 'lists' | 'account' | 'other'. A renamed category is
+// 'money' | 'plan' | 'lists' | 'account' | 'member' | 'other'. A renamed category is
 // logged without its scope, so `scopeOf(id)` may name it from the categories
 // already loaded; one it cannot name is 'other', shown only under "all".
 export function activityKind(log, scopeOf) {
@@ -33,8 +34,9 @@ export function activityKind(log, scopeOf) {
 
 // "All" is everything a person did to the household's records. Signing in and
 // a phone registering for pushes are kept under the account, where they do not
-// bury the records.
+// bury the records. Who came and went is in both.
 function keeps(filter, kind) {
+  if (kind === 'member') return filter === 'all' || filter === 'account';
   if (filter === 'all') return kind !== 'account';
   return kind === filter;
 }

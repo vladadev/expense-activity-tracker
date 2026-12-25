@@ -20,7 +20,7 @@ function who(log) {
 // What makes two entries the same kind of thing. Only additions fold: an edit
 // or a deletion is worth reading on its own.
 function groupKey(log) {
-  if (log.action !== 'create') return null;
+  if (log.action !== 'create' || log.entityType === 'member') return null;
   const folder = log.entityType === 'wishlistItem' ? log.details?.folder || '' : '';
   return `${who(log)}|${log.entityType}|${folder}`;
 }
@@ -87,18 +87,22 @@ export function sectionRows(rows) {
 }
 
 // What a tap opens: { entityType, ids, household? }, or null for nothing (a
-// deletion). Takes a row from the list or the data a push carried.
+// deletion). Takes a row from the list or the data a push carried. For news of
+// a member also `change`, since a request and a farewell open differently.
 export function notificationTarget(source) {
   if (!source) return null;
   if (source.logs) {
     if (source.action === 'delete') return null;
     const ids = source.logs.map((l) => l.entityId).filter(Boolean);
-    return ids.length ? { entityType: source.entityType, ids } : null;
+    if (!ids.length) return null;
+    if (source.entityType === 'member') return { entityType: 'member', ids, change: source.logs[0].details?.change };
+    return { entityType: source.entityType, ids };
   }
   if (source.action === 'delete') return null;
   const ids = (source.entityIds || (source.entityId ? [source.entityId] : [])).filter(Boolean).map(String);
   if (!source.entityType || ids.length === 0) return null;
   const target = { entityType: source.entityType, ids };
+  if (source.entityType === 'member') target.change = source.action;
   if (source.household) target.household = String(source.household);
   return target;
 }

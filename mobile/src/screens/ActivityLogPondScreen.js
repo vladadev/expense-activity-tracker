@@ -57,7 +57,7 @@ export default function ActivityLogPondScreen({ navigation }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await cachedGet('/audit-log', { params: { limit: 200 } });
+      const res = await cachedGet('/audit-log', { params: { limit: 200, members: 1 } });
       setLogs(Array.isArray(res.data.logs) ? res.data.logs : []);
       setStaleAt(res.stale ? res.at : null);
       setLoaded(true);
@@ -139,7 +139,9 @@ export default function ActivityLogPondScreen({ navigation }) {
       if (was != null) parts.push(t('notif.was', { amount: formatAmount(was, info.currency) }));
       if (info.was) parts.push(t('notif.was', { amount: info.was }));
       if (info.folder && log.action === 'create') parts.push(info.folder);
-      parts.push(me ? t('settings.you') : log.userName, formatTime(new Date(log.createdAt)));
+      // News of a member already says who decided it.
+      if (log.entityType !== 'member') parts.push(me ? t('settings.you') : log.userName);
+      parts.push(formatTime(new Date(log.createdAt)));
       const openable = isOpenable(log);
       return (
         <FeedRow

@@ -7,7 +7,7 @@ import { jarKeyOf } from './jars';
 //
 // Everything it touches comes in through `deps`, so it can be tested without
 // a navigator: { get, navigate, toast, switchTo, t, households, activeId,
-// findList }. `toast(message, kind)`: kind 'ok' for news, anything else for a
+// viewerId, refreshHouseholds, findList }. `toast(message, kind)`: kind 'ok' for news, anything else for a
 // problem.
 //
 // `initial: false` keeps the tab's own first screen under the one opened, so
@@ -28,7 +28,17 @@ export async function openNotificationTarget(target, deps) {
   const { get, navigate, toast, t } = deps;
 
   if (target.household && String(target.household) !== String(deps.activeId)) {
-    const household = (deps.households || []).find((h) => String(h.id) === String(target.household));
+    const find = (list) => (list || []).find((h) => String(h.id) === String(target.household));
+    let household = find(deps.households);
+    // Perhaps they were let in a moment ago, and this phone has yet to hear.
+    if (!household && deps.refreshHouseholds) {
+      const fresh = await deps.refreshHouseholds();
+      if (!fresh) {
+        toast(t('notif.offline'));
+        return 'offline';
+      }
+      household = find(fresh);
+    }
     if (!household) {
       toast(t('notif.notMember'));
       return 'not-member';
@@ -92,6 +102,17 @@ export async function openNotificationTarget(target, deps) {
             highlight: same.map((i) => String(i._id)),
           })
         );
+        return 'opened';
+      }
+      case 'member': {
+        // Your own request, approved: into the household itself.
+        if (target.change === 'joined' && String(id) === String(deps.viewerId)) {
+          navigate('Tabs', { screen: 'Home' });
+          return 'opened';
+        }
+        // `asked` is a new value on every tap, so that the screen looks for
+        // the request again if it is already open.
+        navigate('Settings', { screen: 'Household', initial: false, params: { asked: target.change === 'asked' ? Date.now() : undefined } });
         return 'opened';
       }
       default:

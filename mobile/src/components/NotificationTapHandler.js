@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as Notifications from 'expo-notifications';
 import client from '../api/client';
+import { useAuth } from '../context/AuthContext';
 import { useHouseholds } from '../context/HouseholdContext';
 import { useCategories } from '../context/CategoriesContext';
 import { useSettings } from '../context/SettingsContext';
@@ -22,7 +23,8 @@ const handled = new Set();
 
 export default function NotificationTapHandler() {
   const response = Notifications.useLastNotificationResponse();
-  const { households, activeId, switchTo, loaded: householdsLoaded } = useHouseholds();
+  const { user } = useAuth();
+  const { households, activeId, switchTo, refresh, loaded: householdsLoaded } = useHouseholds();
   const { wishlistCategories, todoCategories, loading: categoriesLoading } = useCategories();
   const { t } = useSettings();
   const toast = useToast();
@@ -56,6 +58,8 @@ export default function NotificationTapHandler() {
       t,
       households,
       activeId,
+      viewerId: user?.id,
+      refreshHouseholds: refresh,
       findList: (categoryId) => {
         const c = all.find((x) => String(x._id) === String(categoryId));
         if (!c) return null;
@@ -65,7 +69,7 @@ export default function NotificationTapHandler() {
       },
     });
     return undefined;
-  }, [pending, tick, householdsLoaded, categoriesLoading, households, activeId, switchTo, wishlistCategories, todoCategories, t, toast]);
+  }, [pending, tick, householdsLoaded, categoriesLoading, households, activeId, switchTo, refresh, user, wishlistCategories, todoCategories, t, toast]);
 
   return null;
 }

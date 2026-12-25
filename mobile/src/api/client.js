@@ -7,6 +7,7 @@ import { KEY_HEADER, mayWait, newKey } from './queueRules';
 import { getActiveHouseholdId, HOUSEHOLD_HEADER } from './activeHousehold';
 import { dropMemory } from './memoryCache';
 import { isRevocation, notifyRevoked, revocationPaused } from './sessionRevoked';
+import { isLostMembership, membershipLostPaused, notifyMembershipLost } from './membershipLost';
 
 export const TOKEN_KEY = 'auth_token';
 
@@ -46,8 +47,10 @@ client.interceptors.request.use(async (config) => {
   // was written here, at the moment they pressed save, it still lands where
   // they meant it to.
   //
-  // A queued request already carries its own header and must keep it.
-  const household = getActiveHouseholdId();
+  // A queued request already carries its own header and must keep it. The list
+  // of households goes without one: it is about the person, and it is what
+  // finds the way out of a household they are no longer in.
+  const household = config.noHousehold ? null : getActiveHouseholdId();
   if (household && !config.headers[HOUSEHOLD_HEADER]) {
     config.headers[HOUSEHOLD_HEADER] = household;
   }
@@ -96,6 +99,16 @@ client.interceptors.response.use(
       paused: revocationPaused(),
     });
     if (revoked) notifyRevoked(error.response?.data?.code);
+
+    const sentHousehold = error.config?.headers?.[HOUSEHOLD_HEADER];
+    const lost = isLostMembership({
+      status,
+      code: error.response?.data?.code,
+      sentHousehold,
+      activeHousehold: getActiveHouseholdId(),
+      paused: membershipLostPaused(),
+    });
+    if (lost) notifyMembershipLost(sentHousehold);
     const isServerFault = status >= 500;
     const isUnexpected = !status && error.code !== 'ECONNABORTED' && error.message !== 'Network Error';
 

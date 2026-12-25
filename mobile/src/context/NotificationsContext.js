@@ -6,6 +6,8 @@ import { cachedGet } from '../api/cachedGet';
 
 const NotificationsContext = createContext(null);
 const POLL_INTERVAL_MS = 30000;
+// Tells the server that this version has words for who came and who left.
+const MEMBERS = { members: 1 };
 
 export function NotificationsProvider({ children }) {
   const { activeId } = useHouseholds();
@@ -19,7 +21,7 @@ export function NotificationsProvider({ children }) {
 
   const refreshUnreadCount = useCallback(async () => {
     try {
-      const res = await cachedGet('/notifications/unread-count');
+      const res = await cachedGet('/notifications/unread-count', { params: MEMBERS });
       setUnreadCount(res.data.count);
     } catch (err) {
       console.log('Failed to refresh unread notification count:', err.message);
@@ -28,7 +30,7 @@ export function NotificationsProvider({ children }) {
 
   const loadNotifications = useCallback(async () => {
     try {
-      const res = await cachedGet('/notifications', { params: { limit: 100 } });
+      const res = await cachedGet('/notifications', { params: { limit: 100, ...MEMBERS } });
       setNotifications(res.data.notifications);
       setLoaded(true);
       setFailed(false);

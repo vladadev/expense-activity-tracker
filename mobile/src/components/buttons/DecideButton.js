@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, Text, View, StyleSheet } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
+import { Glyph } from '../category/CategoryTile';
 import { tint } from '../money/parts';
 import { button, font } from '../../theme/scale';
 
@@ -12,7 +13,7 @@ const styles = StyleSheet.create({
 // Kind two: finishes what was started — save, confirm, give up. Full width at
 // the bottom of a form or sheet; filled to go ahead, outlined to step back.
 // `tone="danger"` is for the one that cannot be taken back (leaving).
-export default function DecideButton({ label, onPress, filled = true, tone, disabled = false, busy = false, grow = 1, accessibilityLabel, style }) {
+export default function DecideButton({ label, onPress, filled = true, tone, disabled = false, busy = false, grow = 1, icon, accessibilityLabel, style }) {
   const { theme } = useTheme();
   const accent = tone === 'danger' ? theme.danger : theme.primary;
   const onFill = theme.isDark && tone !== 'danger' ? '#06201A' : '#FFFFFF';
@@ -37,6 +38,7 @@ export default function DecideButton({ label, onPress, filled = true, tone, disa
       ]}
     >
       {busy && <ActivityIndicator size="small" color={fg} />}
+      {!busy && !!icon && <Glyph name={icon} size={18} color={fg} strokeWidth={2.2} />}
       <Text style={[styles.text, { color: fg }]}>{label}</Text>
     </Pressable>
   );

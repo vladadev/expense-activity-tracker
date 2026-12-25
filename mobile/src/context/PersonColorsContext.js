@@ -18,8 +18,10 @@ const PersonColorsContext = createContext(null);
 export function PersonColorsProvider({ children }) {
   const { user } = useAuth();
   // Somebody can be first in one household and third in another, so the order
-  // is refetched whenever the household being looked at changes.
-  const { activeId } = useHouseholds();
+  // is refetched whenever the household being looked at changes, and when
+  // somebody comes or goes.
+  const { activeId, active } = useHouseholds();
+  const memberCount = active?.memberCount;
   const [order, setOrder] = useState([]);
   // The members themselves, so an id on a record (who bought it) can be named.
   const [people, setPeople] = useState([]);
@@ -44,7 +46,7 @@ export function PersonColorsProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [user, activeId]);
+  }, [user, activeId, memberCount]);
 
   const value = useMemo(() => ({ order, people }), [order, people]);
   return <PersonColorsContext.Provider value={value}>{children}</PersonColorsContext.Provider>;

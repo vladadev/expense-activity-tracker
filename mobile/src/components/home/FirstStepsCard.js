@@ -9,17 +9,21 @@ import { space, radius, type, HIT } from '../../theme/scale';
 // In place of the month card while a household is new to the person looking:
 // three steps (two for someone who joined by code), each opening the place
 // that does it. Ticks come from the data, so the order does not matter.
+//
+// `waiting`: they came with a code and wait to be let in, so there is nobody
+// for them to invite.
 const STEPS = {
   income: { icon: 'arrow-down', color: '#E9B949', title: 'firstSteps.income', sub: 'firstSteps.incomeSub' },
   expense: { icon: 'card-outline', color: '#3DBE9B', title: 'firstSteps.expense', sub: 'firstSteps.expenseSub' },
   invite: { icon: 'people-outline', color: '#DB2777', title: 'firstSteps.invite', sub: 'firstSteps.inviteSub' },
 };
 
-export default function FirstStepsCard({ variant, done, householdName, onStep, onHide, already, onAlready }) {
+export default function FirstStepsCard({ variant, done, householdName, waiting = false, onStep, onHide, already, onAlready }) {
   const { t } = useSettings();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
-  const keys = variant === 'joined' ? ['income', 'expense'] : ['income', 'expense', 'invite'];
+  const keys = variant === 'joined' || waiting ? ['income', 'expense'] : ['income', 'expense', 'invite'];
+  const count = keys.filter((k) => done[k]).length;
 
   return (
     <View style={styles.wrap}>
@@ -30,9 +34,9 @@ export default function FirstStepsCard({ variant, done, householdName, onStep, o
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title} numberOfLines={2}>
-              {variant === 'joined' ? t('firstSteps.welcome', { name: householdName || '' }) : t('firstSteps.title')}
+              {variant === 'joined' ? t('firstSteps.welcome', { name: householdName || '' }) : t(waiting ? 'firstSteps.titleTwo' : 'firstSteps.title')}
             </Text>
-            <Text style={styles.count}>{t('firstSteps.count', { done: done.count, total: done.total })}</Text>
+            <Text style={styles.count}>{t('firstSteps.count', { done: count, total: keys.length })}</Text>
           </View>
           <Pressable onPress={onHide} hitSlop={12} accessibilityRole="button" style={styles.hide}>
             <Text style={styles.hideText}>{t('firstSteps.hide')}</Text>
@@ -40,7 +44,7 @@ export default function FirstStepsCard({ variant, done, householdName, onStep, o
         </View>
         <View style={styles.bar}>
           {keys.map((k, i) => (
-            <View key={k} style={[styles.barPart, i < done.count && { backgroundColor: theme.primary }]} />
+            <View key={k} style={[styles.barPart, i < count && { backgroundColor: theme.primary }]} />
           ))}
         </View>
         {keys.map((k) => {
