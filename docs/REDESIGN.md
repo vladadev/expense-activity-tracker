@@ -576,6 +576,21 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [x] **Every field has a limit, and a refusal says why** (25 December 2026).
+      Live on both phones with update `01a2ab4f`; he confirmed it works there.
+      No new screens, so nothing on the canvas. The rules he approved:
+      - an amount is above zero, at most 9,999,999,999.99, two decimals; the
+        price of a list item may also be zero or empty;
+      - money is dated 2000 to 2100, plans and reminders 1900 to 2100;
+      - title 200 characters, description 500, note 2000, link 2000 and only an
+        ordinary web address;
+      - fields the server does not know are ignored, not refused, so an entry
+        waiting on a phone with another version still gets in.
+      The limits live in `backend/src/utils/fields.js` and
+      `mobile/src/utils/refused.js`; a test compares the two. Of a pasted
+      sentence the link field keeps the address, and a long product code in
+      quick add stays in the name. Loading history in pages is left for before
+      the Play Store.
 - [x] **Joining a household, and its members** (25 December 2026). Drawn on
       the canvas in the row "Ulazak u domaćinstvo i članovi", live on both
       phones with update `01a2aae5`; he confirmed it works there. The rules he
