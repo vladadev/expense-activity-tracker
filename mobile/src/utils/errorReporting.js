@@ -14,7 +14,7 @@ let Sentry = null;
 let enabled = false;
 
 const SENSITIVE_KEYS = [
-  'password', 'token', 'authorization', 'jwt', 'secret', 'expopushtoken',
+  'password', 'token', 'refreshtoken', 'authorization', 'jwt', 'secret', 'expopushtoken',
   'amount', 'price', 'description', 'notes', 'title', 'email', 'name',
 ];
 

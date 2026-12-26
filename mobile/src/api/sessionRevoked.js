@@ -15,12 +15,14 @@ const FORM_ROUTES = [
   '/auth/logout',
 ];
 
+export const answersForm = (url) => FORM_ROUTES.some((route) => (url || '').startsWith(route));
+
 export function isRevocation({ status, url, sentToken, currentToken, paused }) {
   if (status !== 401 || paused || !sentToken) return false;
   // Went out with a token this phone has since replaced: an answer about the
   // old one says nothing about the session now.
   if (sentToken !== currentToken) return false;
-  return !FORM_ROUTES.some((route) => (url || '').startsWith(route));
+  return !answersForm(url);
 }
 
 let listener = null;
@@ -34,7 +36,8 @@ export function onSessionRevoked(fn) {
 }
 
 // `reason` is the server's code: 'password-changed' when the account got a
-// new password, nothing for a token that simply expired.
+// new password, 'session-ended' when this device was signed out or has not
+// been used for 30 days.
 export function notifyRevoked(reason) {
   if (listener) listener(reason);
 }

@@ -2,7 +2,7 @@ import { act, create } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
 import { queueKey } from '../src/api/queueRules';
-import { TOKEN_KEY } from '../src/api/client';
+import { TOKEN_KEY } from '../src/api/session';
 import client from '../src/api/client';
 
 jest.mock('../src/utils/errorReporting', () => ({ reportError: jest.fn(), identifyUser: jest.fn(), clearUser: jest.fn() }));

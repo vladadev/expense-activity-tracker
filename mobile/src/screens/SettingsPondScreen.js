@@ -44,14 +44,15 @@ export default function SettingsPondScreen({ navigation }) {
 
   const [household, setHousehold] = useState(null);
   const [latest, setLatest] = useState(null);
+  const [devices, setDevices] = useState(null);
   const [checking, setChecking] = useState(false);
   const [testing, setTesting] = useState(false);
   const { pending, refused, unconfirmed } = useOfflineQueue();
   const unsent = pending.length + refused.length + unconfirmed.length;
   const [signingOut, setSigningOut] = useState(false);
 
-  // Two small reads, each allowed to fail on its own: without them the card
-  // has no number and the history row no line under it, and nothing else.
+  // Small reads, each allowed to fail on its own: without them the card has no
+  // number and two rows no line under them, and nothing else.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -60,6 +61,9 @@ export default function SettingsPondScreen({ navigation }) {
         .catch(() => {});
       cachedGet('/audit-log', { params: { limit: 20, members: 1 } })
         .then((res) => !cancelled && setLatest(latestActivity(res.data.logs)))
+        .catch(() => {});
+      cachedGet('/auth/sessions', { noHousehold: true })
+        .then((res) => !cancelled && setDevices(res.data.sessions.length))
         .catch(() => {});
       return () => {
         cancelled = true;
@@ -181,7 +185,14 @@ export default function SettingsPondScreen({ navigation }) {
         </Group>
 
         <Group label={t('settings.group.account')}>
-          <Row icon="key-outline" title={t('settings.password')} chevron onPress={() => navigation.navigate('ChangePassword')} />
+          <Row icon="key-outline" title={t('settings.password')} sub={t('settings.passwordSub')} chevron onPress={() => navigation.navigate('ChangePassword')} />
+          <Row
+            icon="phone-portrait-outline"
+            title={t('devices.title')}
+            sub={devices ? t('devices.count', { count: devices }) : null}
+            chevron
+            onPress={() => navigation.navigate('Devices')}
+          />
         </Group>
 
         <Pressable onPress={handleLogout} accessibilityRole="button" style={({ pressed }) => [styles.logout, pressed && { opacity: 0.6 }]}>

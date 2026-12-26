@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import client, { TOKEN_KEY, setAuthToken, clearAuthToken } from '../api/client';
+import client from '../api/client';
+import { clearSession, exchange, loadSession, replaceToken, saveSession } from '../api/session';
 import { identifyUser, clearUser } from '../utils/errorReporting';
 import { clearOfflineCache } from '../api/cachedGet';
 import { queueKey } from '../api/queueRules';
 import { onSessionRevoked, pauseRevocation } from '../api/sessionRevoked';
 import { refusal } from '../utils/household';
+import { deviceName } from '../utils/deviceName';
 
 const AuthContext = createContext(null);
 
@@ -13,13 +15,25 @@ const AuthContext = createContext(null);
 // without a connection — see restoreSession.
 const USER_KEY = 'auth_user';
 
+async function lastUser() {
+  try {
+    return JSON.parse(await AsyncStorage.getItem(USER_KEY));
+  } catch {
+    return null;
+  }
+}
+
+// Asks for a session of this phone's own, under a name its owner will know it
+// by among their signed-in devices.
+const asThisPhone = (body) => ({ ...body, format: 2, device: deviceName() });
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  // Set when the server signed this phone out because the password was
-  // changed somewhere else: { email }. The sign-in screen opens on it with a
-  // word of explanation and the address filled in.
-  const [endedByPassword, setEndedByPassword] = useState(null);
+  // Set when the server says this phone is no longer signed in: { reason,
+  // email }. The sign-in screen opens on it with a word of explanation and the
+  // address filled in.
+  const [ended, setEnded] = useState(null);
 
   useEffect(() => {
     restoreSession();
@@ -30,11 +44,15 @@ export function AuthProvider({ children }) {
   useEffect(
     () =>
       onSessionRevoked(async (reason) => {
-        const email = user?.email || null;
-        await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
-        clearAuthToken();
+        // First, and before anything is waited for: the other requests that
+        // were refused look at it to know that this has been said.
+        const cleared = clearSession();
+        // When the app is only just opening, the last account is on the phone.
+        const email = (user || (await lastUser()))?.email || null;
+        await cleared;
+        await AsyncStorage.removeItem(USER_KEY);
         await clearOfflineCache();
-        setEndedByPassword(reason === 'password-changed' ? { email } : null);
+        setEnded({ reason: reason || 'session-ended', email });
         setUser(null);
       }),
     [user]
@@ -48,43 +66,36 @@ export function AuthProvider({ children }) {
   }, [user]);
 
   async function restoreSession() {
-    const token = await AsyncStorage.getItem(TOKEN_KEY);
-    setAuthToken(token);
-    if (!token) {
-      setLoading(false);
-      return;
-    }
     try {
+      if (!(await loadSession())) return;
       const res = await client.get('/auth/me');
-      setUser(res.data.user);
       await AsyncStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
+      // Before the app opens, so that the notifications it then registers for
+      // belong to the new session. Once in the life of an install.
+      await exchange(deviceName());
+      setUser(res.data.user);
     } catch (err) {
-      // Only a server that REFUSES the token means the session is over. Any
-      // other failure — no signal, a timeout, the API being down — means the
-      // session could not be checked, which is not the same thing. Discarding
-      // the token there logged people out for opening the app on a train, and
-      // signing back in needs the very connection they do not have.
-      const rejected = err.response?.status === 401 || err.response?.status === 403;
-      if (rejected) {
-        await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY]);
-        clearAuthToken();
-      } else {
-        const cached = await AsyncStorage.getItem(USER_KEY);
-        if (cached) setUser(JSON.parse(cached));
-      }
+      // Only a server that REFUSES the token means the session is over, and
+      // the listener above has then heard so. Any other failure — no signal, a
+      // timeout, the API being down — means the session could not be checked,
+      // which is not the same thing. Discarding the token there logged people
+      // out for opening the app on a train, and signing back in needs the very
+      // connection they do not have.
+      if (err.response?.status !== 401) setUser(await lastUser());
     } finally {
       setLoading(false);
     }
   }
 
+  async function signedIn({ user: account, ...tokens }) {
+    await AsyncStorage.setItem(USER_KEY, JSON.stringify(account));
+    await saveSession(tokens);
+  }
+
   async function login(email, password) {
-    const res = await client.post('/auth/login', { email, password });
-    await AsyncStorage.multiSet([
-      [TOKEN_KEY, res.data.token],
-      [USER_KEY, JSON.stringify(res.data.user)],
-    ]);
-    setAuthToken(res.data.token);
-    setEndedByPassword(null);
+    const res = await client.post('/auth/login', asThisPhone({ email, password }));
+    await signedIn(res.data);
+    setEnded(null);
     setUser(res.data.user);
   }
 
@@ -93,12 +104,8 @@ export function AuthProvider({ children }) {
   // fails does not undo the account: the caller gets `joinError`, the reason
   // as { key, params }, and says so.
   async function register(name, email, password, inviteCode) {
-    const res = await client.post('/auth/register', { name, email, password });
-    await AsyncStorage.multiSet([
-      [TOKEN_KEY, res.data.token],
-      [USER_KEY, JSON.stringify(res.data.user)],
-    ]);
-    setAuthToken(res.data.token);
+    const res = await client.post('/auth/register', asThisPhone({ name, email, password }));
+    await signedIn(res.data);
 
     let asked = false;
     let joinError = null;
@@ -111,20 +118,16 @@ export function AuthProvider({ children }) {
       }
     }
 
-    setEndedByPassword(null);
+    setEnded(null);
     setUser(res.data.user);
     return { user: res.data.user, asked, joinError };
   }
 
   // The last step of a forgotten password: the server sets it and signs in.
   async function resetPassword(email, code, password) {
-    const res = await client.post('/auth/reset-password', { email, code, password });
-    await AsyncStorage.multiSet([
-      [TOKEN_KEY, res.data.token],
-      [USER_KEY, JSON.stringify(res.data.user)],
-    ]);
-    setAuthToken(res.data.token);
-    setEndedByPassword(null);
+    const res = await client.post('/auth/reset-password', asThisPhone({ email, code, password }));
+    await signedIn(res.data);
+    setEnded(null);
     setUser(res.data.user);
   }
 
@@ -136,20 +139,20 @@ export function AuthProvider({ children }) {
     return res.data.user;
   }
 
-  // Changing the password here signs out every other phone, and this one's
-  // old token with them; the server hands back a fresh one.
-  async function changePassword(currentPassword, newPassword) {
+  // Both of these end every other device, and this one's short token with
+  // them; the server hands back a fresh one.
+  async function endingTheOthers(url, body) {
     const release = pauseRevocation();
     try {
-      const res = await client.post('/auth/change-password', { currentPassword, newPassword });
-      if (res.data?.token) {
-        await AsyncStorage.setItem(TOKEN_KEY, res.data.token);
-        setAuthToken(res.data.token);
-      }
+      const res = await client.post(url, body);
+      if (res.data?.token) await replaceToken(res.data.token);
     } finally {
       release();
     }
   }
+  const changePassword = (currentPassword, newPassword) =>
+    endingTheOthers('/auth/change-password', { currentPassword, newPassword });
+  const endOtherDevices = () => endingTheOthers('/auth/sessions/end-others');
 
   async function logout() {
     try {
@@ -163,10 +166,10 @@ export function AuthProvider({ children }) {
     // Unsent entries go too: the person was asked about them first (see
     // SignOutSheet). A session ended by the server keeps them, for this
     // account only.
-    await AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, ...(user ? [queueKey(user.id)] : [])]);
-    clearAuthToken();
+    await clearSession();
+    await AsyncStorage.multiRemove([USER_KEY, ...(user ? [queueKey(user.id)] : [])]);
     await clearOfflineCache();
-    setEndedByPassword(null);
+    setEnded(null);
     setUser(null);
   }
 
@@ -178,7 +181,8 @@ export function AuthProvider({ children }) {
         register,
         resetPassword,
         changePassword,
-        endedByPassword,
+        endOtherDevices,
+        ended,
         logout,
         refreshUser,
       }}>

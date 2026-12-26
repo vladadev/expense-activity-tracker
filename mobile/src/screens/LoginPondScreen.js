@@ -74,7 +74,7 @@ function TextLink({ children, onPress, styles, theme, align = 'center' }) {
 }
 
 export default function LoginPondScreen() {
-  const { login, register, resetPassword, endedByPassword } = useAuth();
+  const { login, register, resetPassword, ended } = useAuth();
   const { t, language } = useSettings();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -129,14 +129,14 @@ export default function LoginPondScreen() {
     return () => sub.remove();
   }, [sheet]);
 
-  // Signed out because the password changed on another phone: open sign-in
-  // with the address filled in, and say why rather than leave them guessing.
+  // Signed out from elsewhere: open sign-in with the address filled in, and
+  // say why rather than leave them guessing.
   useEffect(() => {
-    if (!endedByPassword) return;
-    if (endedByPassword.email) setEmail(endedByPassword.email);
+    if (!ended) return;
+    if (ended.email) setEmail(ended.email);
     setSheet('login');
-    setErrors({ form: t('auth.passwordChangedElsewhere') });
-  }, [endedByPassword]);
+    setErrors({ form: t(ended.reason === 'password-changed' ? 'auth.passwordChangedElsewhere' : 'auth.signedOutHere') });
+  }, [ended]);
 
   useEffect(() => {
     if (sheet === 'register' && inviteOpen && !invite) setTimeout(() => inviteRef.current?.focus(), 260);

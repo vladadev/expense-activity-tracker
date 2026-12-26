@@ -7,6 +7,7 @@ import { usePersonColor } from '../../context/PersonColorsContext';
 import { memberSince, refusal } from '../../utils/household';
 import { useToast } from '../Toast';
 import FormError from '../FormError';
+import Points from '../Points';
 import Sheet from '../lists/Sheet';
 import DecideButton, { DecideBar } from '../buttons/DecideButton';
 import { Glyph } from '../category/CategoryTile';
@@ -22,9 +23,6 @@ const styles = StyleSheet.create({
   sub: { fontFamily: font.body, fontSize: 13.5, lineHeight: 19 },
   text: { fontFamily: font.body, fontSize: 14.5, lineHeight: 21, marginTop: 7, marginBottom: 16 },
   tile: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  point: { flexDirection: 'row', gap: 10, marginBottom: 7 },
-  dot: { width: 4, height: 4, borderRadius: 2, marginTop: 8 },
-  pointText: { flex: 1, fontFamily: font.body, fontSize: 14, lineHeight: 20 },
   confirm: { fontFamily: font.body, fontSize: 14, lineHeight: 20, marginTop: 8, marginBottom: 6 },
   input: { height: 52, borderRadius: 13, borderWidth: 1.5, paddingHorizontal: 14, fontFamily: font.body, fontSize: 16 },
   bar: { marginTop: 14 },
@@ -147,12 +145,7 @@ export default function MemberSheet({ member, household, onClose, onChanged }) {
     <>
       {heading(t('household.removeTitle', { name }))}
       <Text style={[styles.text, { color: theme.textSecondary }]}>{t('household.removeLead')}</Text>
-      {CONSEQUENCES.map((key) => (
-        <View key={key} style={styles.point}>
-          <View style={[styles.dot, { backgroundColor: theme.primary }]} />
-          <Text style={[styles.pointText, { color: theme.text }]}>{t(key)}</Text>
-        </View>
-      ))}
+      <Points lines={CONSEQUENCES.map((key) => t(key))} />
       <Text style={[styles.confirm, { color: theme.text }]}>
         {t('household.confirmBefore')}
         <Text style={{ fontFamily: font.bodySemiBold }}>{household.name}</Text>
