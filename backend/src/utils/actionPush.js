@@ -1,4 +1,4 @@
-const User = require('../models/User');
+const { phonesOf } = require('./phones');
 const Membership = require('../models/Membership');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -54,14 +54,11 @@ function setPushTransport(fn) {
 // household, action }).
 async function sendToPeople(userIds, title, body, data) {
   if (userIds.length === 0) return;
-  const recipients = await User.find({
-    _id: { $in: userIds },
-    expoPushToken: { $nin: [null, ''] },
-  }).select('expoPushToken');
+  const phones = [...(await phonesOf(userIds)).values()].flat();
   await Promise.all(
-    recipients.map((r) =>
+    phones.map((phone) =>
       transport({
-        to: r.expoPushToken,
+        to: phone,
         title,
         body: body || undefined,
         data: data || undefined,

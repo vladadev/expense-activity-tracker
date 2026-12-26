@@ -91,7 +91,7 @@ async function finishReset(user, passwordHash) {
   return User.findOneAndUpdate(
     { _id: user._id, resetCodeHash: user.resetCodeHash },
     {
-      $set: { passwordHash, resetCodeHash: null, resetCodeExpiresAt: null, resetCodeSentAt: null, resetAttempts: 0 },
+      $set: { passwordHash, resetCodeHash: null, resetCodeExpiresAt: null, resetCodeSentAt: null, resetAttempts: 0, expoPushToken: null },
       // The right guess was counted as wrong when it came in. And every phone
       // signed in with the old password is signed out.
       $inc: { resetWrongInWindow: -1, tokenVersion: 1 },

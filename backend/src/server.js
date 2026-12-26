@@ -7,10 +7,12 @@ initSentry();
 const app = require('./app');
 const connectDB = require('./config/db');
 const { startReminderCron } = require('./utils/reminders');
+const { assertSecrets } = require('./utils/jwt');
 
 const PORT = process.env.PORT || 4000;
 
 async function start() {
+  assertSecrets();
   await connectDB();
   startReminderCron();
   app.listen(PORT, '0.0.0.0', () => {

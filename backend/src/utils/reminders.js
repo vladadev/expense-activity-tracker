@@ -1,8 +1,8 @@
 const cron = require('node-cron');
 const Event = require('../models/Event');
 const WishlistItem = require('../models/WishlistItem');
-const User = require('../models/User');
 const Membership = require('../models/Membership');
+const { phonesOf } = require('./phones');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 // Keep undelivered reminders queued by FCM for up to 4 weeks so a phone that
@@ -53,19 +53,15 @@ async function checkReminders({ send = sendExpoPush } = {}) {
   // that field is only the first household an account had, so a task in a
   // second one (made later, or joined) used to reach nobody.
   const memberships = await Membership.find({ household: { $in: householdIds }, status: 'active' }).select('user household');
-  const users = await User.find({
-    _id: { $in: [...new Set(memberships.map((m) => String(m.user)))] },
-    expoPushToken: { $nin: [null, ''] },
-  }).select('expoPushToken');
-  const tokenOf = new Map(users.map((u) => [String(u._id), u.expoPushToken]));
+  const phones = await phonesOf([...new Set(memberships.map((m) => String(m.user)))]);
 
   const tokensByHousehold = {};
   for (const m of memberships) {
-    const token = tokenOf.get(String(m.user));
-    if (!token) continue;
     const key = String(m.household);
-    if (!tokensByHousehold[key]) tokensByHousehold[key] = [];
-    if (!tokensByHousehold[key].includes(token)) tokensByHousehold[key].push(token);
+    for (const token of phones.get(String(m.user)) || []) {
+      if (!tokensByHousehold[key]) tokensByHousehold[key] = [];
+      if (!tokensByHousehold[key].includes(token)) tokensByHousehold[key].push(token);
+    }
   }
 
   for (const { doc, kind, title, body } of due) {

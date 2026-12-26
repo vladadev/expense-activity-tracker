@@ -57,6 +57,7 @@ async function run() {
   user.passwordHash = await bcrypt.hash(password, 10);
   // Tokens from before carry the old number and are refused.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
+  user.expoPushToken = null;
   await user.save();
 
   console.log(`\nPassword updated for ${user.email}.`);

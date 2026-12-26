@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const { verifyToken } = require('../utils/jwt');
 const User = require('../models/User');
+const Session = require('../models/Session');
+const { confirm } = require('../utils/sessions');
 const Membership = require('../models/Membership');
 const authCache = require('../utils/authCache');
 const { legacyHousehold } = require('../utils/household');
@@ -8,7 +10,7 @@ const { legacyHousehold } = require('../utils/household');
 // Resolves the caller AND the household whose data they're allowed to touch.
 //
 // The household is read from the database on each request rather than being
-// baked into the JWT: a token lives for 30 days, so a user who joins or
+// baked into the JWT: a token outlives the change, so a user who joins or
 // leaves a household mid-token would otherwise keep querying the old one
 // until they happened to log in again.
 //
@@ -34,17 +36,29 @@ async function requireAuth(req, res, next) {
   try {
     payload = verifyToken(token);
   } catch (err) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    // An expired one is renewed by the app, without a word to the person.
+    const expired = err.name === 'TokenExpiredError';
+    return res.status(401).json({ error: 'Invalid or expired token', ...(expired ? { code: 'token-expired' } : {}) });
   }
 
-  // Both lookups go through authCache: a screen opening sends three or four
-  // requests at once and they all ask the same two questions. Any write to a
-  // user or a membership empties it, so this is never older than the data.
+  // These lookups go through authCache: a screen opening sends three or four
+  // requests at once and they all ask the same questions. Any write to a user,
+  // a session or a membership empties it, so this is never older than the data.
   const user = await authCache.remember(`user:${payload.sub}`, () =>
     User.findById(payload.sub).select('name household tokenVersion').lean()
   );
   if (!user) {
     return res.status(401).json({ error: 'Account no longer exists' });
+  }
+  if (payload.sid) {
+    const session = await authCache.remember(`session:${payload.sid}`, () =>
+      Session.findById(payload.sid).select('user generation confirmed').lean()
+    );
+    if (!session || String(session.user) !== String(user._id)) {
+      return res.status(401).json({ error: 'Signed out on this device. Sign in again.', code: 'session-ended' });
+    }
+    if (!session.confirmed && payload.g === session.generation) await confirm(session);
+    req.sessionId = session._id;
   }
   if ((payload.tv || 0) !== (user.tokenVersion || 0)) {
     return res.status(401).json({ error: 'The password was changed. Sign in again.', code: 'password-changed' });

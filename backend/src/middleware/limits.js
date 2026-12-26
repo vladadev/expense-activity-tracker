@@ -23,6 +23,8 @@ const LIMITS = {
   // Every one of these can send a mail, and the mailbox has a daily limit.
   forgot: { path: '/api/auth/forgot-password', windowMs: 60 * MINUTE, max: 10 },
   reset: { path: '/api/auth/reset-password', windowMs: 60 * MINUTE, max: 20, onlyRefused: true },
+  // A phone that is refused stops asking, so this is only for guessing.
+  refresh: { path: '/api/auth/refresh', windowMs: 15 * MINUTE, max: 30, onlyRefused: true },
   password: { path: '/api/auth/change-password', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
   join: { path: '/api/households/join', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
 };

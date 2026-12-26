@@ -11,7 +11,7 @@ const Sentry = require('@sentry/node');
 
 // Field names whose values must never be transmitted, matched case-insensitively.
 const SENSITIVE_KEYS = [
-  'password', 'passwordhash', 'token', 'authorization', 'cookie',
+  'password', 'passwordhash', 'token', 'refreshtoken', 'authorization', 'cookie',
   'jwt', 'secret', 'expopushtoken', 'mongodb_uri', 'passphrase',
   // Financial and free-text fields — none of these help debugging.
   'amount', 'price', 'description', 'notes', 'title', 'email', 'name',

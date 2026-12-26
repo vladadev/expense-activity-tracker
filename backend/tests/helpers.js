@@ -145,6 +145,7 @@ async function cleanupTestData() {
   await db.collection('memberships').deleteMany({ household: { $in: householdIds } });
   await db.collection('memberships').deleteMany({ user: { $in: userIds } });
   await db.collection('joinrequests').deleteMany({ user: { $in: userIds } });
+  await db.collection('sessions').deleteMany({ user: { $in: userIds } });
   await db.collection('households').deleteMany({ _id: { $in: householdIds } });
   await db.collection('users').deleteMany({ email: { $in: createdEmails } });
   createdEmails.length = 0;

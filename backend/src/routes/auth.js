@@ -3,7 +3,10 @@ const bcrypt = require('bcryptjs');
 const { sendMail, isConfigured } = require('../utils/mailer');
 const { issueCode, withdrawCode, tryCode, finishReset } = require('../utils/passwordReset');
 const User = require('../models/User');
+const Session = require('../models/Session');
 const { signToken } = require('../utils/jwt');
+const { startSession, renew, keepSession } = require('../utils/sessions');
+const { id: anId, read } = require('../utils/fields');
 const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
 const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/household');
@@ -13,6 +16,12 @@ const { isPushToken } = require('../utils/pushToken');
 const { keyFor, placeOf, take, forgive, tooSoon } = require('../utils/slowDown');
 
 const router = express.Router();
+
+// What a phone gets when somebody signs in on it. An app that says `format: 2`
+// knows about sessions, and gets a short token and a long one. Any other gets
+// the one token of 30 days that it understands.
+const signedIn = async (req, user) =>
+  req.body.format === 2 ? startSession(user, req.body.device) : { token: signToken(user) };
 
 // POST /api/auth/register — creates the account AND its own household, so a
 // new user can start tracking immediately and invite a partner later.
@@ -36,7 +45,7 @@ router.post('/register', async (req, res) => {
   const user = await User.create({ name: accountName, email, passwordHash });
   const household = await createHouseholdFor(user);
 
-  const token = signToken(user);
+  const tokens = await signedIn(req, user);
   logAction({
     userId: user._id,
     userName: user.name,
@@ -46,7 +55,7 @@ router.post('/register', async (req, res) => {
   });
 
   res.status(201).json({
-    token,
+    ...tokens,
     user: { id: user._id, name: user.name, email: user.email, household: household._id },
   });
 });
@@ -80,7 +89,7 @@ router.post('/login', async (req, res) => {
   }
   await forgive(key);
 
-  const token = signToken(user);
+  const tokens = await signedIn(req, user);
   logAction({
     userId: user._id,
     userName: user.name,
@@ -89,7 +98,7 @@ router.post('/login', async (req, res) => {
     entityType: 'auth',
   });
   res.json({
-    token,
+    ...tokens,
     user: { id: user._id, name: user.name, email: user.email, household: user.household },
   });
 });
@@ -177,7 +186,7 @@ router.post('/reset-password', async (req, res) => {
   });
 
   res.json({
-    token: signToken(user),
+    ...(await signedIn(req, user)),
     user: { id: user._id, name: user.name, email: user.email, household: user.household },
   });
 });
@@ -209,7 +218,11 @@ router.post('/change-password', requireAuth, async (req, res) => {
   user.passwordHash = await bcrypt.hash(newPassword, 10);
   // Signs out every other phone; this one gets a fresh token below.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
+  // Kept on the account by an old app only. When that is not the app asking,
+  // its phone has just been signed out.
+  if (req.sessionId) user.expoPushToken = null;
   await user.save();
+  const token = req.sessionId ? await keepSession(user, req.sessionId) : signToken(user);
 
   logAction({
     userId: req.userId,
@@ -221,23 +234,87 @@ router.post('/change-password', requireAuth, async (req, res) => {
     details: { change: 'password' },
   });
 
-  res.json({ ok: true, token: signToken(user) });
+  res.json({ ok: true, token });
 });
 
-// Stateless JWT — logout is a client-side token clear. This endpoint exists
-// so the client has a consistent call to make (and a hook point later if we
-// ever add refresh tokens / a denylist).
+// POST /api/auth/refresh { refreshToken } — the next pair of tokens. Without
+// a sign-in: the short token has usually expired, which is why it is asked.
+router.post('/refresh', async (req, res) => {
+  const { refused, ...tokens } = await renew(req.body.refreshToken);
+  if (refused) return res.status(401).json({ error: 'Sign in again.', code: refused });
+  res.json(tokens);
+});
+
+// POST /api/auth/session { device } — a phone updated to the app that knows
+// about sessions hands in the token it has, so nobody has to sign in again.
+router.post('/session', requireAuth, async (req, res) => {
+  if (req.sessionId) return res.status(400).json({ error: 'This device already has a session' });
+  const user = await User.findById(req.userId).select('tokenVersion');
+  const oldToken = req.headers.authorization.slice(7);
+  res.status(201).json(await startSession(user, req.body.device, oldToken));
+});
+
+// GET /api/auth/sessions — the devices this account is signed in on, the one
+// asking first. One's own only: a partner's phone is the partner's business.
+router.get('/sessions', requireAuth, async (req, res) => {
+  const { tokenVersion } = await User.findById(req.userId).select('tokenVersion').lean();
+  const rows = await Session.find({
+    user: req.userId,
+    tv: tokenVersion || 0,
+    expiresAt: { $gt: new Date() },
+    // One never used is an answer that was lost, not a device.
+    $or: [{ confirmed: true }, { generation: { $gt: 0 } }],
+  })
+    .sort({ lastUsedAt: -1 })
+    .lean();
+  const sessions = rows.map((s) => ({
+    id: s._id,
+    device: s.device,
+    createdAt: s.createdAt,
+    lastUsedAt: s.lastUsedAt,
+    current: String(s._id) === String(req.sessionId),
+  }));
+  res.json({ sessions: sessions.sort((a, b) => b.current - a.current) });
+});
+
+router.delete('/sessions/:id', requireAuth, async (req, res) => {
+  const { id } = read(req.params, { id: anId });
+  const gone = await Session.deleteOne({ _id: id, user: req.userId });
+  if (!gone.deletedCount) return res.status(404).json({ error: 'That device is not signed in' });
+  res.json({ ok: true });
+});
+
+// POST /api/auth/sessions/end-others — every device but this one. The token
+// version goes up as well, for phones that still have the old app.
+router.post('/sessions/end-others', requireAuth, async (req, res) => {
+  if (!req.sessionId) return res.status(400).json({ error: 'Update the app first' });
+  await Session.deleteMany({ user: req.userId, _id: { $ne: req.sessionId } });
+  const user = await User.findByIdAndUpdate(
+    req.userId,
+    { $inc: { tokenVersion: 1 }, $set: { expoPushToken: null } },
+    { new: true }
+  );
+  const token = await keepSession(user, req.sessionId);
+  res.json({ ok: true, token });
+});
+
+// Ends this device's session, and with it the notifications it was getting.
 //
-// It also stops notifications to the phone that is signing out. An app that
-// sends its push token clears only that one; 1.3.0 and older do not say which
+// An app from before sessions has nothing here to end; for it, this stops the
+// notifications. One that sends its push token clears only that one; 1.3.0 as
+// first installed and older do not say which
 // phone they are, and there the account's one stored phone is cleared, which
 // registers again the next time the app is opened on it.
 router.post('/logout', requireAuth, async (req, res) => {
   const { expoPushToken } = req.body || {};
-  await User.updateOne(
-    { _id: req.userId, ...(isPushToken(expoPushToken) ? { expoPushToken } : {}) },
-    { expoPushToken: null }
-  );
+  if (req.sessionId) {
+    await Session.deleteOne({ _id: req.sessionId });
+  } else {
+    await User.updateOne(
+      { _id: req.userId, ...(isPushToken(expoPushToken) ? { expoPushToken } : {}) },
+      { expoPushToken: null }
+    );
+  }
   logAction({
     userId: req.userId,
     userName: req.userName,
