@@ -146,6 +146,12 @@ session signs that device out at its next request. Only the answers
 `session-ended` and `password-changed` sign the app out; no answer, or a server
 error, never does.
 
+Nothing else signs a request in. The app says it knows this with `format: 2` at
+sign-in, sign-up and password reset; without it the server answers `UPDATE_APP`
+and does nothing. That is what the app inside the 1.3.0 installer gets until it
+has loaded its first update, so on a fresh install the app has to be opened a
+second time before signing in. It ends with the next installer.
+
 **Who may act where is remembered for a minute** (`utils/authCache.js`). The
 user and membership lookups in `middleware/auth.js` used to run on every
 request; the answers are now kept in the server's memory, and any write to a
