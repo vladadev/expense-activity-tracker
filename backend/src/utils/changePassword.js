@@ -9,7 +9,7 @@ require('dotenv').config();
 const readline = require('readline');
 const connectDB = require('../config/db');
 const User = require('../models/User');
-const { cleanEmail, passwordProblem } = require('./credentials');
+const { cleanEmail, checkNewPassword } = require('./credentials');
 const passwords = require('./passwords');
 
 function ask(question) {
@@ -37,11 +37,8 @@ async function run() {
 
   console.log(`Changing the password for: ${user.name} (${user.email})\n`);
   const password = await ask('New password: ');
-  const weak = passwordProblem(password);
-  if (weak) {
-    console.error(`${weak}.`);
-    process.exit(1);
-  }
+  // Says why and ends here when it cannot be used.
+  await checkNewPassword(password, { rules: 2 });
   const confirm = await ask('Repeat it: ');
   if (password !== confirm) {
     console.error('The two entries do not match — nothing was changed.');

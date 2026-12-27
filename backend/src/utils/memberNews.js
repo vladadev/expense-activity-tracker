@@ -6,6 +6,9 @@
 // It is not written into the history, which is kept for a year.
 const { logAction } = require('./audit');
 const { sendToMembers, sendToPeople } = require('./actionPush');
+const { activeMembers, ownerOf } = require('./household');
+const { tell } = require('./mails');
+const User = require('../models/User');
 
 const ACTION = { asked: 'create', joined: 'create', declined: 'update', owner: 'update', left: 'delete', removed: 'delete' };
 
@@ -47,6 +50,9 @@ const news = {
       sendToMembers(household._id, [actor._id, person._id], `Novi član: ${person.name}`, household.name, data),
       sendToPeople([String(person._id)], 'Zahtev je odobren', `Sada si član: ${household.name}`, data)
     );
+    // By mail as well, because whoever holds the owner's phone sees the push.
+    const owner = await User.findById(ownerOf(household, await activeMembers(household._id))).select('name email lang').lean();
+    if (owner) tell(owner, 'newMember', { household: household.name, member: person.name, approvedBy: actor.name });
     await write('joined', { actor, household, person });
   },
   async declined({ household, actor, person }) {

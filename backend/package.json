@@ -38,6 +38,6 @@
     "nodemon": "^3.1.4"
   },
   "engines": {
-    "node": ">=22"
+    "node": "26.x"
   }
 }

@@ -16,10 +16,10 @@ jobs:
 
       - uses: actions/setup-node@v5
         with:
-          # Must match the version used locally. Node 20 is past end-of-life
-          # and its test runner cannot expand the glob in the "test" script,
-          # which made CI fail while the same command passed on a dev machine.
-          node-version: '22'
+          # The one in backend/package.json, which is also what the live server
+          # runs. Passwords are kept with a hash that Node has built in only
+          # since 24.7.
+          node-version: '26'
 
       - name: Install dependencies
         working-directory: backend

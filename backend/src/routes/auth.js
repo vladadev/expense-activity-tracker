@@ -1,7 +1,7 @@
 const express = require('express');
 const { setTimeout: sleep } = require('node:timers/promises');
 const { isConfigured } = require('../utils/mailer');
-const { mail } = require('../utils/mails');
+const { mail, tell } = require('../utils/mails');
 const { issue, withdraw, redeem } = require('../utils/mailedCodes');
 const { inBackground } = require('../utils/background');
 const passwords = require('../utils/passwords');
@@ -13,7 +13,7 @@ const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
 const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
-const { cleanEmail, passwordProblem } = require('../utils/credentials');
+const { cleanEmail, checkNewPassword } = require('../utils/credentials');
 const { keyFor, placeOf, take, forgive, tooSoon } = require('../utils/slowDown');
 
 const router = express.Router();
@@ -65,7 +65,7 @@ async function mailCode(about, email, send) {
 
 // What a new account is made of, as it will be kept, or { error } when it cannot
 // be made of this.
-function readAccount(body) {
+async function readAccount(body) {
   const { name, password } = body;
   if (typeof name !== 'string' || typeof body.email !== 'string' || typeof password !== 'string') {
     return { error: 'Name, email, and password are required' };
@@ -75,8 +75,7 @@ function readAccount(body) {
   if (!accountName) return { error: `Enter a name of up to ${MAX_NAME} ordinary characters` };
   const email = cleanEmail(body.email);
   if (!email) return { error: 'Enter a valid email address' };
-  const weak = passwordProblem(password);
-  if (weak) return { error: weak };
+  await checkNewPassword(password, { rules: body.rules });
   return { name: accountName, email, password };
 }
 
@@ -114,7 +113,7 @@ const signedIn = async (user, device) => ({
 // code. It tells whether an address has an account, so it goes once the phones
 // have the other one.
 router.post('/register', knowsSessions, async (req, res) => {
-  const account = readAccount(req.body);
+  const account = await readAccount(req.body);
   if (account.error) return res.status(400).json({ error: account.error });
   if (await User.exists({ email: account.email })) return res.status(409).json(TAKEN);
   const user = await makeAccount(account);
@@ -126,7 +125,7 @@ router.post('/register', knowsSessions, async (req, res) => {
 // form and mails a code. Whoever already has an account gets a mail that says
 // so instead; the answer here is the same, and at once.
 router.post('/register/start', knowsSessions, async (req, res) => {
-  const account = readAccount(req.body);
+  const account = await readAccount(req.body);
   if (account.error) return res.status(400).json({ error: account.error });
   if (!isConfigured()) return res.status(503).json(NO_MAIL);
 
@@ -142,7 +141,7 @@ router.post('/register/start', knowsSessions, async (req, res) => {
 
 // POST /api/auth/register/finish { name, email, password, code, lang, device }
 router.post('/register/finish', knowsSessions, async (req, res) => {
-  const account = readAccount(req.body);
+  const account = await readAccount(req.body);
   if (account.error) return res.status(400).json({ error: account.error });
   if (typeof req.body.code !== 'string') return res.status(400).json({ error: 'The code is required' });
 
@@ -182,6 +181,18 @@ router.post('/login', knowsSessions, async (req, res) => {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
   await forgive(key);
+  if (passwords.outdated(user.passwordHash)) {
+    // Only over the one just compared: it may be changing at this very moment.
+    await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, { passwordHash: await passwords.hash(password) });
+  }
+  const lang = langOf(req.body);
+  if (lang && lang !== user.lang) {
+    user.lang = lang;
+    await User.updateOne({ _id: user._id }, { lang });
+  }
+  // Every one, not only those on a device not seen before: a device is known by
+  // a name anybody can send.
+  tell(user, 'signIn', { device: cleanName(req.body.device) });
 
   logAction({
     userId: user._id,
@@ -222,8 +233,7 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
   }
   const email = cleanEmail(req.body.email);
   if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
-  const weak = passwordProblem(password);
-  if (weak) return res.status(400).json({ error: weak });
+  await checkNewPassword(password, { rules: req.body.rules });
 
   if (!(await redeem('reset', email, code.trim()))) return res.status(400).json(BAD_CODE);
   // Every phone signed in with the old password is signed out.
@@ -241,6 +251,7 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
     { new: true }
   );
   if (!user) return res.status(400).json(BAD_CODE);
+  tell(user, 'newPassword');
 
   logAction({
     userId: user._id,
@@ -261,8 +272,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
     return res.status(400).json({ error: 'Both the current and the new password are required' });
   }
-  const weak = passwordProblem(newPassword, 'New password');
-  if (weak) return res.status(400).json({ error: weak });
+  await checkNewPassword(newPassword, { rules: req.body.rules, field: 'newPassword' });
 
   const user = await User.findById(req.userId);
   if (!user) return res.status(404).json({ error: 'Account not found' });
@@ -282,6 +292,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
   const token = await keepSession(user, req.sessionId);
+  tell(user, 'newPassword');
 
   logAction({
     userId: req.userId,
