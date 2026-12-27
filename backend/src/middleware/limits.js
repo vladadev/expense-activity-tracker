@@ -2,7 +2,7 @@
 //
 // These stop one place from working through many accounts. Guessing at a single
 // account is held back per account, in utils/slowDown.js and
-// utils/passwordReset.js, and those survive a restart.
+// utils/mailedCodes.js, and those survive a restart.
 //
 // The counts here are in memory. A restart, and so every deploy, empties them;
 // with a second instance each would count on its own, which doubles what one
@@ -17,10 +17,13 @@ const { tooSoon } = require('../utils/slowDown');
 
 const MINUTE = 60 * 1000;
 
+// Asking for a code is counted whatever the answer: each can send a mail, and
+// the mailbox has a daily limit.
 const LIMITS = {
   login: { path: '/api/auth/login', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
   register: { path: '/api/auth/register', windowMs: 60 * MINUTE, max: 10 },
-  // Every one of these can send a mail, and the mailbox has a daily limit.
+  signUpCode: { path: '/api/auth/register/start', windowMs: 60 * MINUTE, max: 10 },
+  signUp: { path: '/api/auth/register/finish', windowMs: 60 * MINUTE, max: 20, onlyRefused: true },
   forgot: { path: '/api/auth/forgot-password', windowMs: 60 * MINUTE, max: 10 },
   reset: { path: '/api/auth/reset-password', windowMs: 60 * MINUTE, max: 20, onlyRefused: true },
   // A phone that is refused stops asking, so this is only for guessing.
@@ -46,7 +49,8 @@ function useLimits(app) {
   // Broad ceiling: generous enough that normal use never notices, low enough
   // to blunt a scripted hammering.
   app.use('/api', limiter({ windowMs: MINUTE, max: 300 }));
-  for (const limit of Object.values(LIMITS)) app.use(limit.path, limiter(limit, waitForReset));
+  // For exactly that path: `use` would count what is under it as well.
+  for (const limit of Object.values(LIMITS)) app.post(limit.path, limiter(limit, waitForReset));
 }
 
 module.exports = { LIMITS, useLimits };

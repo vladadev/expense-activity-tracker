@@ -2,7 +2,8 @@ const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
 const { outbox } = require('../src/utils/mailer');
-const User = require('../src/models/User');
+const MailedCode = require('../src/models/MailedCode');
+const { idFor } = require('../src/utils/mailedCodes');
 
 before(startTestServer);
 after(stopTestServer);
@@ -69,7 +70,7 @@ describe('forgotten password', () => {
   test('an expired code is refused', async () => {
     const { email } = await createUser('ResetOld');
     await forgot(email);
-    await User.updateOne({ email }, { resetCodeExpiresAt: new Date(Date.now() - 1000) });
+    await MailedCode.updateOne({ _id: idFor('reset', email) }, { expiresAt: new Date(Date.now() - 1000) });
     assert.equal((await reset(email, lastCodeFor(email), 'too-late-pass')).status, 400);
   });
 

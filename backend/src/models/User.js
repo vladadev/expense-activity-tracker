@@ -12,17 +12,11 @@ const userSchema = new mongoose.Schema(
     // When this user last opened the notification bell — used to compute
     // their unread count. Null means "never opened it" (everything unread).
     notificationsSeenAt: { type: Date, default: null },
-    // A forgotten password: a six-digit code mailed to the account, stored
-    // only as a hash, good for 15 minutes and five tries.
-    resetCodeHash: { type: String, default: null },
-    resetCodeExpiresAt: { type: Date, default: null },
-    resetCodeSentAt: { type: Date, default: null },
-    resetAttempts: { type: Number, default: 0 },
-    // How many codes were mailed and how many guesses were wrong since the day
-    // of counting began. A new code does not clear these.
-    resetWindowStartedAt: { type: Date, default: null },
-    resetCodesInWindow: { type: Number, default: 0 },
-    resetWrongInWindow: { type: Number, default: 0 },
+    // When a code mailed to the address came back. Null for the accounts from
+    // before that was asked.
+    emailConfirmedAt: { type: Date, default: null },
+    // The language of the app at the last sign-in, for the mails.
+    lang: { type: String, enum: ['sr', 'en', null], default: null },
     // Raised by every new password; tokens carrying an older one are refused.
     tokenVersion: { type: Number, default: 0 },
   },

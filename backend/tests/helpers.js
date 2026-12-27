@@ -53,9 +53,11 @@ async function startTestServer() {
 }
 
 const { cancelPendingListActivity } = require('../src/utils/actionPush');
+const { settled } = require('../src/utils/background');
 
 async function stopTestServer() {
   cancelPendingListActivity();
+  await settled();
   await cleanupTestData();
   if (server) await new Promise((resolve) => server.close(resolve));
   await mongoose.disconnect();
@@ -79,6 +81,8 @@ async function api(path, options = {}, token) {
   } catch {
     // Some endpoints legitimately return no body.
   }
+  // Mail goes out after the answer. The tests read it right after the call.
+  await settled();
   return { status: res.status, body };
 }
 

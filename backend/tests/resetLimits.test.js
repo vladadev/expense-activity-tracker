@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
 const { outbox } = require('../src/utils/mailer');
 const User = require('../src/models/User');
+const MailedCode = require('../src/models/MailedCode');
+const { idFor } = require('../src/utils/mailedCodes');
 
 before(startTestServer);
 after(stopTestServer);
@@ -14,7 +16,9 @@ const forgot = (email) => api('/api/auth/forgot-password', { method: 'POST', bod
 const reset = (email, code, password = 'a-brand-new-pass') =>
   api('/api/auth/reset-password', { method: 'POST', body: { format: 2, email, code, password } });
 // The minute between two codes is not what these tests are about.
-const minutePasses = (email) => User.updateOne({ email }, { resetCodeSentAt: new Date(Date.now() - 61 * 1000) });
+const kept = (email) => MailedCode.findById(idFor('reset', email)).lean();
+const change = (email, fields) => MailedCode.updateOne({ _id: idFor('reset', email) }, fields);
+const minutePasses = (email) => change(email, { sentAt: new Date(Date.now() - 61 * 1000) });
 const times = (n, fn) => Promise.all(Array.from({ length: n }, (_, i) => fn(i)));
 
 test('forty wrong tries at once: five are looked at, and then the code is dead', async () => {
@@ -23,8 +27,7 @@ test('forty wrong tries at once: five are looked at, and then the code is dead',
   const code = lastCode(email);
   const answers = await times(40, () => reset(email, wrongFor(code)));
   assert.ok(answers.every((r) => r.status === 400));
-  const triesLeft = answers.map((r) => r.body.triesLeft).filter((n) => n !== undefined).sort();
-  assert.deepEqual(triesLeft, [0, 1, 2, 3, 4], 'exactly five were compared with the code');
+  assert.equal((await kept(email)).tries, 5, 'exactly five were compared with the code');
   assert.equal((await reset(email, code)).status, 400, 'the right code no longer works');
 });
 
@@ -40,15 +43,13 @@ test('the same right code sent twice at once works once', async () => {
 
 test('a new code does not bring back a full set of tries: ten a day', async () => {
   const { email } = await createUser('DailyTries');
-  let compared = 0;
   for (let round = 0; round < 3; round += 1) {
     await minutePasses(email);
     await forgot(email);
     const code = mailsTo(email).length ? lastCode(email) : '123456';
-    const answers = await times(5, () => reset(email, wrongFor(code)));
-    compared += answers.filter((r) => r.body.triesLeft !== undefined).length;
+    await times(5, () => reset(email, wrongFor(code)));
   }
-  assert.equal(compared, 10);
+  assert.equal((await kept(email)).wrong, 10);
   assert.equal(mailsTo(email).length, 2, 'no code is mailed that could not be used');
 });
 
@@ -62,16 +63,9 @@ test('five codes a day, also when asked for all at once, and a fresh start the n
   }
   assert.equal(mailsTo(email).length, 5);
 
-  await User.updateOne({ email }, { resetWindowStartedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
+  await change(email, { windowStartedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) });
   await minutePasses(email);
   await forgot(email);
   assert.equal(mailsTo(email).length, 6);
-  assert.equal((await reset(email, lastCode(email))).status, 200);
-});
-
-test('a code mailed before these limits existed still works', async () => {
-  const { email } = await createUser('OldCode');
-  await forgot(email);
-  await User.updateOne({ email }, { $unset: { resetWindowStartedAt: 1, resetCodesInWindow: 1, resetWrongInWindow: 1, resetAttempts: 1 } });
   assert.equal((await reset(email, lastCode(email))).status, 200);
 });

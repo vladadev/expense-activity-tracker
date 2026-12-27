@@ -1,7 +1,10 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
-const { sendMail, isConfigured } = require('../utils/mailer');
-const { issueCode, withdrawCode, tryCode, finishReset } = require('../utils/passwordReset');
+const { setTimeout: sleep } = require('node:timers/promises');
+const { isConfigured } = require('../utils/mailer');
+const { mail } = require('../utils/mails');
+const { issue, withdraw, redeem } = require('../utils/mailedCodes');
+const { inBackground } = require('../utils/background');
+const passwords = require('../utils/passwords');
 const User = require('../models/User');
 const Session = require('../models/Session');
 const { startSession, renew, keepSession } = require('../utils/sessions');
@@ -30,29 +33,67 @@ function knowsSessions(req, res, next) {
   });
 }
 
-// POST /api/auth/register — creates the account AND its own household, so a
-// new user can start tracking immediately and invite a partner later.
-router.post('/register', knowsSessions, async (req, res) => {
-  const { name, password } = req.body;
-  if (typeof name !== 'string' || typeof req.body.email !== 'string' || typeof password !== 'string') {
-    return res.status(400).json({ error: 'Name, email, and password are required' });
+// The one answer for a code that cannot be used: wrong, too old, used already,
+// guessed at too often, or for an address nobody asked a code for. Which one it
+// was would tell whether there is an account. In both languages, for an app
+// that shows the words as they are.
+const BAD_CODE = {
+  error:
+    'Kod nije tačan ili je istekao. Proveri ga ili zatraži novi.\n\n' +
+    'That code is not right or has expired. Check it or ask for a new one.',
+  code: 'BAD_CODE',
+};
+
+const NO_MAIL = { error: 'Email is not set up on the server yet' };
+
+// The language the app is in, for the mails. Null when it did not say.
+const langOf = ({ lang }) => (lang === 'en' || lang === 'sr' ? lang : null);
+
+// Mails a code, unless the address has had its share. `send` gets the code and
+// the account, or null for an address without one. The same work either way.
+async function mailCode(about, email, send) {
+  const code = await issue(about, email);
+  const user = await User.findOne({ email }).select('name lang').lean();
+  if (!code) return;
+  try {
+    await send(code, user);
+  } catch (err) {
+    await withdraw(about, email, code);
+    throw err;
   }
-  if (!name.trim()) return res.status(400).json({ error: 'Name is required' });
+}
+
+// What a new account is made of, as it will be kept, or { error } when it cannot
+// be made of this.
+function readAccount(body) {
+  const { name, password } = body;
+  if (typeof name !== 'string' || typeof body.email !== 'string' || typeof password !== 'string') {
+    return { error: 'Name, email, and password are required' };
+  }
+  if (!name.trim()) return { error: 'Name is required' };
   const accountName = cleanName(name);
-  if (!accountName) return res.status(400).json({ error: `Enter a name of up to ${MAX_NAME} ordinary characters` });
-  const email = cleanEmail(req.body.email);
-  if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+  if (!accountName) return { error: `Enter a name of up to ${MAX_NAME} ordinary characters` };
+  const email = cleanEmail(body.email);
+  if (!email) return { error: 'Enter a valid email address' };
   const weak = passwordProblem(password);
-  if (weak) return res.status(400).json({ error: weak });
+  if (weak) return { error: weak };
+  return { name: accountName, email, password };
+}
 
-  const existing = await User.findOne({ email });
-  if (existing) return res.status(409).json({ error: 'An account with this email already exists' });
+const TAKEN = { error: 'An account with this email already exists', code: 'TAKEN' };
 
-  const passwordHash = await bcrypt.hash(password, 10);
-  const user = await User.create({ name: accountName, email, passwordHash });
+// Creates the account AND its own household, so a new user can start tracking
+// immediately and invite a partner later. Null when the address has one.
+async function makeAccount({ name, email, password }, more = {}) {
+  const passwordHash = await passwords.hash(password);
+  let user;
+  try {
+    user = await User.create({ name, email, passwordHash, ...more });
+  } catch (err) {
+    if (err.code === 11000) return null;
+    throw err;
+  }
   const household = await createHouseholdFor(user);
-
-  const tokens = await startSession(user, req.body.device);
   logAction({
     userId: user._id,
     userName: user.name,
@@ -60,14 +101,64 @@ router.post('/register', knowsSessions, async (req, res) => {
     action: 'create',
     entityType: 'auth',
   });
+  return user;
+}
 
-  res.status(201).json({
-    ...tokens,
-    user: { id: user._id, name: user.name, email: user.email, household: household._id },
-  });
+// The answer to every way of signing in.
+const signedIn = async (user, device) => ({
+  ...(await startSession(user, device)),
+  user: { id: user._id, name: user.name, email: user.email, household: user.household },
 });
 
+// POST /api/auth/register — in one step, for the app that has no screen for the
+// code. It tells whether an address has an account, so it goes once the phones
+// have the other one.
+router.post('/register', knowsSessions, async (req, res) => {
+  const account = readAccount(req.body);
+  if (account.error) return res.status(400).json({ error: account.error });
+  if (await User.exists({ email: account.email })) return res.status(409).json(TAKEN);
+  const user = await makeAccount(account);
+  if (!user) return res.status(409).json(TAKEN);
+  res.status(201).json(await signedIn(user, req.body.device));
+});
+
+// POST /api/auth/register/start { name, email, password, lang } — checks the
+// form and mails a code. Whoever already has an account gets a mail that says
+// so instead; the answer here is the same, and at once.
+router.post('/register/start', knowsSessions, async (req, res) => {
+  const account = readAccount(req.body);
+  if (account.error) return res.status(400).json({ error: account.error });
+  if (!isConfigured()) return res.status(503).json(NO_MAIL);
+
+  res.json({ ok: true });
+  const { email } = account;
+  const lang = langOf(req.body);
+  inBackground('Mailing a sign-up code', () =>
+    mailCode('signup', email, (code, user) =>
+      user ? mail('haveAccount', { to: email, lang: user.lang || lang, name: user.name }) : mail('signup', { to: email, lang, code })
+    )
+  );
+});
+
+// POST /api/auth/register/finish { name, email, password, code, lang, device }
+router.post('/register/finish', knowsSessions, async (req, res) => {
+  const account = readAccount(req.body);
+  if (account.error) return res.status(400).json({ error: account.error });
+  if (typeof req.body.code !== 'string') return res.status(400).json({ error: 'The code is required' });
+
+  if (!(await redeem('signup', account.email, req.body.code.trim()))) return res.status(400).json(BAD_CODE);
+  const user = await makeAccount(account, { emailConfirmedAt: new Date(), lang: langOf(req.body) });
+  if (!user) return res.status(409).json(TAKEN);
+  res.status(201).json(await signedIn(user, req.body.device));
+});
+
+// A refused sign-in is answered this long after it came in, and no sooner. How
+// long the looking up and comparing took would otherwise tell whether there is
+// an account.
+const REFUSAL_MS = process.env.NODE_ENV === 'test' ? Number(process.env.REFUSAL_MS_IN_TESTS) || 0 : 700;
+
 router.post('/login', knowsSessions, async (req, res) => {
+  const cameIn = Date.now();
   const { email, password } = req.body;
   // Type check, not just truthiness: a JSON body can smuggle an object like
   // {"$ne": null} here, which Mongo would happily treat as a query operator.
@@ -86,17 +177,12 @@ router.post('/login', knowsSessions, async (req, res) => {
   if (wait > 0) return tooSoon(res, wait);
 
   const user = await User.findOne({ email: address });
-  if (!user) {
-    return res.status(401).json({ error: 'Invalid email or password' });
-  }
-
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) {
+  if (!(await passwords.matches(password, user?.passwordHash))) {
+    await sleep(cameIn + REFUSAL_MS - Date.now());
     return res.status(401).json({ error: 'Invalid email or password' });
   }
   await forgive(key);
 
-  const tokens = await startSession(user, req.body.device);
   logAction({
     userId: user._id,
     userName: user.name,
@@ -104,58 +190,26 @@ router.post('/login', knowsSessions, async (req, res) => {
     action: 'login',
     entityType: 'auth',
   });
-  res.json({
-    ...tokens,
-    user: { id: user._id, name: user.name, email: user.email, household: user.household },
-  });
+  res.json(await signedIn(user, req.body.device));
 });
 
 // A forgotten password, in two calls. The code is mailed rather than a link,
 // because a link would have to open the app, and a code can be typed into the
-// screen that asked for it. The limits live in utils/passwordReset.js.
-
-const RESET_MAIL = {
-  sr: (name, code) => ({
-    subject: 'Kod za novu lozinku',
-    text:
-      `Zdravo ${name},\n\n` +
-      `Tvoj kod za novu lozinku je: ${code}\n\n` +
-      'Važi 15 minuta. Unesi ga u aplikaciju, na ekranu gde si zatražio novu lozinku.\n\n' +
-      'Ako nisi ti tražio novu lozinku, samo ignoriši ovaj mejl. Tvoja lozinka se ne menja.',
-  }),
-  en: (name, code) => ({
-    subject: 'Your code for a new password',
-    text:
-      `Hi ${name},\n\n` +
-      `Your code for a new password is: ${code}\n\n` +
-      'It is good for 15 minutes. Type it into the app, on the screen where you asked for it.\n\n' +
-      'If you did not ask for a new password, ignore this email. Your password stays as it is.',
-  }),
-};
+// screen that asked for it. The limits live in utils/mailedCodes.js.
 
 // POST /api/auth/forgot-password { email, lang } — always answers the same,
-// whether or not the account exists, so the form cannot be used to find out
-// who has one.
+// and at once, whether or not the account exists. So it cannot say either when
+// the mail did not leave; asking again after a minute sends another.
 router.post('/forgot-password', async (req, res) => {
-  const { lang } = req.body;
   const email = cleanEmail(req.body.email);
   if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
-  if (!isConfigured()) {
-    return res.status(503).json({ error: 'Email is not set up on the server yet' });
-  }
+  if (!isConfigured()) return res.status(503).json(NO_MAIL);
 
-  const issued = await issueCode(email);
-  if (issued) {
-    const { user, code } = issued;
-    const mail = (lang === 'en' ? RESET_MAIL.en : RESET_MAIL.sr)(user.name, code);
-    try {
-      await sendMail({ to: user.email, ...mail });
-    } catch (err) {
-      await withdrawCode(user, code);
-      return res.status(502).json({ error: 'Could not send the email. Try again.' });
-    }
-  }
   res.json({ ok: true });
+  const lang = langOf(req.body);
+  inBackground('Mailing a reset code', () =>
+    mailCode('reset', email, (code, user) => user && mail('reset', { to: email, lang: lang || user.lang, name: user.name, code }))
+  );
 });
 
 // POST /api/auth/reset-password { email, code, password } — sets the new
@@ -171,17 +225,22 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
   const weak = passwordProblem(password);
   if (weak) return res.status(400).json({ error: weak });
 
-  const expired = { error: 'The code has expired. Ask for a new one.', code: 'expired' };
-  const guess = await tryCode(email, code.trim());
-  if (!guess.user) {
-    if (guess.triesLeft > 0) {
-      return res.status(400).json({ error: 'That code is not right.', code: 'wrong', triesLeft: guess.triesLeft });
-    }
-    return res.status(400).json({ ...expired, triesLeft: guess.triesLeft });
-  }
-
-  const user = await finishReset(guess.user, await bcrypt.hash(password, 10));
-  if (!user) return res.status(400).json(expired);
+  if (!(await redeem('reset', email, code.trim()))) return res.status(400).json(BAD_CODE);
+  // Every phone signed in with the old password is signed out.
+  const user = await User.findOneAndUpdate(
+    { email },
+    {
+      $set: {
+        passwordHash: await passwords.hash(password),
+        // The code came back from the mailbox, which confirms the address too.
+        emailConfirmedAt: new Date(),
+        ...(langOf(req.body) && { lang: langOf(req.body) }),
+      },
+      $inc: { tokenVersion: 1 },
+    },
+    { new: true }
+  );
+  if (!user) return res.status(400).json(BAD_CODE);
 
   logAction({
     userId: user._id,
@@ -192,10 +251,7 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
     details: { change: 'password-reset' },
   });
 
-  res.json({
-    ...(await startSession(user, req.body.device)),
-    user: { id: user._id, name: user.name, email: user.email, household: user.household },
-  });
+  res.json(await signedIn(user, req.body.device));
 });
 
 // POST /api/auth/change-password — requires the current password, so a phone
@@ -214,15 +270,14 @@ router.post('/change-password', requireAuth, async (req, res) => {
   const key = keyFor('password', req.userId);
   const wait = await take(key);
   if (wait > 0) return tooSoon(res, wait);
-  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
-  if (!valid) return res.status(401).json({ error: 'Current password is incorrect' });
+  if (!(await passwords.matches(currentPassword, user.passwordHash))) return res.status(401).json({ error: 'Current password is incorrect' });
   await forgive(key);
 
-  if (await bcrypt.compare(newPassword, user.passwordHash)) {
+  if (await passwords.matches(newPassword, user.passwordHash)) {
     return res.status(400).json({ error: 'The new password must be different from the current one' });
   }
 
-  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  user.passwordHash = await passwords.hash(newPassword);
   // Signs out every other phone; this one gets a fresh token below.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();

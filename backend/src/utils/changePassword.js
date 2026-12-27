@@ -7,10 +7,10 @@
 // Usage: npm run change:password -- someone@example.com
 require('dotenv').config();
 const readline = require('readline');
-const bcrypt = require('bcryptjs');
 const connectDB = require('../config/db');
 const User = require('../models/User');
 const { cleanEmail, passwordProblem } = require('./credentials');
+const passwords = require('./passwords');
 
 function ask(question) {
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -48,13 +48,13 @@ async function run() {
     process.exit(1);
   }
 
-  const samePassword = await bcrypt.compare(password, user.passwordHash);
+  const samePassword = await passwords.matches(password, user.passwordHash);
   if (samePassword) {
     console.error('That is the current password — choose a different one.');
     process.exit(1);
   }
 
-  user.passwordHash = await bcrypt.hash(password, 10);
+  user.passwordHash = await passwords.hash(password);
   // Tokens from before carry the old number and are refused.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
