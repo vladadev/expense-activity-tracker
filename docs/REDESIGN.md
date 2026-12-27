@@ -576,6 +576,21 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [x] **Signed-in devices** (27 December 2026). Drawn on the canvas in the row
+      "Prijavljeni uređaji", live on both phones with update `01a2b4ed`; he
+      confirmed it works there. The rules he approved:
+      - Settings, under the password, lists the devices the account is signed
+        in on. One of them, or all the others, can be signed out from there;
+      - everybody sees only their own devices, never the partner's;
+      - a device that is not used for 30 days has to sign in again;
+      - a new password signs out every other device, as before;
+      - bad reception never signs anybody out. Only the server saying that the
+        sign-in is over does, and the sign-in screen then gives the reason
+        with the address filled in.
+      A device is named as in the phone's own settings, or by its model.
+      Signing out without a connection does not reach the server, so that
+      device stays on the list until it is ended from another one or its 30
+      days run out. How it works is in `ARCHITECTURE.md`.
 - [x] **Every field has a limit, and a refusal says why** (25 December 2026).
       Live on both phones with update `01a2ab4f`; he confirmed it works there.
       No new screens, so nothing on the canvas. The rules he approved:

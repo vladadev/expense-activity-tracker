@@ -45,6 +45,7 @@ aktivnosti i planovi u kalendaru, podsetnici, liste želja i obaveza.
 | Podatak | Zašto |
 |---|---|
 | Token za obaveštenja (Expo push token) | Slanje podsetnika i obaveštenja na telefon |
+| Naziv uređaja, vreme prijave i poslednjeg korišćenja | Spisak uređaja na kojima ste prijavljeni, da biste neki mogli da odjavite. Vidite ga samo vi, a briše se odjavom ili posle 30 dana nekorišćenja |
 | Dnevnik aktivnosti | Ko je šta promenio u domaćinstvu — deo je transparentnosti između partnera |
 | Izveštaji o greškama | Otkrivanje kvarova u aplikaciji (vidi tačku 4) |
 

@@ -113,9 +113,10 @@ exactly why the backend tests spend most of their effort on it.
 Once a minute it finds plans and open tasks whose reminder time has passed and
 sends an Expo push, with sound, to every active member of that household —
 found through memberships, so a second household's reminders arrive too (until
-11 December 2026 only each account's first household counted). Each account
-keeps one push token, from whichever app registered last: the real app or
-Pond (test). A task is never ticked off by its reminder.
+11 December 2026 only each account's first household counted). It goes to every
+device that person is signed in on (`utils/phones.js`), so a phone with both
+the real app and Pond Keep (test) gets it twice. A task is never ticked off by
+its reminder.
 
 **What people type is checked in one place each.** Names of accounts,
 households and categories in `utils/names.js` (60 characters, no control
@@ -131,10 +132,19 @@ hold when requests arrive together: one mail a minute, five tries per code,
 five codes and ten wrong tries per account in 24 hours, and a code sets a
 password once.
 
-**A phone gets notifications for one account.** Registering its push token
-takes it off every other account, and signing out clears it. App 1.3.0 does
-not say which phone is signing out, so there the account's one stored token is
-cleared; it registers again the next time the app is opened.
+**A phone gets notifications for one account.** Its push token is kept with the
+device's session. Registering it takes it off every other account and device,
+and signing out removes it together with the session.
+
+**Each signed-in device is a session** (`models/Session.js`,
+`utils/sessions.js`; in the app `api/session.js`). It has two tokens: a short
+one that goes with every request and lasts 15 minutes, and a long one that
+lasts 30 days, only fetches the next pair, and is replaced at every use. The
+server keeps the long one hashed. The app renews by itself, once for however
+many requests are waiting, and repeats the request that was refused. Ending a
+session signs that device out at its next request. Only the answers
+`session-ended` and `password-changed` sign the app out; no answer, or a server
+error, never does.
 
 **Who may act where is remembered for a minute** (`utils/authCache.js`). The
 user and membership lookups in `middleware/auth.js` used to run on every
