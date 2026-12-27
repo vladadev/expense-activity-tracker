@@ -31,7 +31,7 @@ describe('registration', () => {
   test('rejects a password shorter than 8 characters', async () => {
     const res = await api('/api/auth/register', {
       method: 'POST',
-      body: { name: 'Short', email: uniqueEmail('short'), password: 'abc' },
+      body: { format: 2, name: 'Short', email: uniqueEmail('short'), password: 'abc' },
     });
     assert.equal(res.status, 400);
   });
@@ -39,7 +39,7 @@ describe('registration', () => {
   test('rejects a malformed email', async () => {
     const res = await api('/api/auth/register', {
       method: 'POST',
-      body: { name: 'Bad', email: 'not-an-email', password: 'password123' },
+      body: { format: 2, name: 'Bad', email: 'not-an-email', password: 'password123' },
     });
     assert.equal(res.status, 400);
   });
@@ -48,7 +48,7 @@ describe('registration', () => {
     const { email } = await createUser('Original');
     const res = await api('/api/auth/register', {
       method: 'POST',
-      body: { name: 'Copy', email, password: 'password123' },
+      body: { format: 2, name: 'Copy', email, password: 'password123' },
     });
     assert.equal(res.status, 409);
   });
@@ -57,7 +57,7 @@ describe('registration', () => {
 describe('login', () => {
   test('succeeds with the right password and returns the household', async () => {
     const { email } = await createUser('LoginOk');
-    const res = await api('/api/auth/login', { method: 'POST', body: { email, password: 'password123' } });
+    const res = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'password123' } });
     assert.equal(res.status, 200);
     assert.ok(res.body.token);
     assert.ok(res.body.user.household);
@@ -65,7 +65,7 @@ describe('login', () => {
 
   test('rejects a wrong password', async () => {
     const { email } = await createUser('LoginBad');
-    const res = await api('/api/auth/login', { method: 'POST', body: { email, password: 'wrong-password' } });
+    const res = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'wrong-password' } });
     assert.equal(res.status, 401);
   });
 
@@ -74,7 +74,7 @@ describe('login', () => {
     // collection and hand out a token for an account the caller never proved.
     const res = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: { $ne: null }, password: { $ne: null } },
+      body: { format: 2, email: { $ne: null }, password: { $ne: null } },
     });
     assert.equal(res.status, 400);
     assert.equal(res.body.token, undefined);

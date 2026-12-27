@@ -50,16 +50,14 @@ async function requireAuth(req, res, next) {
   if (!user) {
     return res.status(401).json({ error: 'Account no longer exists' });
   }
-  if (payload.sid) {
-    const session = await authCache.remember(`session:${payload.sid}`, () =>
-      Session.findById(payload.sid).select('user generation confirmed').lean()
-    );
-    if (!session || String(session.user) !== String(user._id)) {
-      return res.status(401).json({ error: 'Signed out on this device. Sign in again.', code: 'session-ended' });
-    }
-    if (!session.confirmed && payload.g === session.generation) await confirm(session);
-    req.sessionId = session._id;
+  const session = await authCache.remember(`session:${payload.sid}`, () =>
+    Session.findById(payload.sid).select('user generation confirmed').lean()
+  );
+  if (!session || String(session.user) !== String(user._id)) {
+    return res.status(401).json({ error: 'Signed out on this device. Sign in again.', code: 'session-ended' });
   }
+  if (!session.confirmed && payload.g === session.generation) await confirm(session);
+  req.sessionId = session._id;
   if ((payload.tv || 0) !== (user.tokenVersion || 0)) {
     return res.status(401).json({ error: 'The password was changed. Sign in again.', code: 'password-changed' });
   }

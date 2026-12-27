@@ -2,7 +2,6 @@ const { test, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer, stopTestServer, api, bring, createUser } = require('./helpers');
 const { setPushTransport, flushPendingListActivity } = require('../src/utils/actionPush');
-const User = require('../src/models/User');
 const AuditLog = require('../src/models/AuditLog');
 
 before(startTestServer);
@@ -46,7 +45,7 @@ async function twoHouseholdsOnePerson() {
   const tokens = {};
   for (const [key, host] of Object.entries({ a, b })) {
     tokens[key] = `ExponentPushToken[digest-${key}-${Date.now()}]`;
-    await User.updateOne({ _id: host.user.id }, { expoPushToken: tokens[key] });
+    await api('/api/push-token', { method: 'POST', body: { expoPushToken: tokens[key] } }, host.token);
   }
   const sent = [];
   setPushTransport(async (message) => sent.push(message));

@@ -18,7 +18,7 @@ const from = (address, path, body, token) =>
   api(path, { method: 'POST', body, headers: { 'X-Forwarded-For': `${address}, ${CLOUDFLARE}` } }, token);
 
 const wrongSignIn = (address, email = uniqueEmail('stranger')) =>
-  from(address, '/api/auth/login', { email, password: 'wrong-one' });
+  from(address, '/api/auth/login', { format: 2, email, password: 'wrong-one' });
 
 // Sends until it is told to wait. How many went through before that.
 async function untilHeld(send, most = 60) {
@@ -72,7 +72,7 @@ describe('each thing has its own', () => {
   test('signing in with the right password is not counted', async () => {
     const address = someone();
     const user = await createUser('RightOften');
-    const body = { email: user.email, password: 'password123' };
+    const body = { format: 2, email: user.email, password: 'password123' };
     for (let i = 0; i < LIMITS.login.max; i++) assert.equal((await from(address, '/api/auth/login', body)).status, 200);
     assert.equal((await wrongSignIn(address)).status, 401);
   });
@@ -82,12 +82,12 @@ describe('each thing has its own', () => {
     const signUp = () => {
       const email = uniqueEmail('many');
       removeLater(email);
-      return from(address, '/api/auth/register', { name: 'Many', email, password: 'password123' });
+      return from(address, '/api/auth/register', { format: 2, name: 'Many', email, password: 'password123' });
     };
     const { through, held } = await untilHeld(signUp);
     assert.equal(through, LIMITS.register.max);
     told(held);
-    assert.equal((await from(someone(), '/api/auth/register', { name: '' })).status, 400, 'elsewhere it goes on');
+    assert.equal((await from(someone(), '/api/auth/register', { format: 2, name: '' })).status, 400, 'elsewhere it goes on');
   });
 
   test('asking for a code by email, whatever the answer was', async () => {
@@ -100,7 +100,7 @@ describe('each thing has its own', () => {
   test('a new password with a code', async () => {
     const address = someone();
     const { through, held } = await untilHeld(() =>
-      from(address, '/api/auth/reset-password', { email: uniqueEmail('reset'), code: '000000', password: 'brand-new-one' })
+      from(address, '/api/auth/reset-password', { format: 2, email: uniqueEmail('reset'), code: '000000', password: 'brand-new-one' })
     );
     assert.equal(through, LIMITS.reset.max);
     told(held);

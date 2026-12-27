@@ -95,7 +95,7 @@ async function createUser(name = 'Tester') {
   const email = uniqueEmail(name.toLowerCase());
   const res = await api('/api/auth/register', {
     method: 'POST',
-    body: { name, email, password: 'password123' },
+    body: { format: 2, name, email, password: 'password123' },
   });
   if (res.status !== 201) {
     throw new Error(`Could not create test user: ${JSON.stringify(res.body)}`);

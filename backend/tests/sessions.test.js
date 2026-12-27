@@ -1,7 +1,7 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
-const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const { startTestServer, stopTestServer, api, createUser, removeLater, uniqueEmail } = require('./helpers');
 const Session = require('../src/models/Session');
 const User = require('../src/models/User');
 const { outbox } = require('../src/utils/mailer');
@@ -49,12 +49,40 @@ describe('signing in', () => {
     assert.equal((await me(phone.refreshToken)).status, 401);
   });
 
-  test('an app that does not ask for it gets the token it knows', async () => {
-    const { token, email } = await createUser('SessOld');
-    const res = await post('login', { email, password: PASSWORD });
-    assert.equal(res.body.refreshToken, undefined);
-    assert.equal(claims(res.body.token).exp - claims(res.body.token).iat, 30 * 24 * 60 * 60);
+  test('an app from before sessions is told to update, before anything is done', async () => {
+    const toUpdate = (res) => {
+      assert.equal(res.status, 400);
+      assert.equal(res.body.code, 'UPDATE_APP');
+      assert.match(res.body.error, /otvori ponovo.*open it again/s, 'the old app shows these words as they are');
+      assert.equal(res.body.token, undefined);
+    };
+    const { email } = await createUser('SessOld');
+    toUpdate(await post('login', { email, password: PASSWORD }));
+    toUpdate(await post('login', { email, password: 'not-the-one' }));
+
+    const fresh = uniqueEmail('sessoldnew');
+    removeLater(fresh);
+    toUpdate(await post('register', { name: 'Old', email: fresh, password: PASSWORD }));
+    assert.equal(await User.countDocuments({ email: fresh }), 0, 'no account is left behind');
+
+    await post('forgot-password', { email });
+    const code = [...outbox].reverse().find((m) => m.to === email).text.match(/\b(\d{6})\b/)[1];
+    toUpdate(await post('reset-password', { email, code, password: 'after-the-mail' }));
+    const res = await post('reset-password', { email, code, password: 'after-the-mail', format: 2 });
+    assert.equal(res.status, 200, 'and the code is still good');
+  });
+
+  test('a token from before sessions is refused everywhere', async () => {
+    const { user, token } = await createUser('SessBefore');
+    const before = jwt.sign({ sub: user.id, name: user.name, tv: 0 }, process.env.JWT_SECRET, { expiresIn: '30d' });
     assert.equal((await me(token)).status, 200);
+    for (const path of ['auth/me', 'auth/sessions', 'expenses', 'households']) {
+      assert.equal((await api(`/api/${path}`, {}, before)).status, 401, path);
+    }
+    for (const path of ['session', 'logout', 'sessions/end-others']) {
+      assert.ok([401, 404].includes((await post(path, {}, before)).status), path);
+    }
+    assert.equal(await Session.countDocuments({ user: user.id }), 1, 'and gets no session for it');
   });
 
   test('registering and a new password by mail give both as well', async () => {
@@ -173,39 +201,14 @@ describe('signing out', () => {
 
 describe('a new password', () => {
   test('keeps the phone that changed it, and tells the others why', async () => {
-    const { email, phone, token: oldApp } = await person('Pass');
+    const { email, phone } = await person('Pass');
     const tablet = await signIn(email, 'Tablet');
     const res = await post('change-password', { currentPassword: PASSWORD, newPassword: 'changed-pass-1' }, phone.token);
     assert.equal(res.status, 200);
     assert.equal((await me(res.body.token)).status, 200);
     refused(await me(tablet.token), 'password-changed');
     refused(await renew(tablet.refreshToken), 'password-changed');
-    refused(await me(oldApp), 'password-changed');
     assert.equal((await renew(phone.refreshToken)).status, 200, 'even when the answer with the new token was lost');
-  });
-});
-
-describe('from the token of before', () => {
-  test('is exchanged without signing in again', async () => {
-    const { token } = await createUser('Swap');
-    const res = await post('session', { device: 'Pixel 7' }, token);
-    assert.equal(res.status, 201);
-    assert.equal((await me(res.body.token)).status, 200);
-    assert.equal((await renew(res.body.refreshToken)).status, 200);
-    assert.equal((await me(token)).status, 200, 'until the old ones are switched off');
-  });
-
-  test('a lost answer leaves no second device behind', async () => {
-    const { token } = await createUser('SwapLost');
-    await post('session', { device: 'Pixel 7' }, token);
-    const res = await post('session', { device: 'Pixel 7' }, token);
-    assert.equal(await Session.countDocuments({ user: claims(token).sub }), 1);
-    assert.equal((await me(res.body.token)).status, 200);
-  });
-
-  test('a token of the new kind cannot be exchanged for another device', async () => {
-    const { phone } = await person('SwapNew');
-    assert.equal((await post('session', {}, phone.token)).status, 400);
   });
 });
 
@@ -237,14 +240,13 @@ describe('the list of devices', () => {
     assert.equal((await me(phone.token)).status, 200);
   });
 
-  test('ends all the others, phones with the old app too', async () => {
-    const { email, phone, token: oldApp } = await person('EndAll');
+  test('ends all the others', async () => {
+    const { email, phone } = await person('EndAll');
     const tablet = await signIn(email, 'Tablet');
     const res = await post('sessions/end-others', {}, phone.token);
     assert.equal(res.status, 200);
     assert.equal((await me(res.body.token)).status, 200);
     refused(await me(tablet.token), 'session-ended');
-    assert.equal((await me(oldApp)).status, 401);
     assert.equal((await renew(phone.refreshToken)).status, 200);
     assert.equal((await list(res.body.token)).length, 1);
   });

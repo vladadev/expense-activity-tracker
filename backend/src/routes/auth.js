@@ -4,7 +4,6 @@ const { sendMail, isConfigured } = require('../utils/mailer');
 const { issueCode, withdrawCode, tryCode, finishReset } = require('../utils/passwordReset');
 const User = require('../models/User');
 const Session = require('../models/Session');
-const { signToken } = require('../utils/jwt');
 const { startSession, renew, keepSession } = require('../utils/sessions');
 const { id: anId, read } = require('../utils/fields');
 const requireAuth = require('../middleware/auth');
@@ -12,20 +11,28 @@ const { logAction } = require('../utils/audit');
 const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, passwordProblem } = require('../utils/credentials');
-const { isPushToken } = require('../utils/pushToken');
 const { keyFor, placeOf, take, forgive, tooSoon } = require('../utils/slowDown');
 
 const router = express.Router();
 
-// What a phone gets when somebody signs in on it. An app that says `format: 2`
-// knows about sessions, and gets a short token and a long one. Any other gets
-// the one token of 30 days that it understands.
-const signedIn = async (req, user) =>
-  req.body.format === 2 ? startSession(user, req.body.device) : { token: signToken(user) };
+// An app that knows about sessions says so with { format: 2 }. The one inside the
+// 1.3.0 installer does not, until it has loaded its first update. It could do
+// nothing with what it would get, so it is stopped here: before an account is
+// made, a mailed code used up or a wrong password counted. It shows these words
+// as they are and does not say its language, hence both.
+function knowsSessions(req, res, next) {
+  if (req.body?.format === 2) return next();
+  res.status(400).json({
+    error:
+      'Aplikacija mora da se ažurira. Zatvori je, otvori ponovo i pokušaj još jednom.\n\n' +
+      'The app needs an update. Close it, open it again and try once more.',
+    code: 'UPDATE_APP',
+  });
+}
 
 // POST /api/auth/register — creates the account AND its own household, so a
 // new user can start tracking immediately and invite a partner later.
-router.post('/register', async (req, res) => {
+router.post('/register', knowsSessions, async (req, res) => {
   const { name, password } = req.body;
   if (typeof name !== 'string' || typeof req.body.email !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'Name, email, and password are required' });
@@ -45,7 +52,7 @@ router.post('/register', async (req, res) => {
   const user = await User.create({ name: accountName, email, passwordHash });
   const household = await createHouseholdFor(user);
 
-  const tokens = await signedIn(req, user);
+  const tokens = await startSession(user, req.body.device);
   logAction({
     userId: user._id,
     userName: user.name,
@@ -60,7 +67,7 @@ router.post('/register', async (req, res) => {
   });
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', knowsSessions, async (req, res) => {
   const { email, password } = req.body;
   // Type check, not just truthiness: a JSON body can smuggle an object like
   // {"$ne": null} here, which Mongo would happily treat as a query operator.
@@ -89,7 +96,7 @@ router.post('/login', async (req, res) => {
   }
   await forgive(key);
 
-  const tokens = await signedIn(req, user);
+  const tokens = await startSession(user, req.body.device);
   logAction({
     userId: user._id,
     userName: user.name,
@@ -154,7 +161,7 @@ router.post('/forgot-password', async (req, res) => {
 // POST /api/auth/reset-password { email, code, password } — sets the new
 // password and signs in, so the person lands in the app rather than back on
 // the login form typing what they have just chosen.
-router.post('/reset-password', async (req, res) => {
+router.post('/reset-password', knowsSessions, async (req, res) => {
   const { code, password } = req.body;
   if (typeof req.body.email !== 'string' || typeof code !== 'string' || typeof password !== 'string') {
     return res.status(400).json({ error: 'Email, code and new password are required' });
@@ -186,7 +193,7 @@ router.post('/reset-password', async (req, res) => {
   });
 
   res.json({
-    ...(await signedIn(req, user)),
+    ...(await startSession(user, req.body.device)),
     user: { id: user._id, name: user.name, email: user.email, household: user.household },
   });
 });
@@ -218,11 +225,8 @@ router.post('/change-password', requireAuth, async (req, res) => {
   user.passwordHash = await bcrypt.hash(newPassword, 10);
   // Signs out every other phone; this one gets a fresh token below.
   user.tokenVersion = (user.tokenVersion || 0) + 1;
-  // Kept on the account by an old app only. When that is not the app asking,
-  // its phone has just been signed out.
-  if (req.sessionId) user.expoPushToken = null;
   await user.save();
-  const token = req.sessionId ? await keepSession(user, req.sessionId) : signToken(user);
+  const token = await keepSession(user, req.sessionId);
 
   logAction({
     userId: req.userId,
@@ -243,15 +247,6 @@ router.post('/refresh', async (req, res) => {
   const { refused, ...tokens } = await renew(req.body.refreshToken);
   if (refused) return res.status(401).json({ error: 'Sign in again.', code: refused });
   res.json(tokens);
-});
-
-// POST /api/auth/session { device } — a phone updated to the app that knows
-// about sessions hands in the token it has, so nobody has to sign in again.
-router.post('/session', requireAuth, async (req, res) => {
-  if (req.sessionId) return res.status(400).json({ error: 'This device already has a session' });
-  const user = await User.findById(req.userId).select('tokenVersion');
-  const oldToken = req.headers.authorization.slice(7);
-  res.status(201).json(await startSession(user, req.body.device, oldToken));
 });
 
 // GET /api/auth/sessions — the devices this account is signed in on, the one
@@ -285,36 +280,18 @@ router.delete('/sessions/:id', requireAuth, async (req, res) => {
 });
 
 // POST /api/auth/sessions/end-others — every device but this one. The token
-// version goes up as well, for phones that still have the old app.
+// version goes up as well, so that nothing signed before now counts any more,
+// whatever it says it belongs to.
 router.post('/sessions/end-others', requireAuth, async (req, res) => {
-  if (!req.sessionId) return res.status(400).json({ error: 'Update the app first' });
   await Session.deleteMany({ user: req.userId, _id: { $ne: req.sessionId } });
-  const user = await User.findByIdAndUpdate(
-    req.userId,
-    { $inc: { tokenVersion: 1 }, $set: { expoPushToken: null } },
-    { new: true }
-  );
+  const user = await User.findByIdAndUpdate(req.userId, { $inc: { tokenVersion: 1 } }, { new: true });
   const token = await keepSession(user, req.sessionId);
   res.json({ ok: true, token });
 });
 
 // Ends this device's session, and with it the notifications it was getting.
-//
-// An app from before sessions has nothing here to end; for it, this stops the
-// notifications. One that sends its push token clears only that one; 1.3.0 as
-// first installed and older do not say which
-// phone they are, and there the account's one stored phone is cleared, which
-// registers again the next time the app is opened on it.
 router.post('/logout', requireAuth, async (req, res) => {
-  const { expoPushToken } = req.body || {};
-  if (req.sessionId) {
-    await Session.deleteOne({ _id: req.sessionId });
-  } else {
-    await User.updateOne(
-      { _id: req.userId, ...(isPushToken(expoPushToken) ? { expoPushToken } : {}) },
-      { expoPushToken: null }
-    );
-  }
+  await Session.deleteOne({ _id: req.sessionId });
   logAction({
     userId: req.userId,
     userName: req.userName,

@@ -1,6 +1,5 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
 const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
 const { outbox } = require('../src/utils/mailer');
 
@@ -22,7 +21,7 @@ describe('a new password ends the other sessions', () => {
     await api('/api/auth/forgot-password', { method: 'POST', body: { email } });
     const res = await api('/api/auth/reset-password', {
       method: 'POST',
-      body: { email, code: lastCodeFor(email), password: 'after-reset-pass' },
+      body: { format: 2, email, code: lastCodeFor(email), password: 'after-reset-pass' },
     });
     assert.equal(res.status, 200);
 
@@ -34,7 +33,7 @@ describe('a new password ends the other sessions', () => {
 
   test('after a change, other tokens are refused and the caller gets a working one back', async () => {
     const { token: here, email } = await createUser('RevokeChange');
-    const login = await api('/api/auth/login', { method: 'POST', body: { email, password: 'password123' } });
+    const login = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'password123' } });
     const otherPhone = login.body.token;
 
     const res = await api(
@@ -48,11 +47,5 @@ describe('a new password ends the other sessions', () => {
     assert.equal((await me(otherPhone)).status, 401, 'the other phone is signed out');
     assert.equal((await me(here)).status, 401, 'the old token of this phone is spent too');
     assert.equal((await me(res.body.token)).status, 200, 'the fresh token works');
-  });
-
-  test('a token issued before versions existed still works while the password is unchanged', async () => {
-    const { user } = await createUser('RevokeLegacy');
-    const legacy = jwt.sign({ sub: user.id, name: user.name }, process.env.JWT_SECRET, { expiresIn: '30d' });
-    assert.equal((await me(legacy)).status, 200);
   });
 });

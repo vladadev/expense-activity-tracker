@@ -15,10 +15,10 @@ describe('changing a password', () => {
     );
     assert.equal(res.status, 200);
 
-    const withNew = await api('/api/auth/login', { method: 'POST', body: { email, password: 'brand-new-secret' } });
+    const withNew = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'brand-new-secret' } });
     assert.equal(withNew.status, 200, 'the new password must work');
 
-    const withOld = await api('/api/auth/login', { method: 'POST', body: { email, password: 'password123' } });
+    const withOld = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'password123' } });
     assert.equal(withOld.status, 401, 'the old password must stop working');
   });
 
@@ -74,7 +74,7 @@ describe('changing a password', () => {
 
     const aStillWorks = await api('/api/auth/login', {
       method: 'POST',
-      body: { email: a.email, password: 'password123' },
+      body: { format: 2, email: a.email, password: 'password123' },
     });
     assert.equal(aStillWorks.status, 200, "A's password must be untouched");
   });

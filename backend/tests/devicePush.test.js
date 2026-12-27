@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
+const User = require('../src/models/User');
 const { phonesOf } = require('../src/utils/phones');
 
 before(startTestServer);
@@ -13,31 +14,34 @@ const newPhone = () => `ExponentPushToken[device-${Date.now()}-${(n += 1)}]`;
 const ring = async (token, phone) => assert.equal((await post('push-token', { expoPushToken: phone }, token)).status, 200);
 const phones = async (user) => ((await phonesOf([user.id])).get(String(user.id)) || []).sort();
 
-test('every signed-in device is told, the one with the old app too', async () => {
-  const { user, email, token } = await createUser('DevAll');
-  const [a, b, c] = [newPhone(), newPhone(), newPhone()].sort();
+test('every signed-in device is told', async () => {
+  const { user, email } = await createUser('DevAll');
+  const [a, b] = [newPhone(), newPhone()].sort();
   await ring((await signIn(email, 'A')).token, a);
   await ring((await signIn(email, 'B')).token, b);
-  await ring(token, c);
-  assert.deepEqual(await phones(user), [a, b, c]);
+  assert.deepEqual(await phones(user), [a, b]);
 });
 
-test('the same phone after the update is told once', async () => {
-  const { user, token } = await createUser('DevSwap');
+test('the same phone signed in twice is told once', async () => {
+  const { user, email } = await createUser('DevTwice');
   const phone = newPhone();
-  await ring(token, phone);
-  await ring((await post('auth/session', { device: 'A' }, token)).body.token, phone);
+  await ring((await signIn(email, 'A')).token, phone);
+  await ring((await signIn(email, 'A')).token, phone);
   assert.deepEqual(await phones(user), [phone]);
 });
 
-test('a phone belongs to whoever used it last, whichever app they have', async () => {
-  const [first, second, third] = [await createUser('DevOne'), await createUser('DevTwo'), await createUser('DevThree')];
+test('a phone remembered from before sessions is not told: nobody is signed in on it', async () => {
+  const { user, email } = await createUser('DevBefore');
+  await User.collection.updateOne({ email }, { $set: { expoPushToken: newPhone() } });
+  assert.deepEqual(await phones(user), []);
+});
+
+test('a phone belongs to whoever used it last', async () => {
+  const [first, second] = [await createUser('DevOne'), await createUser('DevTwo')];
   const phone = newPhone();
   await ring((await signIn(first.email, 'A')).token, phone);
   await ring((await signIn(second.email, 'A')).token, phone);
   assert.deepEqual([await phones(first.user), await phones(second.user)], [[], [phone]]);
-  await ring(third.token, phone);
-  assert.deepEqual([await phones(second.user), await phones(third.user)], [[], [phone]]);
 });
 
 test('signing out, being signed out, and a new password each make it quiet', async () => {
@@ -53,12 +57,4 @@ test('signing out, being signed out, and a new password each make it quiet', asy
   assert.equal((await phones(user)).length, 2);
   await post('auth/change-password', { currentPassword: 'password123', newPassword: 'changed-pass-1' }, a.token);
   assert.deepEqual(await phones(user), [own]);
-});
-
-test('a new password quiets a phone with the old app as well', async () => {
-  const { user, email, token } = await createUser('DevOldQuiet');
-  await ring(token, newPhone());
-  const s = await signIn(email, 'A');
-  await post('auth/change-password', { currentPassword: 'password123', newPassword: 'changed-pass-1' }, s.token);
-  assert.deepEqual(await phones(user), []);
 });

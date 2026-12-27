@@ -65,7 +65,7 @@ describe('names that are refused', () => {
     for (const name of BAD) {
       const email = `bad-name-${Date.now()}@test.invalid`;
       removeLater(email);
-      const res = await api('/api/auth/register', { method: 'POST', body: { name, email, password: 'password123' } });
+      const res = await api('/api/auth/register', { method: 'POST', body: { format: 2, name, email, password: 'password123' } });
       assert.equal(res.status, 400, JSON.stringify(name));
     }
   });

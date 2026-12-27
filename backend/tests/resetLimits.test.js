@@ -12,7 +12,7 @@ const lastCode = (email) => mailsTo(email).at(-1).text.match(/\b(\d{6})\b/)[1];
 const wrongFor = (code) => (code === '000000' ? '111111' : '000000');
 const forgot = (email) => api('/api/auth/forgot-password', { method: 'POST', body: { email } });
 const reset = (email, code, password = 'a-brand-new-pass') =>
-  api('/api/auth/reset-password', { method: 'POST', body: { email, code, password } });
+  api('/api/auth/reset-password', { method: 'POST', body: { format: 2, email, code, password } });
 // The minute between two codes is not what these tests are about.
 const minutePasses = (email) => User.updateOne({ email }, { resetCodeSentAt: new Date(Date.now() - 61 * 1000) });
 const times = (n, fn) => Promise.all(Array.from({ length: n }, (_, i) => fn(i)));

@@ -16,7 +16,7 @@ function lastCodeFor(email) {
 
 const forgot = (email, lang = 'sr') => api('/api/auth/forgot-password', { method: 'POST', body: { email, lang } });
 const reset = (email, code, password) =>
-  api('/api/auth/reset-password', { method: 'POST', body: { email, code, password } });
+  api('/api/auth/reset-password', { method: 'POST', body: { format: 2, email, code, password } });
 
 describe('forgotten password', () => {
   test('sends a six-digit code to an existing account', async () => {
@@ -41,9 +41,9 @@ describe('forgotten password', () => {
     assert.ok(res.body.token, 'returns a session token');
     assert.equal(res.body.user.email, email);
 
-    const withNew = await api('/api/auth/login', { method: 'POST', body: { email, password: 'a-brand-new-pass' } });
+    const withNew = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'a-brand-new-pass' } });
     assert.equal(withNew.status, 200);
-    const withOld = await api('/api/auth/login', { method: 'POST', body: { email, password: 'password123' } });
+    const withOld = await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'password123' } });
     assert.equal(withOld.status, 401);
   });
 

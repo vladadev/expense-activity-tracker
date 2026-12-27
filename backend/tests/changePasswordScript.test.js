@@ -38,7 +38,7 @@ test('the password script signs every phone out, and says so', async () => {
   const me = await api('/api/auth/me', {}, token);
   assert.equal(me.status, 401);
   assert.equal(me.body.code, 'password-changed');
-  assert.equal((await api('/api/auth/login', { method: 'POST', body: { email, password: 'from-the-script' } })).status, 200);
+  assert.equal((await api('/api/auth/login', { method: 'POST', body: { format: 2, email, password: 'from-the-script' } })).status, 200);
 });
 
 test('the script holds to the same length as the app', async () => {

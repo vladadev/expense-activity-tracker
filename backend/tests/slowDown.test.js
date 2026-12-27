@@ -7,7 +7,7 @@ const { FREE, pauseFor, take, forgive } = require('../src/utils/slowDown');
 before(startTestServer);
 after(stopTestServer);
 
-const signIn = (email, password) => api('/api/auth/login', { method: 'POST', body: { email, password } });
+const signIn = (email, password) => api('/api/auth/login', { method: 'POST', body: { format: 2, email, password } });
 const join = (user, code) => api('/api/households/join', { method: 'POST', body: { code, format: 2 } }, user.token);
 // As if the pause had been sat out.
 const pauseOver = (key) => Attempt.updateOne({ _id: key }, { until: new Date(Date.now() - 1) });

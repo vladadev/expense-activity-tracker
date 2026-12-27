@@ -32,7 +32,7 @@ async function leftTheFirstOne(prefix) {
 
 test('those who stayed do not see when somebody who left signs in', async () => {
   const { leaver, stays, left, now } = await leftTheFirstOne('SignIn');
-  const login = await api('/api/auth/login', { method: 'POST', body: { email: leaver.email, password: 'password123' } });
+  const login = await api('/api/auth/login', { method: 'POST', body: { format: 2, email: leaver.email, password: 'password123' } });
   assert.equal(login.status, 200);
 
   assert.deepEqual(await signInsIn(now, login.body.token, leaver.user.name), [leaver.user.name]);
@@ -45,7 +45,7 @@ test('nor when they set a new password by mail', async () => {
   const code = outbox.filter((m) => m.to === leaver.email).at(-1).text.match(/\b(\d{6})\b/)[1];
   const reset = await api('/api/auth/reset-password', {
     method: 'POST',
-    body: { email: leaver.email, code, password: 'a-brand-new-pass' },
+    body: { format: 2, email: leaver.email, code, password: 'a-brand-new-pass' },
   });
   assert.equal(reset.status, 200);
 
@@ -58,6 +58,6 @@ test('somebody still in their first household is logged there, also after joinin
   const both = await createUser('SignInBoth');
   await bring(owner.token, both.token);
 
-  await api('/api/auth/login', { method: 'POST', body: { email: both.email, password: 'password123' } });
+  await api('/api/auth/login', { method: 'POST', body: { format: 2, email: both.email, password: 'password123' } });
   assert.deepEqual(await signInsIn(both.user.household, both.token, both.user.name), [both.user.name]);
 });

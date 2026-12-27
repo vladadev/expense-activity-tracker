@@ -29,12 +29,7 @@ const until = () => new Date(Date.now() + KEEP_MS);
 
 const pair = (user, session, refreshToken) => ({ token: signAccess(user, session), refreshToken });
 
-// `oldToken` is the one from before sessions, when it is being exchanged.
-async function startSession(user, device, oldToken) {
-  const exchanged = oldToken ? hashOf(oldToken) : null;
-  // The same exchange again: the first answer never arrived.
-  if (exchanged) await Session.deleteMany({ user: user._id, exchanged, confirmed: false });
-
+async function startSession(user, device) {
   const family = crypto.randomBytes(24).toString('base64url');
   const refreshToken = `${family}.${crypto.randomBytes(32).toString('base64url')}`;
   const session = await Session.create({
@@ -42,7 +37,6 @@ async function startSession(user, device, oldToken) {
     family,
     refreshHash: hashOf(refreshToken),
     tv: user.tokenVersion || 0,
-    exchanged,
     device: cleanName(device),
     expiresAt: until(),
   });

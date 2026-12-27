@@ -17,8 +17,6 @@ const sessionSchema = new mongoose.Schema({
   rotatedAt: { type: Date, default: Date.now },
   // The account's token version. Behind it, the password has changed since.
   tv: { type: Number, default: 0 },
-  // The token of before that this was exchanged for, hashed.
-  exchanged: { type: String, default: null },
   device: { type: String, default: null },
   expoPushToken: { type: String, default: null, index: true },
   createdAt: { type: Date, default: Date.now },

@@ -14,7 +14,7 @@ router.post('/', async (req, res) => {
   if (!isPushToken(expoPushToken)) {
     return res.status(400).json({ error: 'A valid expoPushToken is required' });
   }
-  await ownPhone(req, expoPushToken);
+  await ownPhone(req.sessionId, expoPushToken);
   res.json({ ok: true });
 });
 
