@@ -35,7 +35,7 @@
 </head>
 <body>
 <h1>Politika privatnosti — Duo Tracker</h1>
-<p><strong>Poslednja izmena:</strong> 3. avgust 2026.</p>
+<p><strong>Poslednja izmena:</strong> 28. decembar 2026.</p>
 <p>Duo Tracker je aplikacija za zajedničko praćenje troškova, prihoda, štednje i planova unutar jednog domaćinstva. Ovaj dokument objašnjava koje podatke prikupljamo, zašto, gde se čuvaju i koja su vaša prava.</p>
 <p>Podaci koje unosite su <strong>finansijski i lični</strong>. Prema njima se odnosimo u skladu s tim.</p>
 <hr>
@@ -48,7 +48,7 @@
 <h3>Podaci naloga</h3>
 <table><thead><tr><th>Podatak</th><th>Zašto</th></tr></thead><tbody>
 <tr><td>Ime</td><td>Prikazuje se partneru uz svaki vaš unos</td></tr>
-<tr><td>Email adresa</td><td>Prijava na nalog</td></tr>
+<tr><td>Email adresa</td><td>Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, nov član domaćinstva</td></tr>
 <tr><td>Lozinka</td><td>Čuva se <strong>isključivo kao bcrypt heš</strong> — originalna lozinka se nigde ne zapisuje i ne može se povratiti</td></tr>
 </tbody></table>
 <h3>Podaci koje unosite</h3>
@@ -56,6 +56,8 @@
 <h3>Tehnički podaci</h3>
 <table><thead><tr><th>Podatak</th><th>Zašto</th></tr></thead><tbody>
 <tr><td>Token za obaveštenja (Expo push token)</td><td>Slanje podsetnika i obaveštenja na telefon</td></tr>
+<tr><td>Naziv uređaja, vreme prijave i poslednjeg korišćenja</td><td>Spisak uređaja na kojima ste prijavljeni, da biste neki mogli da odjavite. Vidite ga samo vi, a briše se odjavom ili posle 30 dana nekorišćenja</td></tr>
+<tr><td>Jezik izabran u aplikaciji</td><td>Na kom jeziku vam stižu mejlovi</td></tr>
 <tr><td>Dnevnik aktivnosti</td><td>Ko je šta promenio u domaćinstvu — deo je transparentnosti između partnera</td></tr>
 <tr><td>Izveštaji o greškama</td><td>Otkrivanje kvarova u aplikaciji (vidi tačku 4)</td></tr>
 </tbody></table>
@@ -75,6 +77,8 @@
 <tr><td><strong>Render</strong> (EU)</td><td>Server aplikacije</td><td>Podatke u prolazu kroz zahteve</td></tr>
 <tr><td><strong>Cloudflare R2</strong></td><td>Noćne rezervne kopije</td><td>Samo <strong>šifrovanu</strong> arhivu (AES-256) — sadržaj im nije čitljiv</td></tr>
 <tr><td><strong>Sentry</strong> (EU)</td><td>Prijava grešaka</td><td><strong>Ne vidi finansijske podatke</strong> — iznosi, opisi, imena, email adrese, lozinke i tokeni se uklanjaju pre slanja. Šalje se samo tekst greške i mesto u kodu</td></tr>
+<tr><td><strong>Gmail</strong> (Google)</td><td>Slanje mejlova o nalogu</td><td>Vašu email adresu, ime i tekst mejla: kod, naziv uređaja, ime člana ili domaćinstva. Nikad lozinku ni troškove</td></tr>
+<tr><td><strong>Have I Been Pwned</strong></td><td>Provera da li je nova lozinka procurela</td><td>Samo prvih 5 znakova otiska (heša) lozinke — ne samu lozinku, niti čija je</td></tr>
 <tr><td><strong>Expo / Firebase</strong></td><td>Isporuka obaveštenja</td><td>Token uređaja i tekst obaveštenja (npr. „Novi trošak: 1.200 RSD")</td></tr>
 </tbody></table>
 <p>Obaveštenja koja stižu na zaključan ekran mogu sadržati iznos i naziv kategorije. Ako to ne želite, isključite prikaz sadržaja obaveštenja u podešavanjima telefona.</p>
@@ -97,14 +101,14 @@
 <li><strong>ispravite</strong> netačne podatke (sve je izmenjivo direktno u aplikaciji)</li>
 <li><strong>obrišete nalog</strong> i lične podatke</li>
 <li><strong>povučete pristanak</strong> i prestanete da koristite aplikaciju u bilo kom trenutku</li>
-<li><strong>uložite pritužbu</strong> Povereniku za informacije od javnog značaja i zaštitu</li>
+<li><strong>uložite pritužbu</strong> Povereniku za informacije od javnog značaja i zaštitu podataka o ličnosti</li>
 </ul>
-<p>podataka o ličnosti</p>
 <p>Zahtev pošaljite na <strong>vladimir.business0@gmail.com</strong>. Odgovaramo u roku od 30 dana.</p>
 <hr>
 <h2>7. Bezbednost</h2>
 <ul>
 <li>Lozinke se čuvaju kao <strong>bcrypt heš</strong>, nikada u čitljivom obliku</li>
+<li>Nova lozinka mora imati najmanje <strong>12 znakova</strong> i ne sme biti među procurelim</li>
 <li>Sva komunikacija ide preko <strong>HTTPS-a</strong></li>
 <li>Rezervne kopije su <strong>šifrovane AES-256</strong> pre napuštanja servera</li>
 <li>Prijava je zaštićena od napada pogađanjem lozinke (ograničen broj pokušaja)</li>

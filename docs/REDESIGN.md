@@ -576,6 +576,27 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [x] **An account and its password** (28 December 2026). Drawn on the canvas
+      in the row "Nalog i lozinka", live on both phones with update
+      `01a2ba62`; he confirmed it works there, and that the mail arrives from
+      "Pond Keep". The rules he approved:
+      - signing up mails a six-digit code first, and the account is made once
+        the code is typed in. The sixth digit sends it;
+      - an address that already has an account is told so only in the mail,
+        never on the screen. Signing in and a forgotten password say the same
+        whether or not there is an account;
+      - a new password has at least 12 characters and is not on a list of
+        leaked ones. No obligatory digits or symbols, and the passwords people
+        have now stay valid. One line under the field counts what is missing,
+        the same at sign-up, forgotten password and Settings;
+      - every sign-in with a password and every changed password is mailed to
+        the account, and a new member to the owner of the household. The mails
+        have no links and ask for nothing to be tapped, so a false one stands
+        out.
+      The mails are in the language chosen in Settings. Differs from the
+      drawing: in Settings an error keeps the box all the app's forms have.
+      Left for later: signing in with a second step, which gets its own plan,
+      and passkeys, which need a new installer.
 - [x] **Signed-in devices** (27 December 2026). Drawn on the canvas in the row
       "Prijavljeni uređaji", live on both phones with update `01a2b4ed`; he
       confirmed it works there. The rules he approved:

@@ -1,6 +1,6 @@
 # Politika privatnosti — Duo Tracker
 
-**Poslednja izmena:** 3. avgust 2026.
+**Poslednja izmena:** 28. decembar 2026.
 
 > Ovaj dokument je izvor istine. Javna verzija koju vidi Play Store generiše se
 > iz njega komandom `node docs/build-privacy.mjs` — posle svake izmene pokreni
@@ -34,7 +34,7 @@ tehničku količinu potrebnu da aplikacija radi.
 | Podatak | Zašto |
 |---|---|
 | Ime | Prikazuje se partneru uz svaki vaš unos |
-| Email adresa | Prijava na nalog |
+| Email adresa | Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, nov član domaćinstva |
 | Lozinka | Čuva se **isključivo kao bcrypt heš** — originalna lozinka se nigde ne zapisuje i ne može se povratiti |
 
 ### Podaci koje unosite
@@ -46,6 +46,7 @@ aktivnosti i planovi u kalendaru, podsetnici, liste želja i obaveza.
 |---|---|
 | Token za obaveštenja (Expo push token) | Slanje podsetnika i obaveštenja na telefon |
 | Naziv uređaja, vreme prijave i poslednjeg korišćenja | Spisak uređaja na kojima ste prijavljeni, da biste neki mogli da odjavite. Vidite ga samo vi, a briše se odjavom ili posle 30 dana nekorišćenja |
+| Jezik izabran u aplikaciji | Na kom jeziku vam stižu mejlovi |
 | Dnevnik aktivnosti | Ko je šta promenio u domaćinstvu — deo je transparentnosti između partnera |
 | Izveštaji o greškama | Otkrivanje kvarova u aplikaciji (vidi tačku 4) |
 
@@ -82,6 +83,8 @@ ima svoju politiku privatnosti i ugovorne obaveze zaštite podataka.
 | **Render** (EU) | Server aplikacije | Podatke u prolazu kroz zahteve |
 | **Cloudflare R2** | Noćne rezervne kopije | Samo **šifrovanu** arhivu (AES-256) — sadržaj im nije čitljiv |
 | **Sentry** (EU) | Prijava grešaka | **Ne vidi finansijske podatke** — iznosi, opisi, imena, email adrese, lozinke i tokeni se uklanjaju pre slanja. Šalje se samo tekst greške i mesto u kodu |
+| **Gmail** (Google) | Slanje mejlova o nalogu | Vašu email adresu, ime i tekst mejla: kod, naziv uređaja, ime člana ili domaćinstva. Nikad lozinku ni troškove |
+| **Have I Been Pwned** | Provera da li je nova lozinka procurela | Samo prvih 5 znakova otiska (heša) lozinke — ne samu lozinku, niti čija je |
 | **Expo / Firebase** | Isporuka obaveštenja | Token uređaja i tekst obaveštenja (npr. „Novi trošak: 1.200 RSD") |
 
 Obaveštenja koja stižu na zaključan ekran mogu sadržati iznos i naziv
@@ -129,6 +132,7 @@ Zahtev pošaljite na **vladimir.business0@gmail.com**. Odgovaramo u roku od
 ## 7. Bezbednost
 
 - Lozinke se čuvaju kao **bcrypt heš**, nikada u čitljivom obliku
+- Nova lozinka mora imati najmanje **12 znakova** i ne sme biti među procurelim
 - Sva komunikacija ide preko **HTTPS-a**
 - Rezervne kopije su **šifrovane AES-256** pre napuštanja servera
 - Prijava je zaštićena od napada pogađanjem lozinke (ograničen broj pokušaja)

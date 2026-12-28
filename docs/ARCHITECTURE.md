@@ -126,11 +126,24 @@ addresses and new passwords in `utils/credentials.js`; push tokens in
 `Object.create(null)`, never `{}`. As a second layer the server runs with
 `--disable-proto=delete`, set on Render as the variable `NODE_OPTIONS`.
 
-**A password reset code is counted before it is compared**
-(`utils/passwordReset.js`), in one conditional write per step, so the limits
-hold when requests arrive together: one mail a minute, five tries per code,
-five codes and ten wrong tries per account in 24 hours, and a code sets a
-password once.
+**A mailed code is counted before it is compared** (`utils/mailedCodes.js`), in
+one conditional write per step, so the limits hold when requests arrive
+together: one mail a minute, five tries per code, five codes and ten wrong
+tries per address in 24 hours; a code lasts 15 minutes and works once. Signing
+up (`/register/start`, then `/register/finish`) and a forgotten password use
+the same rules. They are kept per address, unreadable, whether or not it has an
+account, and the answer is the same in both cases: only the mail says which.
+
+**A new password is checked against leaked ones** (`utils/leaked.js`) at Have I
+Been Pwned, which gets the first five characters of its SHA-1 hash and never
+the password. No answer within 1.5 seconds skips the check. How passwords are
+kept and compared is in `utils/passwords.js` alone.
+
+**Mails about an account** (`utils/mails.js`, sent by `utils/mailer.js`) go out
+after the answer, so a slow mail server holds nobody up. Their language is the
+one chosen in the app, which it tells the server with `PUT /auth/lang`: the
+screens before signing in do not know that choice. Gmail lets about 500 a day
+through, which has to change before the Play Store.
 
 **A phone gets notifications for one account.** Its push token is kept with the
 device's session. Registering it takes it off every other account and device,

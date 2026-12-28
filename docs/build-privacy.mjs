@@ -51,6 +51,13 @@ for (const raw of lines) {
   }
 
   if (!line.trim()) { flush(); continue; }
+  // A quote is a note to whoever maintains the document, not part of the policy.
+  if (/^>/.test(line)) { flush(); continue; }
+  // The rest of a list item that did not fit on its line.
+  if (/^ {2}\S/.test(line) && !paragraph.length && /^<li>/.test(out[out.length - 1] || '')) {
+    out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, ` ${inline(line.trim())}</li>`);
+    continue;
+  }
   if (/^# /.test(line)) { flush(); out.push(`<h1>${inline(line.slice(2))}</h1>`); continue; }
   if (/^## /.test(line)) { flush(); out.push(`<h2>${inline(line.slice(3))}</h2>`); continue; }
   if (/^### /.test(line)) { flush(); out.push(`<h3>${inline(line.slice(4))}</h3>`); continue; }
