@@ -64,7 +64,7 @@ aplikacija.
 - **Šifruje se u prenosu?** Da — sve preko HTTPS-a.
 - **Može li korisnik da zatraži brisanje?** Da, na
   `vladimir.business0@gmail.com`, uz odgovor u roku od 30 dana.
-- **Lozinke** se čuvaju kao bcrypt heš i nikada u čitljivom obliku.
+- **Lozinke** se čuvaju kao heš (Argon2id) i nikada u čitljivom obliku.
 
 ---
 

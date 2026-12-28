@@ -136,8 +136,14 @@ account, and the answer is the same in both cases: only the mail says which.
 
 **A new password is checked against leaked ones** (`utils/leaked.js`) at Have I
 Been Pwned, which gets the first five characters of its SHA-1 hash and never
-the password. No answer within 1.5 seconds skips the check. How passwords are
-kept and compared is in `utils/passwords.js` alone.
+the password. No answer within 1.5 seconds skips the check. The twelve
+characters and this check hold for every version of the app; passwords from
+before them stay valid.
+
+**Passwords are kept with Argon2id** (`utils/passwords.js`), built into Node.
+The ones from before 28 December 2026 are bcrypt: still read, and moved when
+their owner next signs in with the password. A server older than commit
+`caa3e68` cannot read the new ones, so never roll back past it.
 
 **Mails about an account** (`utils/mails.js`, sent by `utils/mailer.js`) go out
 after the answer, so a slow mail server holds nobody up. Their language is the

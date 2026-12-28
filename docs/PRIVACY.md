@@ -35,7 +35,7 @@ tehničku količinu potrebnu da aplikacija radi.
 |---|---|
 | Ime | Prikazuje se partneru uz svaki vaš unos |
 | Email adresa | Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, nov član domaćinstva |
-| Lozinka | Čuva se **isključivo kao bcrypt heš** — originalna lozinka se nigde ne zapisuje i ne može se povratiti |
+| Lozinka | Čuva se **isključivo kao heš** (Argon2id) — originalna lozinka se nigde ne zapisuje i ne može se povratiti. Lozinka postavljena pre 28. decembra 2026. ostaje bcrypt heš dok se njome ponovo ne prijavite |
 
 ### Podaci koje unosite
 Troškovi (iznos, valuta, kategorija, opis, datum), prihodi, štednja,
@@ -131,7 +131,7 @@ Zahtev pošaljite na **vladimir.business0@gmail.com**. Odgovaramo u roku od
 
 ## 7. Bezbednost
 
-- Lozinke se čuvaju kao **bcrypt heš**, nikada u čitljivom obliku
+- Lozinke se čuvaju kao **heš** (Argon2id), nikada u čitljivom obliku
 - Nova lozinka mora imati najmanje **12 znakova** i ne sme biti među procurelim
 - Sva komunikacija ide preko **HTTPS-a**
 - Rezervne kopije su **šifrovane AES-256** pre napuštanja servera
