@@ -72,6 +72,9 @@ copy  env\mobile.env.local  D:\Projects\duo-tracker\mobile\.env.local
 the mails about accounts `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`,
 `MAIL_FROM` (Gmail with an app password; without them nobody can sign up or reset a
 password, and the rest works).
+`TWO_STEP_KEY` seals the secrets of the second step at sign-in. Without it that
+step is not offered and the rest works. Take it from the backup, never make a new
+one for production: everybody who has the second step on would lose it.
 Render has one more, `NODE_OPTIONS=--disable-proto=delete`; it is not a secret
 and is not needed locally.
 `mobile/.env.local` holds `SENTRY_AUTH_TOKEN`, which is only used when

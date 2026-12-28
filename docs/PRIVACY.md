@@ -34,8 +34,9 @@ tehničku količinu potrebnu da aplikacija radi.
 | Podatak | Zašto |
 |---|---|
 | Ime | Prikazuje se partneru uz svaki vaš unos |
-| Email adresa | Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, nov član domaćinstva |
+| Email adresa | Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, prijava u dva koraka, nov član domaćinstva |
 | Lozinka | Čuva se **isključivo kao heš** (Argon2id) — originalna lozinka se nigde ne zapisuje i ne može se povratiti. Lozinka postavljena pre 28. decembra 2026. ostaje bcrypt heš dok se njome ponovo ne prijavite |
+| Prijava u dva koraka, samo ako je uključite | Tajni ključ koji delite sa svojom aplikacijom za kodove čuva se **šifrovan** (AES-256), a rezervni kodovi samo kao otisak (heš). Briše se kada je isključite |
 
 ### Podaci koje unosite
 Troškovi (iznos, valuta, kategorija, opis, datum), prihodi, štednja,
@@ -135,6 +136,7 @@ Zahtev pošaljite na **vladimir.business0@gmail.com**. Odgovaramo u roku od
 - Nova lozinka mora imati najmanje **12 znakova** i ne sme biti među procurelim
 - Sva komunikacija ide preko **HTTPS-a**
 - Rezervne kopije su **šifrovane AES-256** pre napuštanja servera
+- Možete uključiti **prijavu u dva koraka**: uz lozinku se traži i kod sa vašeg telefona
 - Prijava je zaštićena od napada pogađanjem lozinke (ograničen broj pokušaja)
 - Podaci jednog domaćinstva su tehnički nedostupni drugom
 

@@ -171,6 +171,21 @@ and does nothing. That is what the app inside the 1.3.0 installer gets until it
 has loaded its first update, so on a fresh install the app has to be opened a
 second time before signing in. It ends with the next installer.
 
+**A second step at sign-in** (`models/TwoStep.js`, `utils/twoStep.js`) is there
+for whoever turns it on; an account without a row has none. After the password,
+or a mailed code for a forgotten one, the server gives no session but a ticket,
+and the session comes with six digits from an app for codes or one of ten backup
+codes. Digits and codes are each good once, and wrong ones make the next try
+wait, as with a password. The secret shared with the app for codes has to be
+read back, so it is not hashed but sealed (`utils/secretBox.js`, AES-256-GCM)
+with `TWO_STEP_KEY`, which is only on the server: a copy of the database is not
+enough. Without the key the second step is not offered. **If the key changes,
+nobody's codes are good any more.**
+
+The app says it can ask for a code with `steps: 2`; one that does not, on an
+account that has the second step on, gets `UPDATE_APP`. The QR code is drawn in
+the app (`utils/qr.js`), so the secret goes to no service.
+
 **Who may act where is remembered for a minute** (`utils/authCache.js`). The
 user and membership lookups in `middleware/auth.js` used to run on every
 request; the answers are now kept in the server's memory, and any write to a

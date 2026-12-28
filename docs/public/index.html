@@ -48,8 +48,9 @@
 <h3>Podaci naloga</h3>
 <table><thead><tr><th>Podatak</th><th>Zašto</th></tr></thead><tbody>
 <tr><td>Ime</td><td>Prikazuje se partneru uz svaki vaš unos</td></tr>
-<tr><td>Email adresa</td><td>Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, nov član domaćinstva</td></tr>
+<tr><td>Email adresa</td><td>Prijava na nalog, kod za registraciju ili novu lozinku, i upozorenja: nova prijava, promenjena lozinka, prijava u dva koraka, nov član domaćinstva</td></tr>
 <tr><td>Lozinka</td><td>Čuva se <strong>isključivo kao heš</strong> (Argon2id) — originalna lozinka se nigde ne zapisuje i ne može se povratiti. Lozinka postavljena pre 28. decembra 2026. ostaje bcrypt heš dok se njome ponovo ne prijavite</td></tr>
+<tr><td>Prijava u dva koraka, samo ako je uključite</td><td>Tajni ključ koji delite sa svojom aplikacijom za kodove čuva se <strong>šifrovan</strong> (AES-256), a rezervni kodovi samo kao otisak (heš). Briše se kada je isključite</td></tr>
 </tbody></table>
 <h3>Podaci koje unosite</h3>
 <p>Troškovi (iznos, valuta, kategorija, opis, datum), prihodi, štednja, aktivnosti i planovi u kalendaru, podsetnici, liste želja i obaveza.</p>
@@ -111,6 +112,7 @@
 <li>Nova lozinka mora imati najmanje <strong>12 znakova</strong> i ne sme biti među procurelim</li>
 <li>Sva komunikacija ide preko <strong>HTTPS-a</strong></li>
 <li>Rezervne kopije su <strong>šifrovane AES-256</strong> pre napuštanja servera</li>
+<li>Možete uključiti <strong>prijavu u dva koraka</strong>: uz lozinku se traži i kod sa vašeg telefona</li>
 <li>Prijava je zaštićena od napada pogađanjem lozinke (ograničen broj pokušaja)</li>
 <li>Podaci jednog domaćinstva su tehnički nedostupni drugom</li>
 </ul>

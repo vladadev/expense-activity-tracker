@@ -576,6 +576,25 @@ have meant drawing it twice.
 
 ## Next, in this order
 
+- [x] **A second step at sign-in** (28 December 2026). Drawn on the canvas in
+      the row "Prijava u dva koraka", live with update `01a2bb22`; he confirmed
+      it works, with Google Authenticator. The rules he approved:
+      - off until somebody turns it on, for their own account only, in Settings
+        under "Prijavljeni uređaji". It takes the password, then the first six
+        digits from an app for codes;
+      - the digits are asked for at a new sign-in and after a forgotten
+        password. A phone that is signed in stays signed in;
+      - ten backup codes, each good once. They can be saved as
+        `pond-keep-rezervni-kodovi.txt` (his idea), under any name, or sent to
+        oneself, because a file on the phone is lost together with the phone;
+      - with neither phone nor codes it can be turned off with a code by mail,
+        after three days in which every signed-in phone and the mailbox say so
+        and one tap keeps it on;
+      - new codes, and turning it off, take the password and a code.
+      On the page that connects the app for codes, the button that opens it
+      comes first, because a phone cannot scan its own screen. "Prikaži QR kod"
+      is for codes kept on another phone and waits to be asked for; it is seen
+      only while turning on, not once it is on.
 - [x] **An account and its password** (28 December 2026). Drawn on the canvas
       in the row "Nalog i lozinka", live on both phones with update
       `01a2ba62`; he confirmed it works there, and that the mail arrives from
@@ -595,8 +614,7 @@ have meant drawing it twice.
         out.
       The mails are in the language chosen in Settings. Differs from the
       drawing: in Settings an error keeps the box all the app's forms have.
-      Left for later: signing in with a second step, which gets its own plan,
-      and passkeys, which need a new installer.
+      Left for later: passkeys, which need a new installer.
 - [x] **Signed-in devices** (27 December 2026). Drawn on the canvas in the row
       "Prijavljeni uređaji", live on both phones with update `01a2b4ed`; he
       confirmed it works there. The rules he approved:

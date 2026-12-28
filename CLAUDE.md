@@ -15,7 +15,7 @@ Talk to him in Serbian (Latin script). Code, commits and docs are in English.
 An expense and activity tracker that started as a private app for one
 household of two and is being taken to the Google Play Store, possibly paid.
 
-- `mobile/` — Expo SDK 54, React Native 0.81. Tests: `npx jest` (820 passing
+- `mobile/` — Expo SDK 54, React Native 0.81. Tests: `npx jest` (876 passing
   as of December 2026), lint: `npx eslint src`.
 - `backend/` — Express + Mongoose on MongoDB Atlas. `npm run dev` runs it
   locally against the dev database; `npm test` uses node:test and refuses any
@@ -89,8 +89,9 @@ https://claude.ai/artifact/FZPPbbmEo6aRk3ub8v7CgQ
 
 ## Secrets — never in git
 
-`backend/.env` (`MONGODB_URI`, `JWT_SECRET`, `PORT`, `SENTRY_DSN`, and `SMTP_*` +
-`MAIL_FROM` for the mails about accounts) and
+`backend/.env` (`MONGODB_URI`, `JWT_SECRET`, `PORT`, `SENTRY_DSN`, `SMTP_*` +
+`MAIL_FROM` for the mails about accounts, and `TWO_STEP_KEY` for the second step
+at sign-in; losing or changing that one makes everybody's codes useless) and
 `mobile/.env.local` (`SENTRY_AUTH_TOKEN`) are copied by hand onto each machine
 from his backup. The Android signing key lives on the EAS servers. If one of
 these is missing on the current machine, say so rather than working around it.
