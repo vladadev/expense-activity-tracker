@@ -46,7 +46,9 @@ const BAD_CODE = {
 
 const NO_MAIL = { error: 'Email is not set up on the server yet' };
 
-// The language the app is in, for the mails. Null when it did not say.
+// The language a screen was in, for the mails. Null when it did not say. For
+// somebody without an account, or who has not chosen one: the screens before
+// signing in do not know what the account is set to.
 const langOf = ({ lang }) => (lang === 'en' || lang === 'sr' ? lang : null);
 
 // Mails a code, unless the address has had its share. `send` gets the code and
@@ -103,10 +105,14 @@ async function makeAccount({ name, email, password }, more = {}) {
   return user;
 }
 
+// An account as its own app sees it: `id`, not `_id`, and the same however it
+// was asked for.
+const shownToSelf = ({ _id, name, email, household, lang }) => ({ id: _id, name, email, household, lang: lang || null });
+
 // The answer to every way of signing in.
 const signedIn = async (user, device) => ({
   ...(await startSession(user, device)),
-  user: { id: user._id, name: user.name, email: user.email, household: user.household },
+  user: shownToSelf(user),
 });
 
 // POST /api/auth/register — in one step, for the app that has no screen for the
@@ -185,11 +191,6 @@ router.post('/login', knowsSessions, async (req, res) => {
     // Only over the one just compared: it may be changing at this very moment.
     await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, { passwordHash: await passwords.hash(password) });
   }
-  const lang = langOf(req.body);
-  if (lang && lang !== user.lang) {
-    user.lang = lang;
-    await User.updateOne({ _id: user._id }, { lang });
-  }
   // Every one, not only those on a device not seen before: a device is known by
   // a name anybody can send.
   tell(user, 'signIn', { device: cleanName(req.body.device) });
@@ -219,7 +220,7 @@ router.post('/forgot-password', async (req, res) => {
   res.json({ ok: true });
   const lang = langOf(req.body);
   inBackground('Mailing a reset code', () =>
-    mailCode('reset', email, (code, user) => user && mail('reset', { to: email, lang: lang || user.lang, name: user.name, code }))
+    mailCode('reset', email, (code, user) => user && mail('reset', { to: email, lang: user.lang || lang, name: user.name, code }))
   );
 });
 
@@ -244,7 +245,6 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
         passwordHash: await passwords.hash(password),
         // The code came back from the mailbox, which confirms the address too.
         emailConfirmedAt: new Date(),
-        ...(langOf(req.body) && { lang: langOf(req.body) }),
       },
       $inc: { tokenVersion: 1 },
     },
@@ -369,12 +369,18 @@ router.post('/logout', requireAuth, async (req, res) => {
 });
 
 router.get('/me', requireAuth, async (req, res) => {
-  const user = await User.findById(req.userId).select('name email household');
+  const user = await User.findById(req.userId).select('name email household lang');
   if (!user) return res.status(404).json({ error: 'User not found' });
-  // Shaped the same as /login's response (id, not _id) so the client can
-  // rely on user.id consistently whether it just logged in or restored
-  // an existing session on app restart.
-  res.json({ user: { id: user._id, name: user.name, email: user.email, household: user.household } });
+  res.json({ user: shownToSelf(user) });
+});
+
+// PUT /api/auth/lang { lang } — the language chosen in the app, which is the
+// one this account's mails are written in.
+router.put('/lang', requireAuth, async (req, res) => {
+  const lang = langOf(req.body);
+  if (!lang) return res.status(400).json({ error: 'Unknown language' });
+  await User.updateOne({ _id: req.userId }, { lang });
+  res.json({ ok: true });
 });
 
 // Members of the caller's household — used to pick "whose personal savings"

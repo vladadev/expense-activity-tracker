@@ -37,12 +37,17 @@ describe('a sign-in', () => {
     assert.deepEqual(subjects(email), []);
   });
 
-  test('the language of the app is remembered for the mails', async () => {
-    const { email } = await createUser('English');
-    await signIn(email, { lang: 'en' });
-    await signIn(email, { lang: { $ne: null } });
-    assert.deepEqual(subjects(email), ['New sign-in to your account', 'New sign-in to your account']);
-    assert.equal((await User.findOne({ email })).lang, 'en');
+  test('is told in the language chosen in the app, whatever the screen before it was in', async () => {
+    const { email, token } = await createUser('English');
+    const choose = (lang) => api('/api/auth/lang', { method: 'PUT', body: { lang } }, token);
+    assert.equal((await choose('en')).status, 200);
+    for (const lang of ['xx', null, { $ne: null }]) assert.equal((await choose(lang)).status, 400);
+    assert.equal((await api('/api/auth/me', {}, token)).body.user.lang, 'en');
+
+    const res = await signIn(email, { lang: 'sr' });
+    assert.equal(res.body.user.lang, 'en');
+    await post('forgot-password', { email, lang: 'sr' });
+    assert.deepEqual(subjects(email), ['New sign-in to your account', 'Your code for a new password']);
   });
 
   test('does not wait for the mail, nor fail with it', async () => {
@@ -77,9 +82,9 @@ describe('a new password', () => {
     const { email } = await createUser('Resetter');
     await post('forgot-password', { email });
     const code = mailsTo(email)[0].text.match(/\b(\d{6})\b/)[1];
-    const res = await post('reset-password', { format: 2, email, code, password: 'a-brand-new-pass', lang: 'en' });
+    const res = await post('reset-password', { format: 2, email, code, password: 'a-brand-new-pass' });
     assert.equal(res.status, 200);
-    assert.deepEqual(subjects(email), ['Kod za novu lozinku', 'Your password was changed']);
+    assert.deepEqual(subjects(email), ['Kod za novu lozinku', 'Lozinka je promenjena']);
   });
 });
 

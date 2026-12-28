@@ -15,7 +15,7 @@ const userSchema = new mongoose.Schema(
     // When a code mailed to the address came back. Null for the accounts from
     // before that was asked.
     emailConfirmedAt: { type: Date, default: null },
-    // The language of the app at the last sign-in, for the mails.
+    // The language chosen in the app, for the mails. Null until it says.
     lang: { type: String, enum: ['sr', 'en', null], default: null },
     // Raised by every new password; tokens carrying an older one are refused.
     tokenVersion: { type: Number, default: 0 },
