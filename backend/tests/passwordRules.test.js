@@ -13,10 +13,8 @@ before(startTestServer);
 after(stopTestServer);
 
 const { ask } = leaked.service;
-const kind = passwords.kept.as;
 afterEach(() => {
   leaked.service.ask = ask;
-  passwords.kept.as = kind;
 });
 
 const hashOf = (password) => crypto.createHash('sha1').update(password).digest('hex').toUpperCase();
@@ -36,6 +34,12 @@ const change = (user, newPassword, more = {}) =>
   post('change-password', { currentPassword: 'password123', newPassword, ...more }, user.token);
 const signIn = (email, password) => post('login', { format: 2, email, password });
 const keptFor = async (email) => (await User.findOne({ email }).lean()).passwordHash;
+// An account whose password is still kept the way it was before Argon2id.
+async function fromBefore(name) {
+  const user = await createUser(name);
+  await User.updateOne({ email: user.email }, { passwordHash: await bcrypt.hash('password123', 4) });
+  return user;
+}
 
 describe('a new password', () => {
   test('is twelve characters at least, of any kind', async () => {
@@ -122,52 +126,65 @@ describe('a new password', () => {
 });
 
 describe('how it is kept', () => {
+  const ARGON2ID = /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/;
+
   test('both ways are read, and nothing else is', async () => {
-    const long = `${'š'.repeat(60)}A`;
-    for (const as of ['bcrypt', 'argon2id']) {
-      passwords.kept.as = as;
-      const kept = await passwords.hash('one of mine');
-      assert.notEqual(kept, await passwords.hash('one of mine'), 'salted');
-      assert.equal(await passwords.matches('one of mine', kept), true, as);
-      assert.equal(await passwords.matches('One of mine', kept), false, as);
-      assert.equal(await passwords.matches('one of mine', kept.slice(0, -4)), false, as);
+    for (const kept of [await bcrypt.hash('one of mine', 4), await passwords.hash('one of mine')]) {
+      assert.equal(await passwords.matches('one of mine', kept), true, kept);
+      assert.equal(await passwords.matches('One of mine', kept), false, kept);
+      assert.equal(await passwords.matches('one of mine', kept.slice(0, -4)), false, kept);
     }
-    // bcrypt looks at the first 72 bytes only.
-    assert.equal(await passwords.matches(`${long.slice(0, -1)}B`, await passwords.hash(long)), false);
     for (const nothing of [null, undefined, '', '$argon2id$', '$argon2id$v=19$m=19456,t=2,p=1$$', 'plain']) {
       assert.equal(await passwords.matches('one of mine', nothing), false, String(nothing));
       assert.equal(await passwords.matches('', nothing), false, String(nothing));
     }
   });
 
-  test('the new way says what it was made with', async () => {
-    passwords.kept.as = 'argon2id';
-    assert.match(await passwords.hash('one of mine'), /^\$argon2id\$v=19\$m=19456,t=2,p=1\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$/);
+  test('a long one counts to its end', async () => {
+    // bcrypt looks at the first 72 bytes only.
+    const long = `${'š'.repeat(60)}A`;
+    assert.equal(await passwords.matches(`${long.slice(0, -1)}B`, await passwords.hash(long)), false);
   });
 
-  // Until the server that reads both has been live for a while, so that one
-  // step back does not lock anybody out.
-  test('for now the old way is still the one written', () => {
-    assert.equal(kind, 'bcrypt');
+  test('a new one with Argon2id, saying what it was made with, wherever it is set', async () => {
+    const user = await createUser('NewWay');
+    const signedUp = await keptFor(user.email);
+    assert.match(signedUp, ARGON2ID);
+    assert.notEqual(signedUp, await passwords.hash('password123'), 'salted');
+
+    assert.equal((await change(user, 'changed in Settings')).status, 200);
+    const changed = await keptFor(user.email);
+    assert.match(changed, ARGON2ID);
+    assert.notEqual(changed, signedUp);
+
+    await post('forgot-password', { email: user.email });
+    const code = outbox.filter((m) => m.to === user.email).at(-1).text.match(/\b(\d{6})\b/)[1];
+    assert.equal((await post('reset-password', { format: 2, email: user.email, code, password: 'set with a code' })).status, 200);
+    assert.match(await keptFor(user.email), ARGON2ID);
+    assert.equal((await signIn(user.email, 'set with a code')).status, 200);
   });
 
-  test('signing in moves it to the way now in use, and signs nobody out', async () => {
-    const user = await createUser('Moves');
-    assert.match(await keptFor(user.email), /^\$2/);
-    passwords.kept.as = 'argon2id';
+  test('signing in moves one from before, and signs nobody out', async () => {
+    const user = await fromBefore('Moves');
     assert.equal((await signIn(user.email, 'wrong-one')).status, 401);
     assert.match(await keptFor(user.email), /^\$2/, 'not by a wrong one');
     assert.equal((await signIn(user.email, 'password123')).status, 200);
     const moved = await keptFor(user.email);
-    assert.match(moved, /^\$argon2id\$/);
+    assert.match(moved, ARGON2ID);
     assert.equal((await signIn(user.email, 'password123')).status, 200);
     assert.equal(await keptFor(user.email), moved, 'once');
     assert.equal((await api('/api/auth/me', {}, user.token)).status, 200, 'the other phone stays signed in');
   });
 
+  test('one from before is changed by whoever knows it, without signing in again', async () => {
+    const user = await fromBefore('Changes');
+    assert.equal((await post('change-password', { currentPassword: 'wrong-one', newPassword: 'the newer password' }, user.token)).status, 401);
+    assert.equal((await change(user, 'the newer password')).status, 200);
+    assert.match(await keptFor(user.email), ARGON2ID);
+  });
+
   test('a password changed at that very moment is not put back', async () => {
-    const user = await createUser('AtOnce');
-    passwords.kept.as = 'argon2id';
+    const user = await fromBefore('AtOnce');
     const newer = await bcrypt.hash('the newer password', 4);
     const real = passwords.hash;
     passwords.hash = async (password) => {
