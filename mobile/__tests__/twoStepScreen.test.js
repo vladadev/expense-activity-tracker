@@ -1,8 +1,10 @@
 import { act, create } from 'react-test-renderer';
-import { Alert, Linking, Share, Text, TextInput } from 'react-native';
+import { Alert, Linking, Share, StyleSheet, Text, TextInput } from 'react-native';
+import { Path } from 'react-native-svg';
 import TwoStepScreen from '../src/screens/TwoStepScreen';
 import client from '../src/api/client';
 import { saveTextFile } from '../src/utils/saveTextFile';
+import { qrPath } from '../src/utils/qr';
 
 // Turning the second step on and off on the real screen; the server and the
 // phone's own windows are made up.
@@ -142,6 +144,23 @@ describe('turning it on', () => {
     expect(words()).toContain('Na ovom telefonu nema aplikacije za kodove.');
     await press('Preuzmi Google Authenticator');
     expect(Linking.openURL).toHaveBeenLastCalledWith('https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2');
+  });
+
+  test.each([false, true])('a QR code is there for another phone, but only when asked for; dark %s', async (dark) => {
+    mockDark = dark;
+    const drawn = () => tree.root.findAll((n) => n.props.accessibilityLabel === 'QR kod');
+    await toConnect();
+    expect(words()).toContain('Kodovi su na drugom telefonu?');
+    expect(drawn()).toEqual([]);
+    await press('Prikaži QR kod');
+    expect(drawn()[0].findAllByType(Path)[0].props.d).toBe(qrPath('otpauth://totp/x').path);
+    // White under it in the night theme too, or a camera cannot read it.
+    expect(StyleSheet.flatten(drawn()[0].props.style).backgroundColor).toBe('#FFFFFF');
+    expect(words()).toContain('U aplikaciji za kodove na drugom telefonu izaberi skeniranje i uperi ga ovde.');
+    expect(words()).toContain('JBSW Y3DP EHPK 3PXP KRSX G5BA MFRG GZDF');
+    await press('Sakrij QR kod');
+    expect(drawn()).toEqual([]);
+    mockDark = false;
   });
 
   test('the first code turns it on, once, and the ten codes are there', async () => {

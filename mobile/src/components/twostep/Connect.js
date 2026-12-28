@@ -12,6 +12,7 @@ import FieldLine from '../FieldLine';
 import FormError from '../FormError';
 import { tint } from '../money/parts';
 import { page } from './page';
+import ScanCode from './ScanCode';
 import { whyNot } from './refused';
 import { font, HIT } from '../../theme/scale';
 
@@ -47,9 +48,8 @@ function Step({ number, title, children }) {
 }
 
 // The key goes into the app for codes, and the first code it shows turns the
-// second step on. A QR code would be no use: it is on the phone it would have
-// to be scanned with. `onUnsure` looks whether it is on after all, and says
-// true when it is: an answer can be lost after the server has turned it on.
+// second step on. `onUnsure` looks whether it is on after all, and says true
+// when it is: an answer can be lost after the server has turned it on.
 export default function Connect({ setup, onCodes, onUnsure }) {
   const { theme } = useTheme();
   const { t } = useSettings();
@@ -101,6 +101,7 @@ export default function Connect({ setup, onCodes, onUnsure }) {
             <TextLink onPress={() => Linking.openURL(STORE).catch(() => {})}>{t('twoStep.getApp')}</TextLink>
           </View>
         ) : null}
+        <ScanCode link={setup.link} />
         <View style={[styles.key, { backgroundColor: theme.surface, borderWidth: theme.isDark ? 1 : 0, borderColor: theme.border }]}>
           <View style={styles.body}>
             <Text style={[styles.keyHint, grey]}>{t('twoStep.keyHint')}</Text>
