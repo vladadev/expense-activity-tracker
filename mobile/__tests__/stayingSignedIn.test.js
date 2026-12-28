@@ -82,9 +82,9 @@ test('signing in asks for a session of this phone’s own', async () => {
 
 test('so do a new account and a new password by code', async () => {
   await start();
-  answers['/auth/register'] = ok({ ...pair, user: ANA });
+  answers['/auth/register/finish'] = ok({ ...pair, user: ANA });
   answers['/auth/reset-password'] = ok({ ...pair, user: ANA });
-  await act(async () => { await auth.register('Ana', 'ana@primer.rs', 'password'); });
+  await act(async () => { await auth.finishSignUp({ name: 'Ana', email: 'ana@primer.rs', password: 'password', code: '123456' }); });
   expect(sent.at(-1).body).toMatchObject({ format: 2, device: 'Galaxy A54' });
   await act(async () => { await auth.resetPassword('ana@primer.rs', '123456', 'password'); });
   expect(sent.at(-1).body).toMatchObject({ format: 2, device: 'Galaxy A54' });
@@ -132,6 +132,15 @@ test('ended while the app is open, and forgotten once signed in again', async ()
   answers['/auth/login'] = ok({ ...pair, user: ANA });
   await act(async () => { await auth.login('ana@primer.rs', 'password'); });
   expect(auth.ended).toBeNull();
+});
+
+test('a changed password says which rules this app knows', async () => {
+  await since();
+  await start();
+  answers['/auth/change-password'] = ok({ ok: true, token: 'T9' });
+  await act(async () => { await auth.changePassword('old one', 'a new password'); });
+  expect(sent.at(-1).body).toEqual({ currentPassword: 'old one', newPassword: 'a new password', rules: 2 });
+  expect(await kept()).toEqual(['T9', 'R1']);
 });
 
 test('signing out the others keeps this one, with its new token', async () => {

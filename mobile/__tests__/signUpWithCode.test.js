@@ -30,7 +30,7 @@ async function signUp() {
   let tree;
   let result;
   await act(async () => { tree = create(<AuthProvider><Probe /></AuthProvider>); });
-  await act(async () => { result = await auth.register('Ana', 'ana@primer.rs', 'password', 'K7QX4MTR8N'); });
+  await act(async () => { result = await auth.finishSignUp({ name: 'Ana', email: 'ana@primer.rs', password: 'a new password', code: '482931', inviteCode: 'K7QX4MTR8N' }); });
   act(() => tree.unmount());
   return result;
 }

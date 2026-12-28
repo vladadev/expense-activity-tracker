@@ -31,14 +31,10 @@ export function cleanResetCode(value) {
     .slice(0, 6);
 }
 
-// The server answers a refused reset with { code: 'wrong', triesLeft } or
-// { code: 'expired' }. No body at all means no answer reached the phone.
-export function resetFailure(body) {
-  if (!body) return { kind: 'network', triesLeft: null };
-  if (body.code === 'wrong') return { kind: 'wrong', triesLeft: body.triesLeft ?? null };
-  if (body.code === 'expired') return { kind: 'expired', triesLeft: 0 };
-  return { kind: 'other', triesLeft: null };
-}
+// Wrong, too old, used or guessed at too often: the server does not say which,
+// since that would tell who has an account. The other two are what it said
+// before it stopped, should it ever be put back to that.
+export const isBadCode = (err) => ['BAD_CODE', 'wrong', 'expired'].includes(err?.response?.data?.code);
 
 // What the app opens with after signing up with a code: [kind, text], or null
 // when there is nothing to say.

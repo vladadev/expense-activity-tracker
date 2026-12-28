@@ -6,19 +6,24 @@ import client from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
+import FieldLine from '../components/FieldLine';
 import FormError from '../components/FormError';
+import PasswordLine from '../components/PasswordLine';
+import ResendLink, { CODE_GAP_MS } from '../components/ResendLink';
 import DecideButton from '../components/buttons/DecideButton';
 import { PondPad } from '../components/EmptyState';
 import { tint } from '../components/money/parts';
 import { font, type, HIT } from '../theme/scale';
-import { isEmail, cleanInviteCode, groupInviteCode, INVITE_LENGTH, cleanResetCode, resetFailure, signInFailure, signUpNotice } from '../utils/authForm';
+import { isEmail, cleanInviteCode, groupInviteCode, INVITE_LENGTH, cleanResetCode, isBadCode, signInFailure, signUpNotice } from '../utils/authForm';
+import { passwordProblem, passwordRefused } from '../utils/passwordRule';
 import { leaveNotice } from '../utils/pendingNotice';
 import { refusedText } from '../utils/refused';
 
 // The front door of the design build (docs/REDESIGN.md, "The login screen",
 // direction C): first what the app is for, then the form as a sheet over it.
 // Sign-in, sign-up (with a partner's invite code) and a forgotten password
-// are three faces of one sheet, so the welcome stays put behind them.
+// are three faces of one sheet, so the welcome stays put behind them. The last
+// two each have a second step, for the code that was mailed.
 
 const PROMISES = [
   { icon: 'wallet-outline', title: 'welcome.p1', sub: 'welcome.p1sub' },
@@ -26,7 +31,7 @@ const PROMISES = [
   { icon: 'list-outline', title: 'welcome.p3', sub: 'welcome.p3sub' },
 ];
 
-function Field({ icon, label, error, secure, inputRef, styles, theme, right, ...input }) {
+function Field({ icon, label, error, below, secure, inputRef, styles, theme, right, ...input }) {
   const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   return (
@@ -60,8 +65,22 @@ function Field({ icon, label, error, secure, inputRef, styles, theme, right, ...
           </Pressable>
         )}
       </View>
-      <FormError message={error} />
+      {error ? <FieldLine text={error} tone="danger" /> : below}
     </View>
+  );
+}
+
+// "We sent a code to …", with the address standing out: a mistyped one is why
+// a code does not come.
+function SentTo({ email, styles, theme }) {
+  const { t } = useSettings();
+  const [before, after] = t('auth.codeSentTo', { email: '\n' }).split('\n');
+  return (
+    <Text style={[styles.body, { color: theme.textSecondary }]}>
+      {before}
+      <Text style={{ color: theme.text, fontFamily: font.bodySemiBold }}>{email}</Text>
+      {after}
+    </Text>
   );
 }
 
@@ -74,7 +93,7 @@ function TextLink({ children, onPress, styles, theme, align = 'center' }) {
 }
 
 export default function LoginPondScreen() {
-  const { login, register, resetPassword, ended } = useAuth();
+  const { login, startSignUp, finishSignUp, resetPassword, ended } = useAuth();
   const { t, language } = useSettings();
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -82,7 +101,9 @@ export default function LoginPondScreen() {
 
   // null | 'login' | 'register' | 'forgot'
   const [sheet, setSheet] = useState(null);
-  const [forgotStep, setForgotStep] = useState('email');
+  // Whether a code was mailed, and the sheet is waiting for it.
+  const [awaitingCode, setAwaitingCode] = useState(false);
+  const [codeSentAt, setCodeSentAt] = useState(0);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -105,7 +126,7 @@ export default function LoginPondScreen() {
   function open(next, { withInvite = false } = {}) {
     setErrors({});
     if (next === 'register') setInviteOpen(withInvite || inviteOpen);
-    if (next === 'forgot') setForgotStep('email');
+    setAwaitingCode(false);
     setSheet(next);
   }
 
@@ -115,15 +136,43 @@ export default function LoginPondScreen() {
     setSheet(null);
   }
 
+  // One step at a time, for the arrow and for the phone's own back button.
+  function back() {
+    if (!awaitingCode) return close();
+    if (busy) return;
+    setErrors({});
+    setAwaitingCode(false);
+  }
+  function otherEmail() {
+    back();
+    setTimeout(() => emailRef.current?.focus(), 50);
+  }
+  const goBack = useRef(back);
+  goBack.current = back;
+
+  // Asked again within the minute, the server sends nothing and the code from
+  // before is still good. So the minute runs from the one that was really sent.
+  const sentAt = useRef({});
+  function codeSent(about) {
+    const key = `${about}:${email.trim().toLowerCase()}`;
+    const now = Date.now();
+    if (!(now - sentAt.current[key] < CODE_GAP_MS)) sentAt.current[key] = now;
+    setCodeSentAt(sentAt.current[key]);
+    setErrors({});
+    setCode('');
+    setAwaitingCode(true);
+    setTimeout(() => codeRef.current?.focus(), 200);
+  }
+
   useEffect(() => {
     if (!sheet) {
       rise.setValue(0);
       return undefined;
     }
     Animated.timing(rise, { toValue: 1, duration: 220, useNativeDriver: true }).start();
-    // The phone's back button closes the sheet rather than the app.
+    // The phone's back button is for the sheet rather than the app.
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      close();
+      goBack.current();
       return true;
     });
     return () => sub.remove();
@@ -162,33 +211,75 @@ export default function LoginPondScreen() {
     }
   }
 
+  // The details, which stay on this phone until the code is in as well.
+  const details = () => ({ name: name.trim(), email: email.trim(), password, lang: language });
+
+  // The password is the one thing the server can still turn down that was fine
+  // here: only it knows which ones have leaked.
+  function backToPassword(err) {
+    const against = passwordRefused(err, t);
+    if (!against) return false;
+    setAwaitingCode(false);
+    setErrors({ password: against });
+    setTimeout(() => passwordRef.current?.focus(), 50);
+    return true;
+  }
+
   async function submitRegister() {
     const next = {};
+    const problem = passwordProblem(password);
     if (!name.trim()) next.name = t('auth.nameRequired');
     if (!isEmail(email)) next.email = t('auth.emailRequired');
-    if (password.length < 8) next.password = t('auth.passwordTooShort');
+    if (problem) next.password = t(problem.key, problem.params);
     if (inviteOpen && invite && invite.length < INVITE_LENGTH) next.invite = t('auth.inviteTooShort');
     setErrors(next);
     if (next.invite) return inviteRef.current?.focus();
     if (next.name) return nameRef.current?.focus();
     if (next.email) return emailRef.current?.focus();
     if (next.password) return passwordRef.current?.focus();
+    askForSignUpCode();
+  }
+
+  async function askForSignUpCode() {
     setBusy(true);
     try {
-      const result = await register(
-        name.trim(),
-        email.trim(),
-        password,
-        inviteOpen && invite.length === INVITE_LENGTH ? invite : null
-      );
-      const notice = signUpNotice(result, t);
+      await startSignUp(details());
+      codeSent('sign-up');
+    } catch (err) {
+      if (!backToPassword(err)) setErrors({ form: notSent(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Why no code is on its way, in words.
+  function notSent(err) {
+    if (err.response?.status === 503) return t('auth.mailNotSetUp');
+    return refusedText(err, t) || err.response?.data?.error || t('auth.sendFailed');
+  }
+
+  // Sent by the sixth digit, or by the button when that did not go through.
+  const finishing = useRef(false);
+  async function submitSignUpCode(typed) {
+    if (finishing.current) return;
+    if (typed.length !== 6) {
+      setErrors({ code: t('auth.codeNeeded') });
+      return codeRef.current?.focus();
+    }
+    finishing.current = true;
+    setBusy(true);
+    try {
+      const inviteCode = inviteOpen && invite.length === INVITE_LENGTH ? invite : null;
+      const notice = signUpNotice(await finishSignUp({ ...details(), code: typed, inviteCode }), t);
       if (notice) leaveNotice(...notice);
     } catch (err) {
-      const status = err.response?.status;
-      setErrors({
-        form: status === 409 ? t('auth.emailTaken') : refusedText(err, t) || err.response?.data?.error || t('auth.registerFailed'),
-      });
       setBusy(false);
+      if (isBadCode(err)) setErrors({ code: t('auth.badCode') });
+      else if (!backToPassword(err)) {
+        setErrors({ form: err.response?.status === 409 ? t('auth.emailTaken') : refusedText(err, t) || err.response?.data?.error || t('auth.registerFailed') });
+      }
+    } finally {
+      finishing.current = false;
     }
   }
 
@@ -199,21 +290,10 @@ export default function LoginPondScreen() {
     }
     setBusy(true);
     try {
-      await client.post('/auth/forgot-password', { email: email.trim(), lang: language === 'en' ? 'en' : 'sr' });
-      setErrors({});
-      setCode('');
-      setForgotStep('code');
-      setTimeout(() => codeRef.current?.focus(), 200);
+      await client.post('/auth/forgot-password', { email: email.trim(), lang: language });
+      codeSent('reset');
     } catch (err) {
-      const status = err.response?.status;
-      setErrors({
-        form:
-          status === 503
-            ? t('auth.mailNotSetUp')
-            : status === 429
-              ? refusedText(err, t)
-              : t('auth.sendFailed'),
-      });
+      setErrors({ form: notSent(err) });
     } finally {
       setBusy(false);
     }
@@ -221,8 +301,9 @@ export default function LoginPondScreen() {
 
   async function submitReset() {
     const next = {};
+    const problem = passwordProblem(newPassword);
     if (code.length !== 6) next.code = t('auth.codeNeeded');
-    if (newPassword.length < 8) next.newPassword = t('auth.passwordTooShort');
+    if (problem) next.newPassword = t(problem.key, problem.params);
     setErrors(next);
     if (next.code) return codeRef.current?.focus();
     if (next.newPassword) return newPasswordRef.current?.focus();
@@ -230,22 +311,24 @@ export default function LoginPondScreen() {
     try {
       await resetPassword(email.trim(), code, newPassword);
     } catch (err) {
-      const f = resetFailure(err.response?.data);
-      setErrors({
-        code:
-          f.kind === 'wrong'
-            ? t('auth.codeWrong', { count: f.triesLeft })
-            : f.kind === 'expired'
-              ? t('auth.codeExpired')
-              : undefined,
-        form: f.kind === 'network' ? t('login.failedMessage') : f.kind === 'other' ? refusedText(err, t) || err.response?.data?.error : undefined,
-      });
+      const against = passwordRefused(err, t);
+      if (isBadCode(err)) setErrors({ code: t('auth.badCode') });
+      else if (against) setErrors({ newPassword: against });
+      else setErrors({ form: refusedText(err, t) || err.response?.data?.error || t('login.failedMessage') });
       setBusy(false);
     }
   }
 
-  const title =
-    sheet === 'login' ? t('auth.tabLogin') : sheet === 'register' ? t('auth.tabRegister') : t('auth.forgotTitle');
+  const signingUp = sheet === 'register';
+  // Which of the forms the sheet is showing.
+  const face = !awaitingCode ? sheet : signingUp ? 'confirm' : 'reset';
+  const title = {
+    login: t('auth.tabLogin'),
+    register: t('auth.tabRegister'),
+    confirm: t('auth.confirmTitle'),
+    forgot: t('auth.forgotTitle'),
+    reset: t('auth.forgotTitle'),
+  }[face];
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>
@@ -304,7 +387,7 @@ export default function LoginPondScreen() {
             >
               <View style={styles.sheetHead}>
                 <Pressable
-                  onPress={sheet === 'forgot' && forgotStep === 'code' ? () => setForgotStep('email') : close}
+                  onPress={back}
                   hitSlop={8}
                   style={styles.backBtn}
                   accessibilityRole="button"
@@ -315,7 +398,7 @@ export default function LoginPondScreen() {
                 <Text style={[styles.sheetTitle, { color: theme.text }]}>{title}</Text>
               </View>
 
-              {sheet === 'register' &&
+              {face === 'register' &&
                 (inviteOpen ? (
                   <View style={[styles.invite, { backgroundColor: tint(theme.primary, theme.isDark ? 0.14 : 0.08), borderColor: tint(theme.primary, 0.45) }]}>
                     <Field
@@ -349,7 +432,7 @@ export default function LoginPondScreen() {
                   </Pressable>
                 ))}
 
-              {sheet === 'register' && (
+              {face === 'register' && (
                 <Field
                   icon="person-outline"
                   label={t('auth.name')}
@@ -367,9 +450,9 @@ export default function LoginPondScreen() {
                 />
               )}
 
-              {(sheet !== 'forgot' || forgotStep === 'email') && (
+              {!awaitingCode && (
                 <>
-                  {sheet === 'forgot' && <Text style={[styles.body, { color: theme.textSecondary }]}>{t('auth.forgotBody')}</Text>}
+                  {face === 'forgot' && <Text style={[styles.body, { color: theme.textSecondary }]}>{t('auth.forgotBody')}</Text>}
                   <Field
                     icon="mail-outline"
                     label={t('login.email')}
@@ -388,7 +471,7 @@ export default function LoginPondScreen() {
                 </>
               )}
 
-              {(sheet === 'login' || sheet === 'register') && (
+              {(face === 'login' || face === 'register') && (
                 <Field
                   icon="lock-closed-outline"
                   label={t('login.password')}
@@ -398,7 +481,8 @@ export default function LoginPondScreen() {
                   secure
                   error={errors.password}
                   value={password}
-                  placeholder={sheet === 'register' ? t('auth.passwordHint') : '••••••••'}
+                  below={signingUp ? <PasswordLine password={password} /> : null}
+                  placeholder={signingUp ? undefined : '••••••••'}
                   onChangeText={(v) => { setPassword(v); clear('password'); }}
                   returnKeyType="done"
                   onSubmitEditing={sheet === 'login' ? submitLogin : submitRegister}
@@ -411,9 +495,9 @@ export default function LoginPondScreen() {
                 </TextLink>
               )}
 
-              {sheet === 'forgot' && forgotStep === 'code' && (
+              {awaitingCode && (
                 <>
-                  <Text style={[styles.body, { color: theme.textSecondary }]}>{t('auth.codeSentTo', { email: email.trim() })}</Text>
+                  <SentTo email={email.trim()} styles={styles} theme={theme} />
                   <Field
                     icon="keypad-outline"
                     label={t('auth.codeLabel')}
@@ -423,8 +507,8 @@ export default function LoginPondScreen() {
                     error={errors.code}
                     value={code}
                     placeholder="000000"
+                    // No maxLength: it would cut a pasted code before the spaces are taken out.
                     keyboardType="number-pad"
-                    maxLength={6}
                     textContentType="oneTimeCode"
                     autoComplete="sms-otp"
                     style={[styles.input, styles.codeInput, { color: theme.text }]}
@@ -432,43 +516,51 @@ export default function LoginPondScreen() {
                       const c = cleanResetCode(v);
                       setCode(c);
                       clear('code');
-                      if (c.length === 6) newPasswordRef.current?.focus();
+                      if (c.length !== 6 || c === code) return;
+                      if (signingUp) submitSignUpCode(c);
+                      else newPasswordRef.current?.focus();
                     }}
                   />
-                  <Field
-                    icon="lock-closed-outline"
-                    label={t('auth.newPassword')}
-                    inputRef={newPasswordRef}
-                    styles={styles}
-                    theme={theme}
-                    secure
-                    error={errors.newPassword}
-                    value={newPassword}
-                    placeholder={t('auth.passwordHint')}
-                    onChangeText={(v) => { setNewPassword(v); clear('newPassword'); }}
-                    returnKeyType="done"
-                    onSubmitEditing={submitReset}
-                  />
                 </>
+              )}
+
+              {face === 'reset' && (
+                <Field
+                  icon="lock-closed-outline"
+                  label={t('auth.newPassword')}
+                  inputRef={newPasswordRef}
+                  styles={styles}
+                  theme={theme}
+                  secure
+                  error={errors.newPassword}
+                  value={newPassword}
+                  below={<PasswordLine password={newPassword} />}
+                  onChangeText={(v) => { setNewPassword(v); clear('newPassword'); }}
+                  returnKeyType="done"
+                  onSubmitEditing={submitReset}
+                />
               )}
 
               <FormError message={errors.form} style={{ marginTop: 4 }} />
 
               <View style={[styles.row, { marginTop: 14 }]}>
-                {sheet === 'login' && (
+                {face === 'login' && (
                   <DecideButton busy={busy} onPress={submitLogin} label={busy ? t('login.loading') : t('login.button')} />
                 )}
-                {sheet === 'register' && (
+                {face === 'register' && (
+                  <DecideButton busy={busy} onPress={submitRegister} label={busy ? t('auth.sending') : t('auth.continue')} />
+                )}
+                {face === 'confirm' && (
                   <DecideButton
                     busy={busy}
-                    onPress={submitRegister}
-                    label={busy ? t('auth.creating') : inviteOpen ? t('auth.createAndEnter') : t('auth.createAccount')}
+                    onPress={() => submitSignUpCode(code)}
+                    label={busy ? t('auth.creating') : inviteOpen && invite ? t('auth.createAndEnter') : t('auth.createAccount')}
                   />
                 )}
-                {sheet === 'forgot' && forgotStep === 'email' && (
+                {face === 'forgot' && (
                   <DecideButton busy={busy} onPress={sendCode} label={busy ? t('auth.sending') : t('auth.sendCode')} />
                 )}
-                {sheet === 'forgot' && forgotStep === 'code' && (
+                {face === 'reset' && (
                   <DecideButton busy={busy} onPress={submitReset} label={busy ? t('auth.saving') : t('auth.saveAndEnter')} />
                 )}
               </View>
@@ -480,10 +572,15 @@ export default function LoginPondScreen() {
                   </Text>
                 </Pressable>
               )}
-              {sheet === 'forgot' && forgotStep === 'code' && (
+              {awaitingCode && (
                 <View style={styles.twoLinks}>
-                  <TextLink onPress={sendCode} styles={styles} theme={theme}>{t('auth.sendAgain')}</TextLink>
-                  <TextLink onPress={() => setForgotStep('email')} styles={styles} theme={theme}>{t('auth.otherEmail')}</TextLink>
+                  <ResendLink sentAt={codeSentAt} disabled={busy} onPress={signingUp ? askForSignUpCode : sendCode} />
+                  <TextLink onPress={otherEmail} styles={styles} theme={theme}>{t('auth.otherEmail')}</TextLink>
+                </View>
+              )}
+              {face === 'confirm' && (
+                <View style={[styles.note, { backgroundColor: tint(theme.primary, theme.isDark ? 0.14 : 0.08) }]}>
+                  <Text style={[styles.noteText, { color: theme.text }]}>{t('auth.codeNote')}</Text>
                 </View>
               )}
             </ScrollView>
@@ -553,6 +650,8 @@ function createStyles() {
       marginBottom: 14,
     },
     inviteAddText: { fontFamily: font.bodySemiBold, fontSize: 14 },
-    twoLinks: { flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 6 },
+    note: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginTop: 14 },
+    noteText: { ...type.secondary, fontSize: 13, lineHeight: 19 },
+    twoLinks: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 18, marginTop: 6 },
   });
 }

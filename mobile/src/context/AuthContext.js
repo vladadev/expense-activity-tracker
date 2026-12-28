@@ -27,6 +27,10 @@ async function lastUser() {
 // by among their signed-in devices.
 const asThisPhone = (body) => ({ ...body, format: 2, device: deviceName() });
 
+// Says that this app knows what is asked of a new password now, and can put
+// into words what the server has against one.
+const NEW_RULES = { rules: 2 };
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -99,12 +103,18 @@ export function AuthProvider({ children }) {
     setUser(res.data.user);
   }
 
+  // Signing up, in two steps: a code to the address, and then the account. The
+  // first answers the same for an address that has one already; only the mail
+  // says so.
+  const startSignUp = ({ name, email, password, lang }) =>
+    client.post('/auth/register/start', { name, email, password, lang, format: 2, ...NEW_RULES });
+
   // An invite code asks for a place in somebody's household in the same step;
   // until one of them approves, the app opens in the person's own. A code that
   // fails does not undo the account: the caller gets `joinError`, the reason
   // as { key, params }, and says so.
-  async function register(name, email, password, inviteCode) {
-    const res = await client.post('/auth/register', asThisPhone({ name, email, password }));
+  async function finishSignUp({ name, email, password, code, lang, inviteCode }) {
+    const res = await client.post('/auth/register/finish', asThisPhone({ name, email, password, code, lang, ...NEW_RULES }));
     await signedIn(res.data);
 
     let asked = false;
@@ -125,7 +135,7 @@ export function AuthProvider({ children }) {
 
   // The last step of a forgotten password: the server sets it and signs in.
   async function resetPassword(email, code, password) {
-    const res = await client.post('/auth/reset-password', asThisPhone({ email, code, password }));
+    const res = await client.post('/auth/reset-password', asThisPhone({ email, code, password, ...NEW_RULES }));
     await signedIn(res.data);
     setEnded(null);
     setUser(res.data.user);
@@ -151,7 +161,7 @@ export function AuthProvider({ children }) {
     }
   }
   const changePassword = (currentPassword, newPassword) =>
-    endingTheOthers('/auth/change-password', { currentPassword, newPassword });
+    endingTheOthers('/auth/change-password', { currentPassword, newPassword, ...NEW_RULES });
   const endOtherDevices = () => endingTheOthers('/auth/sessions/end-others');
 
   async function logout() {
@@ -178,7 +188,8 @@ export function AuthProvider({ children }) {
         user,
         loading,
         login,
-        register,
+        startSignUp,
+        finishSignUp,
         resetPassword,
         changePassword,
         endOtherDevices,

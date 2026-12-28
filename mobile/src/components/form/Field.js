@@ -23,7 +23,7 @@ export default function Field({ label, hint, error, children, style }) {
       {/* Under the field it belongs to, never at the foot of the screen: an
           error you have to scroll to find is an error you argue with. */}
       <FormError message={error} />
-      {hint && !error ? <Text style={styles.hint}>{hint}</Text> : null}
+      {hint && !error ? typeof hint === 'string' ? <Text style={styles.hint}>{hint}</Text> : hint : null}
     </View>
   );
 }

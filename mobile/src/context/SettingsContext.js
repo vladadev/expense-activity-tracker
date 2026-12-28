@@ -4,6 +4,7 @@ import { translations } from '../i18n/translations';
 import { formatNumber } from '../i18n/numberFormat';
 import { pluralForm } from '../i18n/plural';
 import { useAuth } from './AuthContext';
+import client from '../api/client';
 
 const LANGUAGE_KEY_PREFIX = 'app_language_';
 const CURRENCY_KEY_PREFIX = 'app_currency_';
@@ -15,6 +16,10 @@ const DEFAULT_CURRENCY = 'RSD';
 const CURRENCY_SYMBOLS = { RSD: 'RSD', EUR: '€', USD: '$' };
 
 const SettingsContext = createContext(null);
+
+// The mails about an account are written by the server, in this language. When
+// it cannot be reached it is told the next time the app opens.
+const tellServer = (lang) => client.put('/auth/lang', { lang }, { noHousehold: true }).catch(() => {});
 
 export function SettingsProvider({ children }) {
   const { user } = useAuth();
@@ -53,6 +58,7 @@ export function SettingsProvider({ children }) {
         setCurrencyState(storedCurrency || DEFAULT_CURRENCY);
         setHideAmountsState(storedHideAmounts === '1');
         setLoaded(true);
+        if ((storedLanguage || DEFAULT_LANGUAGE) !== user.lang) tellServer(storedLanguage || DEFAULT_LANGUAGE);
       }
     })();
     return () => {
@@ -63,7 +69,9 @@ export function SettingsProvider({ children }) {
   const setLanguage = useCallback(
     async (lang) => {
       setLanguageState(lang);
-      if (languageKey) await AsyncStorage.setItem(languageKey, lang);
+      if (!languageKey) return;
+      await AsyncStorage.setItem(languageKey, lang);
+      tellServer(lang);
     },
     [languageKey]
   );

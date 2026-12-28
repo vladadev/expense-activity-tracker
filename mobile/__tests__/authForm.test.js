@@ -1,4 +1,4 @@
-import { isEmail, cleanInviteCode, groupInviteCode, cleanResetCode, resetFailure } from '../src/utils/authForm';
+import { isEmail, cleanInviteCode, groupInviteCode, cleanResetCode, isBadCode } from '../src/utils/authForm';
 
 describe('auth form helpers', () => {
   test('isEmail accepts an address with surrounding spaces and refuses a bare name', () => {
@@ -24,10 +24,8 @@ describe('auth form helpers', () => {
     expect(cleanResetCode('ab')).toBe('');
   });
 
-  test('resetFailure reads the server answer into what the screen says', () => {
-    expect(resetFailure({ code: 'wrong', triesLeft: 3 })).toEqual({ kind: 'wrong', triesLeft: 3 });
-    expect(resetFailure({ code: 'expired' })).toEqual({ kind: 'expired', triesLeft: 0 });
-    expect(resetFailure(undefined)).toEqual({ kind: 'network', triesLeft: null });
-    expect(resetFailure({ error: 'Password must be at least 8 characters' })).toEqual({ kind: 'other', triesLeft: null });
+  test('one answer for a code that cannot be used, from this server and the one before', () => {
+    for (const code of ['BAD_CODE', 'wrong', 'expired']) expect(isBadCode({ response: { data: { code } } })).toBe(true);
+    for (const err of [{ response: { data: { code: 'INVALID' } } }, { response: {} }, {}, undefined]) expect(isBadCode(err)).toBe(false);
   });
 });

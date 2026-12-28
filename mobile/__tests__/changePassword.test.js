@@ -27,7 +27,7 @@ async function send(answer) {
   mockChange.mockReset().mockImplementation(answer);
   await act(async () => { tree = create(<ChangePasswordScreen navigation={{ goBack }} />); });
   const inputs = tree.root.findAllByType(TextInput);
-  for (const [i, v] of ['old password', 'new password', 'new password'].entries()) await act(async () => { inputs[i].props.onChangeText(v); });
+  for (const [i, v] of ['old password', 'a new password', 'a new password'].entries()) await act(async () => { inputs[i].props.onChangeText(v); });
   const save = tree.root.findAll((n) => /lozinku$/.test(n.props.accessibilityLabel || '') && /^Promeni/.test(n.props.accessibilityLabel) && typeof n.props.onPress === 'function')[0];
   await act(async () => { await save.props.onPress(); });
   await act(async () => {});
@@ -54,4 +54,18 @@ test('after too many wrong ones it says how long to wait', async () => {
   expect(mockToast.success).not.toHaveBeenCalled();
   expect(goBack).not.toHaveBeenCalled();
   expect(words()).toContain('Previše pogrešnih pokušaja. Probaj ponovo za 1 min.');
+});
+
+test('a leaked one: the form stays, and the new password says why', async () => {
+  await send(refused(400, { code: 'INVALID', field: 'newPassword', why: 'leaked', error: 'x' }));
+  expect(goBack).not.toHaveBeenCalled();
+  expect(mockToast.error).not.toHaveBeenCalled();
+  expect(words()).toContain('Ova lozinka je na spisku procurelih sa drugih sajtova. Izaberi drugu.');
+});
+
+test('a short one is not sent', async () => {
+  await act(async () => { tree = create(<ChangePasswordScreen navigation={{ goBack }} />); });
+  expect(words()).toContain('Najmanje 12 znakova.');
+  await act(async () => { tree.root.findAllByType(TextInput)[1].props.onChangeText('12345678'); });
+  expect(words()).toContain('Još 4 znak');
 });

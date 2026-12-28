@@ -7,7 +7,7 @@ export const MAX = { title: 200, description: 500, notes: 2000, link: 2000 };
 
 // The reasons there are words for, as `invalid.<why>`. Any other is one this
 // version of the app does not know, and gets the screen's own general words.
-const REASONS = ['amount', 'large', 'long', 'link', 'date', 'category', 'list', 'name'];
+const REASONS = ['amount', 'large', 'long', 'link', 'date', 'category', 'list', 'name', 'short', 'leaked'];
 
 export function whyOf(body) {
   return body?.code === 'INVALID' && REASONS.includes(body.why) ? { why: body.why, max: body.max } : null;
