@@ -13,7 +13,6 @@ const client = axios.create({ baseURL: API_BASE_URL });
 connect((url, body, config) => client.post(url, body, config));
 
 const RENEWAL = '/auth/refresh';
-const TOKENS_ONLY = [RENEWAL, '/auth/session'];
 
 // The same as having no connection, for a request that was never carried out:
 // screens fall back to their last copy, and an entry waits in the queue.
@@ -159,7 +158,7 @@ function fail(error) {
 
 client.interceptors.response.use((response) => {
   // New tokens are not new data, and they come just as a screen is opening.
-  if (shouldDropCache(response.config?.method) && !TOKENS_ONLY.includes(response.config.url)) dropMemory();
+  if (shouldDropCache(response.config?.method) && response.config.url !== RENEWAL) dropMemory();
   if (!response.config?.__fromQueue) serverAnswered();
   return response;
 }, handleFailure);

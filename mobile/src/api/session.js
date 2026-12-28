@@ -1,9 +1,7 @@
 // The two tokens this phone is signed in with.
 //
 // The short one goes with every request and lasts 15 minutes. The long one is
-// used only to fetch the next pair, and is replaced each time. A phone that
-// signed in before the app knew about this has one token and no long one,
-// until `exchange` gets it a pair.
+// used only to fetch the next pair, and is replaced each time.
 //
 // Kept in memory as well as on the phone: AsyncStorage is a round trip to
 // SQLite, and every request needs the token.
@@ -21,7 +19,6 @@ let loading = null;
 // for the one before is neither kept nor sent as the one after.
 let number = 0;
 let renewing = null;
-let exchanging = null;
 let post = null;
 
 // How to reach the server, given by the client, which imports this file.
@@ -82,7 +79,6 @@ function begin() {
   number += 1;
   tokens = null;
   renewing = null;
-  exchanging = null;
   loading = Promise.resolve();
   return number;
 }
@@ -128,21 +124,4 @@ async function askForNext(mine) {
     const code = err.response?.status === 401 ? err.response.data?.code : null;
     return ENDINGS.includes(code) ? code : null;
   }
-}
-
-// The one token of before for a pair. When it does not work out, the old one
-// goes on working and the next start tries again.
-export function exchange(device) {
-  if (!tokens || tokens.refreshToken) return Promise.resolve();
-  if (!exchanging) {
-    const mine = number;
-    const run = post('/auth/session', { device })
-      .then(({ data }) => (data?.token && data.refreshToken ? keep(data, mine) : null))
-      .catch(() => {})
-      .finally(() => {
-        if (exchanging === run) exchanging = null;
-      });
-    exchanging = run;
-  }
-  return exchanging;
 }

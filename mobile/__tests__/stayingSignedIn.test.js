@@ -49,27 +49,15 @@ beforeEach(async () => {
 afterEach(() => act(() => tree.unmount()));
 
 const pair = { token: 'T2', refreshToken: 'R2' };
-const before = () => AsyncStorage.multiSet([[TOKEN_KEY, 'old'], ['auth_user', JSON.stringify(ANA)]]);
 const since = () => AsyncStorage.multiSet([[TOKEN_KEY, 'T1'], [REFRESH_KEY, 'R1'], ['auth_user', JSON.stringify(ANA)]]);
 
-describe('a phone signed in with the old app', () => {
-  test('stays signed in and has its own session before anything else is sent', async () => {
-    await before();
-    answers['/auth/session'] = { status: 201, data: pair };
-    await start();
-    expect(auth.user.id).toBe('ana');
-    expect(urls()).toEqual(['/auth/me', '/auth/session']);
-    expect(sent[1].body).toEqual({ device: 'Galaxy A54' });
-    expect(await kept()).toEqual(['T2', 'R2']);
-  });
-
-  test('opens as before when the server cannot do it yet', async () => {
-    await before();
-    answers['/auth/session'] = no(404);
-    await start();
-    expect(auth.user.id).toBe('ana');
-    expect(await kept()).toEqual(['old', null]);
-  });
+test('a phone that never got its own session is signed out, and told so', async () => {
+  await AsyncStorage.multiSet([[TOKEN_KEY, 'old'], ['auth_user', JSON.stringify(ANA)]]);
+  answers['/auth/me'] = no(401, 'session-ended');
+  await start();
+  expect(urls()).toEqual(['/auth/me']);
+  expect(auth.user).toBeNull();
+  expect(auth.ended).toMatchObject({ email: 'ana@primer.rs' });
 });
 
 test('signing in asks for a session of this phone’s own', async () => {

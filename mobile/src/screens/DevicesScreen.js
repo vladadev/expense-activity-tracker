@@ -3,7 +3,6 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { freshGet } from '../api/cachedGet';
-import { exchange } from '../api/session';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
 import Screen from '../components/Screen';
@@ -13,7 +12,6 @@ import EndDevicesSheet from '../components/settings/EndDevicesSheet';
 import { Group, Row } from '../components/settings/parts';
 import { tint } from '../components/money/parts';
 import { deviceIcon, deviceTitle, lastUsed } from '../utils/devices';
-import { deviceName } from '../utils/deviceName';
 import { memberSince } from '../utils/household';
 import { font, space } from '../theme/scale';
 
@@ -44,8 +42,6 @@ export default function DevicesScreen() {
     asking.current += 1;
     const turn = asking.current;
     try {
-      // Without a session of its own this phone would not be in the list.
-      await exchange(deviceName());
       const res = await freshGet('/auth/sessions', { noHousehold: true });
       if (turn !== asking.current) return;
       setSessions(res.data.sessions);

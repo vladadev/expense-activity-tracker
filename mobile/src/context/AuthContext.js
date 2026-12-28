@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from '../api/client';
-import { clearSession, exchange, loadSession, replaceToken, saveSession } from '../api/session';
+import { clearSession, loadSession, replaceToken, saveSession } from '../api/session';
 import { identifyUser, clearUser } from '../utils/errorReporting';
 import { clearOfflineCache } from '../api/cachedGet';
 import { queueKey } from '../api/queueRules';
@@ -74,9 +74,6 @@ export function AuthProvider({ children }) {
       if (!(await loadSession())) return;
       const res = await client.get('/auth/me');
       await AsyncStorage.setItem(USER_KEY, JSON.stringify(res.data.user));
-      // Before the app opens, so that the notifications it then registers for
-      // belong to the new session. Once in the life of an install.
-      await exchange(deviceName());
       setUser(res.data.user);
     } catch (err) {
       // Only a server that REFUSES the token means the session is over, and

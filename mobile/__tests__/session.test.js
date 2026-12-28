@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import client from '../src/api/client';
-import { REFRESH_KEY, TOKEN_KEY, clearSession, exchange, loadSession, replaceToken, saveSession } from '../src/api/session';
+import { REFRESH_KEY, TOKEN_KEY, clearSession, loadSession, replaceToken, saveSession } from '../src/api/session';
 import { onSessionRevoked, pauseRevocation } from '../src/api/sessionRevoked';
 import { readMemory, writeMemory } from '../src/api/memoryCache';
 import { setOfflineQueue } from '../src/api/offlineHooks';
@@ -35,7 +35,6 @@ beforeEach(async () => {
     await new Promise((r) => setTimeout(r, 1));
     let answer;
     if (config.url === '/auth/refresh') answer = await renewal(JSON.parse(config.data));
-    else if (config.url === '/auth/session') answer = renewal === nextPair ? nextPair() : await renewal();
     else answer = request.token === good ? { status: 200, data: { by: request.token } } : refusal(401, 'token-expired');
     if (!answer) throw Object.assign(new Error('Network Error'), { config, code: 'ERR_NETWORK' });
     const response = { headers: {}, config, ...answer };
@@ -211,24 +210,9 @@ describe('what is on the phone', () => {
   });
 });
 
-describe('a phone signed in before sessions', () => {
-  beforeEach(async () => { await saveSession({ token: 'T1' }); });
-
-  test('hands in its token for the new pair, and says which phone it is', async () => {
-    await Promise.all([exchange('Galaxy A54'), exchange('Galaxy A54')]);
-    expect(count('/auth/session')).toBe(1);
-    expect(sent[0]).toMatchObject({ token: 'T1' });
-    expect(JSON.parse(sent[0].data)).toEqual({ device: 'Galaxy A54' });
-    expect(await kept()).toEqual(['T2', 'R2']);
-    await exchange('Galaxy A54');
-    expect(count('/auth/session')).toBe(1);
-  });
-
-  test.each([['a server that does not know how', () => refusal(404)], ['no connection', () => null]])('%s leaves it signed in as it was', async (_, answer) => {
-    renewal = answer;
-    await exchange('Galaxy A54');
-    expect(await kept()).toEqual(['T1', null]);
-    expect((await client.get('/a')).data.by).toBe('T1');
-    expect(ended).not.toHaveBeenCalled();
-  });
+test('a token from before sessions cannot be renewed: refused, it ends the sign-in', async () => {
+  await saveSession({ token: 'old' });
+  await client.get('/a').catch(() => {});
+  expect(count('/auth/refresh')).toBe(0);
+  expect(ended).toHaveBeenCalledTimes(1);
 });

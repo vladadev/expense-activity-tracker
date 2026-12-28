@@ -8,13 +8,11 @@ import { freshGet } from '../src/api/cachedGet';
 let mockDark = false;
 const mockToast = { info: jest.fn(), success: jest.fn(), error: jest.fn() };
 const mockEndOthers = jest.fn();
-const mockExchange = jest.fn(async () => {});
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }));
 jest.mock('@react-navigation/native', () => ({ useFocusEffect: (fn) => require('react').useEffect(fn, [fn]) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../src/api/client', () => ({ __esModule: true, default: { delete: jest.fn() } }));
 jest.mock('../src/api/cachedGet', () => ({ freshGet: jest.fn() }));
-jest.mock('../src/api/session', () => ({ exchange: (...a) => mockExchange(...a) }));
 jest.mock('../src/context/AuthContext', () => ({ useAuth: () => ({ endOtherDevices: mockEndOthers }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/components/Screen', () => ({ __esModule: true, default: ({ children }) => children }));
@@ -75,11 +73,6 @@ test('with no other device there is nothing to sign out', async () => {
   expect(words()).toContain('Nisi prijavljen ni na jednom drugom uređaju.');
   expect(words()).not.toContain('Ostali');
   expect(button('Odjavi sve ostale')).toBeUndefined();
-});
-
-test('a phone that has no session yet gets one before the list is read', async () => {
-  await open([THIS]);
-  expect(mockExchange.mock.invocationCallOrder[0]).toBeLessThan(freshGet.mock.invocationCallOrder[0]);
 });
 
 test('not being able to read is not "no devices"', async () => {
