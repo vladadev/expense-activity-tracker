@@ -1,5 +1,7 @@
 process.env.NODE_ENV = 'test';
 require('dotenv').config();
+// Any key will do here: what is sealed with it is gone when the tests are.
+process.env.TWO_STEP_KEY ||= 'a-key-only-for-the-tests-0123456789';
 
 const mongoose = require('mongoose');
 const { resolveUri } = require('../src/config/db');
@@ -162,6 +164,7 @@ async function cleanupTestData() {
   await db.collection('memberships').deleteMany({ user: { $in: userIds } });
   await db.collection('joinrequests').deleteMany({ user: { $in: userIds } });
   await db.collection('sessions').deleteMany({ user: { $in: userIds } });
+  await db.collection('twosteps').deleteMany({ _id: { $in: userIds } });
   await db.collection('households').deleteMany({ _id: { $in: householdIds } });
   await db.collection('users').deleteMany({ email: { $in: createdEmails } });
   createdEmails.length = 0;

@@ -27,6 +27,10 @@ const LIMITS = {
   reset: { path: '/api/auth/reset-password', windowMs: 60 * MINUTE, max: 20, onlyRefused: true },
   // A phone that is refused stops asking, so this is only for guessing.
   refresh: { path: '/api/auth/refresh', windowMs: 15 * MINUTE, max: 30, onlyRefused: true },
+  // The second step at sign-in, and the way around it for a lost phone.
+  second: { path: '/api/auth/second-step', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
+  lost: { path: '/api/auth/second-step/lost', windowMs: 60 * MINUTE, max: 10 },
+  lostCode: { path: '/api/auth/second-step/lost/confirm', windowMs: 60 * MINUTE, max: 20, onlyRefused: true },
   password: { path: '/api/auth/change-password', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
   join: { path: '/api/households/join', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
 };

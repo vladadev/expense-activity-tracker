@@ -2,17 +2,20 @@ const express = require('express');
 const { setTimeout: sleep } = require('node:timers/promises');
 const { isConfigured } = require('../utils/mailer');
 const { mail, tell } = require('../utils/mails');
-const { issue, withdraw, redeem } = require('../utils/mailedCodes');
+const { mailCode, redeem, BAD_CODE } = require('../utils/mailedCodes');
 const { inBackground } = require('../utils/background');
 const passwords = require('../utils/passwords');
 const User = require('../models/User');
 const Session = require('../models/Session');
-const { makeAccount, shownToSelf, signedIn } = require('../utils/accounts');
+const { makeAccount, shownToSelf, signedIn, finishSignIn, setForgotten } = require('../utils/accounts');
+const { signTicket } = require('../utils/jwt');
+const { stepOf } = require('../utils/twoStep');
+const { askPassword } = require('../utils/ownPassword');
 const { renew, keepSession } = require('../utils/sessions');
 const { id: anId, read } = require('../utils/fields');
 const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
-const { membersOf, signInHousehold } = require('../utils/household');
+const { membersOf } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, checkNewPassword } = require('../utils/credentials');
 const { keyFor, placeOf, take, forgive, tooSoon } = require('../utils/slowDown');
@@ -38,37 +41,12 @@ function updateFirst(req, res) {
   });
 }
 
-// The one answer for a code that cannot be used: wrong, too old, used already,
-// guessed at too often, or for an address nobody asked a code for. Which one it
-// was would tell whether there is an account. In both languages, for an app
-// that shows the words as they are.
-const BAD_CODE = {
-  error:
-    'Kod nije tačan ili je istekao. Proveri ga ili zatraži novi.\n\n' +
-    'That code is not right or has expired. Check it or ask for a new one.',
-  code: 'BAD_CODE',
-};
-
 const NO_MAIL = { error: 'Email is not set up on the server yet' };
 
 // The language a screen was in, for the mails. Null when it did not say. For
 // somebody without an account, or who has not chosen one: the screens before
 // signing in do not know what the account is set to.
 const langOf = ({ lang }) => (lang === 'en' || lang === 'sr' ? lang : null);
-
-// Mails a code, unless the address has had its share. `send` gets the code and
-// the account, or null for an address without one. The same work either way.
-async function mailCode(about, email, send) {
-  const code = await issue(about, email);
-  const user = await User.findOne({ email }).select('name lang').lean();
-  if (!code) return;
-  try {
-    await send(code, user);
-  } catch (err) {
-    await withdraw(about, email, code);
-    throw err;
-  }
-}
 
 // What a new account is made of, as it will be kept, or { error } when it cannot
 // be made of this.
@@ -156,19 +134,17 @@ router.post('/login', knowsSessions, async (req, res) => {
     // Only over the one just compared: it may be changing at this very moment.
     await User.updateOne({ _id: user._id, passwordHash: user.passwordHash }, { passwordHash: await passwords.hash(password) });
   }
-  // Every one, not only those on a device not seen before: a device is known by
-  // a name anybody can send.
-  tell(user, 'signIn', { device: cleanName(req.body.device) });
-
-  logAction({
-    userId: user._id,
-    userName: user.name,
-    householdId: await signInHousehold(user),
-    action: 'login',
-    entityType: 'auth',
-  });
-  res.json(await signedIn(user, req.body.device));
+  if (await stepOf(user)) return askSecondStep(req, res, user, 'login');
+  res.json(await finishSignIn(user, req.body.device));
 });
+
+// The password was right, or the mailed code was, and this account has a second
+// step: a ticket for it instead of a sign-in. An app that cannot ask for the
+// second step has to update; only a newer one could have turned it on.
+function askSecondStep(req, res, user, way) {
+  if (req.body.steps !== 2) return updateFirst(req, res);
+  res.json({ next: 'code', ticket: signTicket(user, way) });
+}
 
 // A forgotten password, in two calls. The code is mailed rather than a link,
 // because a link would have to open the app, and a code can be typed into the
@@ -202,32 +178,10 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
   await checkNewPassword(password);
 
   if (!(await redeem('reset', email, code.trim()))) return res.status(400).json(BAD_CODE);
-  // Every phone signed in with the old password is signed out.
-  const user = await User.findOneAndUpdate(
-    { email },
-    {
-      $set: {
-        passwordHash: await passwords.hash(password),
-        // The code came back from the mailbox, which confirms the address too.
-        emailConfirmedAt: new Date(),
-      },
-      $inc: { tokenVersion: 1 },
-    },
-    { new: true }
-  );
+  const user = await User.findOne({ email });
   if (!user) return res.status(400).json(BAD_CODE);
-  tell(user, 'newPassword');
-
-  logAction({
-    userId: user._id,
-    userName: user.name,
-    householdId: await signInHousehold(user),
-    action: 'update',
-    entityType: 'auth',
-    details: { change: 'password-reset' },
-  });
-
-  res.json(await signedIn(user, req.body.device));
+  if (await stepOf(user)) return askSecondStep(req, res, user, 'reset');
+  res.json(await setForgotten(user, password, req.body.device));
 });
 
 // POST /api/auth/change-password — requires the current password, so a phone
@@ -239,14 +193,8 @@ router.post('/change-password', requireAuth, async (req, res) => {
   }
   await checkNewPassword(newPassword, 'newPassword');
 
-  const user = await User.findById(req.userId);
-  if (!user) return res.status(404).json({ error: 'Account not found' });
-
-  const key = keyFor('password', req.userId);
-  const wait = await take(key);
-  if (wait > 0) return tooSoon(res, wait);
-  if (!(await passwords.matches(currentPassword, user.passwordHash))) return res.status(401).json({ error: 'Current password is incorrect' });
-  await forgive(key);
+  const user = await askPassword(req, res, currentPassword);
+  if (!user) return;
 
   if (await passwords.matches(newPassword, user.passwordHash)) {
     return res.status(400).json({ error: 'The new password must be different from the current one' });

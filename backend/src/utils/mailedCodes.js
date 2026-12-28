@@ -9,6 +9,7 @@
 // the same old value, which would make the limits below no limits at all.
 const crypto = require('crypto');
 const MailedCode = require('../models/MailedCode');
+const User = require('../models/User');
 const { keyFor } = require('./slowDown');
 
 const CODE_TTL_MS = 15 * 60 * 1000;
@@ -89,4 +90,29 @@ async function redeem(about, email, code) {
   return used.modifiedCount === 1;
 }
 
-module.exports = { idFor, issue, withdraw, redeem };
+// Mails a code, unless the address has had its share. `send` gets the code and
+// the account, or null for an address without one. The same work either way.
+async function mailCode(about, email, send) {
+  const code = await issue(about, email);
+  const user = await User.findOne({ email }).select('name lang').lean();
+  if (!code) return;
+  try {
+    await send(code, user);
+  } catch (err) {
+    await withdraw(about, email, code);
+    throw err;
+  }
+}
+
+// The one answer for a code that cannot be used: wrong, too old, used already,
+// guessed at too often, or for an address nobody asked a code for. Which one it
+// was would tell whether there is an account. In both languages, for an app
+// that shows the words as they are.
+const BAD_CODE = {
+  error:
+    'Kod nije tačan ili je istekao. Proveri ga ili zatraži novi.\n\n' +
+    'That code is not right or has expired. Check it or ask for a new one.',
+  code: 'BAD_CODE',
+};
+
+module.exports = { idFor, mailCode, redeem, BAD_CODE };

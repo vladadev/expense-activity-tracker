@@ -10,6 +10,7 @@ const { Invalid, textQuery } = require('./utils/fields');
 const { Sentry } = require('./config/sentry');
 
 const authRoutes = require('./routes/auth');
+const twoStepRoutes = require('./routes/twoStep');
 const expenseRoutes = require('./routes/expenses');
 const eventRoutes = require('./routes/events');
 const statsRoutes = require('./routes/stats');
@@ -51,6 +52,8 @@ if (process.env.NODE_ENV !== 'test' || process.env.LIMITS_IN_TESTS === 'on') {
 }
 app.use('/api', textQuery);
 app.use('/api/auth', authRoutes);
+app.use('/api/auth/two-step', twoStepRoutes.own);
+app.use('/api/auth/second-step', twoStepRoutes.signIn);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/stats', statsRoutes);

@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 // every restart, and every deploy is a restart. See utils/slowDown.js.
 const attemptSchema = new mongoose.Schema({
   _id: String,
-  // The part of the id before the colon: 'login', 'password', 'join'.
+  // The part of the id before the colon: 'login', 'password', 'second', 'join'.
   about: { type: String, required: true },
   wrong: { type: Number, default: 0 },
   // No tries before this.

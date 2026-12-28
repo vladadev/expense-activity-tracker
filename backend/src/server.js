@@ -8,11 +8,13 @@ const app = require('./app');
 const connectDB = require('./config/db');
 const { startReminderCron } = require('./utils/reminders');
 const { assertSecrets } = require('./utils/jwt');
+const { assertKey } = require('./utils/secretBox');
 
 const PORT = process.env.PORT || 4000;
 
 async function start() {
   assertSecrets();
+  assertKey();
   await connectDB();
   startReminderCron();
   app.listen(PORT, '0.0.0.0', () => {

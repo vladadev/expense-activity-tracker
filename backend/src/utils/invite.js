@@ -1,14 +1,9 @@
 // The code that asks to be let into a household.
 const crypto = require('crypto');
 const Household = require('../models/Household');
+const { randomCode, clean } = require('./typedCodes');
 
-// Unambiguous alphabet: no O/0, I/1, or similar-looking pairs, because these
-// codes get read aloud or typed from a screenshot.
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const LENGTH = 10;
 const TTL_HOURS = 24;
-
-const randomCode = () => Array.from({ length: LENGTH }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
 
 // Keyed, so that a copy of the database is not enough to try codes against it.
 const hashOf = (code) => crypto.createHmac('sha256', process.env.JWT_SECRET).update(`invite:${code}`).digest('hex');
@@ -30,11 +25,6 @@ async function mint(householdId) {
     }
   }
   throw new Error('Could not generate a unique invite code');
-}
-
-// As typed: small letters, spaces and dashes are all fine.
-function clean(value) {
-  return typeof value === 'string' ? value.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
 }
 
 const liveWith = (code) => ({ inviteCodeHash: hashOf(code), inviteCodeExpiresAt: { $gt: new Date() } });
