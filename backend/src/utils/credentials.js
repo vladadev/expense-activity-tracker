@@ -6,8 +6,6 @@ const { isLeaked } = require('./leaked');
 // The longest address a mail server has to accept (RFC 5321).
 const MAX_EMAIL = 254;
 const MIN_PASSWORD = 12;
-// For an app that does not know the new rules yet, and says eight itself.
-const OLD_MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
 
 // Characters with a meaning of their own in a mail header: a list, a comment,
@@ -28,13 +26,14 @@ function cleanEmail(value) {
 //
 // Length and not having leaked is all that is asked. Rules about capitals and
 // signs make people write `Password1!`, and that is guessed first.
-async function checkNewPassword(password, { rules, field = 'password' } = {}) {
-  const min = rules === 2 ? MIN_PASSWORD : OLD_MIN_PASSWORD;
-  if (password.length < min) throw new Invalid(field, 'short', `Password must be at least ${min} characters`, { min });
+async function checkNewPassword(password, field = 'password') {
+  if (password.length < MIN_PASSWORD) {
+    throw new Invalid(field, 'short', `Password must be at least ${MIN_PASSWORD} characters`, { min: MIN_PASSWORD });
+  }
   if (password.length > MAX_PASSWORD) {
     throw new Invalid(field, 'long', `Password must be at most ${MAX_PASSWORD} characters`, { max: MAX_PASSWORD });
   }
-  if (rules === 2 && (await isLeaked(password))) {
+  if (await isLeaked(password)) {
     throw new Invalid(field, 'leaked', 'This password is on lists of leaked passwords. Choose another one.');
   }
 }

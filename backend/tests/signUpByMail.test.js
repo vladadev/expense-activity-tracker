@@ -15,9 +15,9 @@ const mailsTo = (email) => outbox.filter((m) => m.to === email);
 const codeFor = (email) => mailsTo(email).at(-1).text.match(/\b(\d{6})\b/)[1];
 const wrongFor = (code) => (code === '000000' ? '111111' : '000000');
 const start = (email, more = {}) =>
-  api('/api/auth/register/start', { method: 'POST', body: { format: 2, rules: 2, name: 'Nada', email, password: PASSWORD, ...more } });
+  api('/api/auth/register/start', { method: 'POST', body: { format: 2, name: 'Nada', email, password: PASSWORD, ...more } });
 const finish = (email, code, more = {}) =>
-  api('/api/auth/register/finish', { method: 'POST', body: { format: 2, rules: 2, name: 'Nada', email, password: PASSWORD, code, ...more } });
+  api('/api/auth/register/finish', { method: 'POST', body: { format: 2, name: 'Nada', email, password: PASSWORD, code, ...more } });
 const newcomer = () => {
   const email = uniqueEmail('nada');
   removeLater(email);
@@ -30,7 +30,7 @@ test('in one step, without a code, nobody gets an account or hears of one', asyn
   const { email: taken } = await createUser('Taken');
   const free = newcomer();
   const inOneStep = (email, more) => api('/api/auth/register', { method: 'POST', body: { name: 'Nada', email, password: PASSWORD, ...more } });
-  for (const more of [{ format: 2, rules: 2 }, { format: 2 }, {}]) {
+  for (const more of [{ format: 2 }, {}]) {
     const res = await inOneStep(free, more);
     assert.equal(res.status, 400);
     assert.equal(res.body.code, 'UPDATE_APP');

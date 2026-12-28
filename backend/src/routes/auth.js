@@ -82,7 +82,7 @@ async function readAccount(body) {
   if (!accountName) return { error: `Enter a name of up to ${MAX_NAME} ordinary characters` };
   const email = cleanEmail(body.email);
   if (!email) return { error: 'Enter a valid email address' };
-  await checkNewPassword(password, { rules: body.rules });
+  await checkNewPassword(password);
   return { name: accountName, email, password };
 }
 
@@ -199,7 +199,7 @@ router.post('/reset-password', knowsSessions, async (req, res) => {
   }
   const email = cleanEmail(req.body.email);
   if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
-  await checkNewPassword(password, { rules: req.body.rules });
+  await checkNewPassword(password);
 
   if (!(await redeem('reset', email, code.trim()))) return res.status(400).json(BAD_CODE);
   // Every phone signed in with the old password is signed out.
@@ -237,7 +237,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
   if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
     return res.status(400).json({ error: 'Both the current and the new password are required' });
   }
-  await checkNewPassword(newPassword, { rules: req.body.rules, field: 'newPassword' });
+  await checkNewPassword(newPassword, 'newPassword');
 
   const user = await User.findById(req.userId);
   if (!user) return res.status(404).json({ error: 'Account not found' });

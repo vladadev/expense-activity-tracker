@@ -32,7 +32,7 @@ function known(list) {
 }
 
 const post = (path, body, token) => api(`/api/auth/${path}`, { method: 'POST', body }, token);
-const change = (user, newPassword, more = { rules: 2 }) =>
+const change = (user, newPassword, more = {}) =>
   post('change-password', { currentPassword: 'password123', newPassword, ...more }, user.token);
 const signIn = (email, password) => post('login', { format: 2, email, password });
 const keptFor = async (email) => (await User.findOne({ email }).lean()).passwordHash;
@@ -54,10 +54,21 @@ describe('a new password', () => {
     assert.equal(res.body.max, 128);
   });
 
-  test('an app that does not know the rule yet is held to the old one', async () => {
-    const user = await createUser('OldRule');
-    assert.equal((await change(user, 'seven77', {})).status, 400);
-    assert.equal((await change(user, 'eight888', {})).status, 200);
+  // An app used to say which rules it knew, and was held to those.
+  test('is held to this whatever the app says about itself', async () => {
+    const password = 'correct horse battery';
+    known({ [password]: 3 });
+    const user = await createUser('AnyApp');
+    for (const more of [{}, { rules: 1 }, { rules: 2 }, { rules: null }]) {
+      assert.equal((await change(user, 'elevenchars', more)).body.why, 'short', JSON.stringify(more));
+      assert.equal((await change(user, password, more)).body.why, 'leaked', JSON.stringify(more));
+    }
+  });
+
+  test('one from before the rule still signs in', async () => {
+    const user = await createUser('Before');
+    known({ password123: 99 });
+    assert.equal((await signIn(user.email, 'password123')).status, 200);
   });
 
   test('one that is known to have leaked is refused, wherever it is set', async () => {
@@ -68,13 +79,13 @@ describe('a new password', () => {
     assert.equal(changed.status, 400);
     assert.equal(changed.body.code, 'INVALID');
     assert.equal(changed.body.why, 'leaked');
-    const signUp = await post('register/start', { format: 2, rules: 2, name: 'Leaked', email: user.email, password });
+    const signUp = await post('register/start', { format: 2, name: 'Leaked', email: user.email, password });
     assert.equal(signUp.body.why, 'leaked');
     assert.equal(signUp.body.field, 'password');
 
     await post('forgot-password', { email: user.email });
     const code = outbox.filter((m) => m.to === user.email).at(-1).text.match(/\b(\d{6})\b/)[1];
-    const body = { format: 2, rules: 2, email: user.email, code };
+    const body = { format: 2, email: user.email, code };
     assert.equal((await post('reset-password', { ...body, password })).body.why, 'leaked');
     assert.equal((await post('reset-password', { ...body, password: 'another one, longer' })).status, 200, 'the code was not used up');
   });

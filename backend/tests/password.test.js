@@ -32,11 +32,11 @@ describe('changing a password', () => {
     assert.equal(res.status, 401);
   });
 
-  test('rejects a new password shorter than 8 characters', async () => {
+  test('rejects a new password shorter than twelve characters', async () => {
     const { token } = await createUser('PwShort');
     const res = await api(
       '/api/auth/change-password',
-      { method: 'POST', body: { currentPassword: 'password123', newPassword: 'abc' } },
+      { method: 'POST', body: { currentPassword: 'password123', newPassword: 'elevenchars' } },
       token
     );
     assert.equal(res.status, 400);

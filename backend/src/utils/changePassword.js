@@ -38,7 +38,7 @@ async function run() {
   console.log(`Changing the password for: ${user.name} (${user.email})\n`);
   const password = await ask('New password: ');
   // Says why and ends here when it cannot be used.
-  await checkNewPassword(password, { rules: 2 });
+  await checkNewPassword(password);
   const confirm = await ask('Repeat it: ');
   if (password !== confirm) {
     console.error('The two entries do not match — nothing was changed.');
