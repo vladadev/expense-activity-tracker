@@ -1,5 +1,5 @@
 import { act, create } from 'react-test-renderer';
-import { BackHandler, Text, TextInput } from 'react-native';
+import { BackHandler, Keyboard, Text, TextInput } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import LoginPondScreen from '../src/screens/LoginPondScreen';
 import { AuthProvider, useAuth } from '../src/context/AuthContext';
@@ -295,6 +295,44 @@ describe('a forgotten password', () => {
     await press('Pošalji novi kod');
     expect(to('/auth/forgot-password')).toHaveLength(2);
   });
+});
+
+// It would otherwise stay up over the app that opens.
+test.each([
+  ['a code', '/auth/register/finish', async () => {
+    answers['/auth/register/start'] = ok();
+    await press('Napravi nalog');
+    await type(NAME, 'Nada');
+    await type(EMAIL, NADA.email);
+    await type(LOCK, PASSWORD);
+    await press('Nastavi');
+    return () => type(CODE, '482931');
+  }],
+  ['signing in', '/auth/login', async () => {
+    await press('Već imam nalog');
+    await type(EMAIL, NADA.email);
+    await type(LOCK, PASSWORD);
+    return () => press('Prijavi se');
+  }],
+  ['a new password', '/auth/reset-password', async () => {
+    answers['/auth/forgot-password'] = ok();
+    await press('Već imam nalog');
+    await press('Zaboravljena lozinka?');
+    await type(EMAIL, NADA.email);
+    await press('Pošalji kod');
+    await type(CODE, '482931');
+    await type(LOCK, PASSWORD);
+    return () => press('Sačuvaj i uđi');
+  }],
+])('the keyboard is put away before the app opens: %s', async (_, url, prepare) => {
+  const send = await prepare();
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+  let awayBefore = null;
+  Object.defineProperty(answers, url, { get: () => { awayBefore = dismiss.mock.calls.length > 0; return SIGNED_IN; } });
+  await send();
+  expect(auth.user.id).toBe('n');
+  expect(awayBefore).toBe(true);
+  dismiss.mockRestore();
 });
 
 test('signing in asks nothing of the password it is given', async () => {

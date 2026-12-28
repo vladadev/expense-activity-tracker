@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, Animated, BackHandler } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, Animated, BackHandler, Keyboard } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
@@ -65,7 +65,7 @@ function Field({ icon, label, error, below, secure, inputRef, styles, theme, rig
           </Pressable>
         )}
       </View>
-      {error ? <FieldLine text={error} tone="danger" /> : below}
+      <View style={styles.under}>{error ? <FieldLine text={error} tone="danger" /> : below}</View>
     </View>
   );
 }
@@ -195,6 +195,13 @@ export default function LoginPondScreen() {
     if (errors[field] || errors.form) setErrors((p) => ({ ...p, [field]: undefined, form: undefined }));
   };
 
+  // For the calls that end in the app being open: the keyboard would stay up
+  // over it.
+  function sending() {
+    Keyboard.dismiss();
+    setBusy(true);
+  }
+
   async function submitLogin() {
     const next = {};
     if (!isEmail(email)) next.email = t('auth.emailRequired');
@@ -202,7 +209,7 @@ export default function LoginPondScreen() {
     setErrors(next);
     if (next.email) return emailRef.current?.focus();
     if (next.password) return passwordRef.current?.focus();
-    setBusy(true);
+    sending();
     try {
       await login(email.trim(), password);
     } catch (err) {
@@ -258,6 +265,11 @@ export default function LoginPondScreen() {
     return refusedText(err, t) || err.response?.data?.error || t('auth.sendFailed');
   }
 
+  function wrongCode() {
+    setErrors({ code: t('auth.badCode') });
+    codeRef.current?.focus();
+  }
+
   // Sent by the sixth digit, or by the button when that did not go through.
   const finishing = useRef(false);
   async function submitSignUpCode(typed) {
@@ -267,14 +279,14 @@ export default function LoginPondScreen() {
       return codeRef.current?.focus();
     }
     finishing.current = true;
-    setBusy(true);
+    sending();
     try {
       const inviteCode = inviteOpen && invite.length === INVITE_LENGTH ? invite : null;
       const notice = signUpNotice(await finishSignUp({ ...details(), code: typed, inviteCode }), t);
       if (notice) leaveNotice(...notice);
     } catch (err) {
       setBusy(false);
-      if (isBadCode(err)) setErrors({ code: t('auth.badCode') });
+      if (isBadCode(err)) wrongCode();
       else if (!backToPassword(err)) {
         setErrors({ form: err.response?.status === 409 ? t('auth.emailTaken') : refusedText(err, t) || err.response?.data?.error || t('auth.registerFailed') });
       }
@@ -307,12 +319,12 @@ export default function LoginPondScreen() {
     setErrors(next);
     if (next.code) return codeRef.current?.focus();
     if (next.newPassword) return newPasswordRef.current?.focus();
-    setBusy(true);
+    sending();
     try {
       await resetPassword(email.trim(), code, newPassword);
     } catch (err) {
       const against = passwordRefused(err, t);
-      if (isBadCode(err)) setErrors({ code: t('auth.badCode') });
+      if (isBadCode(err)) wrongCode();
       else if (against) setErrors({ newPassword: against });
       else setErrors({ form: refusedText(err, t) || err.response?.data?.error || t('login.failedMessage') });
       setBusy(false);
@@ -621,6 +633,7 @@ function createStyles() {
     backBtn: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
     sheetTitle: { ...type.title, fontSize: 21 },
     label: { fontFamily: font.bodySemiBold, fontSize: 12.5, marginBottom: 6, marginLeft: 4 },
+    under: { marginHorizontal: 4 },
     field: {
       flexDirection: 'row',
       alignItems: 'center',

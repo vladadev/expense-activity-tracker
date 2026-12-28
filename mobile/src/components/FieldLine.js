@@ -6,7 +6,7 @@ import { font } from '../theme/scale';
 const ICONS = { danger: 'alert-circle-outline', good: 'checkmark' };
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 6, marginTop: 6, marginHorizontal: 4 },
+  row: { flexDirection: 'row', gap: 6, marginTop: 6 },
   icon: { marginTop: 1 },
   text: { flex: 1, fontFamily: font.body, fontSize: 13, lineHeight: 18 },
   said: { fontFamily: font.bodySemiBold },
