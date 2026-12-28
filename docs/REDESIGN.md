@@ -1355,6 +1355,8 @@ water. The pond is the place you come back to, not the wallpaper.
 
 ## Not design, and on him
 
+- [ ] His own list before Google Play: section 5 of `PLAY_STORE.md`. Remind him
+      of it; he asked to be reminded (28 December 2026).
 - [ ] The Google Play developer account (25 USD, one off).
 - [ ] A list of 12 testers — Play requires them before a closed test can open.
 - [ ] GitHub Pages switched on, for the privacy policy URL Play asks for.

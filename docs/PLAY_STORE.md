@@ -126,6 +126,9 @@ kome vaše finansije nisu namenjene.
 
 ## 5. Šta još treba, a nije napravljeno
 
+- **Pre svega ostalog: lični spisak vlasnika.** Claude: pre prvog builda za
+  prodavnicu podseti Vladimira na odeljak „Before Google Play" u
+  `docs/SECURITY.md`. Taj fajl nije u repou, nego uz njegov bekap
 - **Play Console nalog** — jednokratnih 25 USD, na tebi
 - **Snimci ekrana** — najmanje 2, preporučeno 4–8, u rezoluciji telefona
 - **Grafika za zaglavlje** (feature graphic) — 1024×500
