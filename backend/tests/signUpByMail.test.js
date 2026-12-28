@@ -24,6 +24,22 @@ const newcomer = () => {
   return email;
 };
 
+// The app inside the 1.3.0 installer still asks this way, until it has loaded
+// its first update.
+test('in one step, without a code, nobody gets an account or hears of one', async () => {
+  const { email: taken } = await createUser('Taken');
+  const free = newcomer();
+  const inOneStep = (email, more) => api('/api/auth/register', { method: 'POST', body: { name: 'Nada', email, password: PASSWORD, ...more } });
+  for (const more of [{ format: 2, rules: 2 }, { format: 2 }, {}]) {
+    const res = await inOneStep(free, more);
+    assert.equal(res.status, 400);
+    assert.equal(res.body.code, 'UPDATE_APP');
+    assert.match(res.body.error, /otvori ponovo.*open it again/s, 'the old app shows these words as they are');
+    assert.deepEqual(await inOneStep(taken, more), res);
+  }
+  assert.equal(await User.countDocuments({ email: free }), 0);
+});
+
 describe('the first step', () => {
   test('mails a code and makes nothing yet', async () => {
     const email = newcomer();
@@ -130,8 +146,7 @@ describe('the second step', () => {
     const email = newcomer();
     await start(email);
     const code = codeFor(email);
-    const body = { format: 2, name: 'Earlier', email, password: 'password123' };
-    assert.equal((await api('/api/auth/register', { method: 'POST', body })).status, 201);
+    await createUser('Earlier', email);
     const res = await finish(email, code);
     assert.equal(res.status, 409);
     assert.equal(res.body.code, 'TAKEN');

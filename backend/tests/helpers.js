@@ -54,6 +54,8 @@ async function startTestServer() {
 
 const { cancelPendingListActivity } = require('../src/utils/actionPush');
 const { settled } = require('../src/utils/background');
+const { makeAccount, signedIn } = require('../src/utils/accounts');
+const { outbox } = require('../src/utils/mailer');
 
 async function stopTestServer() {
   cancelPendingListActivity();
@@ -94,18 +96,28 @@ function uniqueEmail(prefix = 'test') {
   return `${prefix}-${Date.now()}-${process.pid}-${counter}@test.invalid`;
 }
 
-// Registers a throwaway account and remembers it for teardown.
-async function createUser(name = 'Tester') {
-  const email = uniqueEmail(name.toLowerCase());
-  const res = await api('/api/auth/register', {
-    method: 'POST',
-    body: { format: 2, name, email, password: 'password123' },
-  });
-  if (res.status !== 201) {
-    throw new Error(`Could not create test user: ${JSON.stringify(res.body)}`);
-  }
+// A throwaway account, remembered for teardown. Made as the last step of signing
+// up makes it, without the form and the mailed code: those are tested in
+// signUpByMail.test.js. Its password is shorter than a new one may be, as the
+// ones from before that rule are.
+async function createUser(name = 'Tester', email = uniqueEmail(name.toLowerCase())) {
   createdEmails.push(email);
-  return { token: res.body.token, user: res.body.user, email };
+  const user = await makeAccount({ name, email, password: 'password123' });
+  if (!user) throw new Error(`Could not create test user ${email}`);
+  // As it arrives at the app.
+  const { token, user: shown } = JSON.parse(JSON.stringify(await signedIn(user)));
+  return { token, user: shown, email };
+}
+
+// Signing up the way the app does it: the form, then the code from the mail.
+// The answer to the last step, or to the form when that was refused.
+async function signUp(form) {
+  const body = { format: 2, ...form };
+  const asked = await api('/api/auth/register/start', { method: 'POST', body });
+  if (asked.status !== 200) return asked;
+  const to = form.email.trim().toLowerCase();
+  const code = outbox.filter((m) => m.to === to).at(-1).text.match(/\b(\d{6})\b/)?.[1];
+  return api('/api/auth/register/finish', { method: 'POST', body: { ...body, code } });
 }
 
 // Takes `guest` all the way into a household of `host`'s: a code, the request,
@@ -160,4 +172,4 @@ function removeLater(email) {
   createdEmails.push(email);
 }
 
-module.exports = { bring, removeLater, startTestServer, stopTestServer, api, createUser, cleanupTestData, uniqueEmail };
+module.exports = { bring, removeLater, startTestServer, stopTestServer, api, createUser, signUp, cleanupTestData, uniqueEmail };

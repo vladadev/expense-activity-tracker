@@ -21,7 +21,6 @@ const MINUTE = 60 * 1000;
 // the mailbox has a daily limit.
 const LIMITS = {
   login: { path: '/api/auth/login', windowMs: 15 * MINUTE, max: 20, onlyRefused: true },
-  register: { path: '/api/auth/register', windowMs: 60 * MINUTE, max: 10 },
   signUpCode: { path: '/api/auth/register/start', windowMs: 60 * MINUTE, max: 10 },
   signUp: { path: '/api/auth/register/finish', windowMs: 60 * MINUTE, max: 20, onlyRefused: true },
   forgot: { path: '/api/auth/forgot-password', windowMs: 60 * MINUTE, max: 10 },

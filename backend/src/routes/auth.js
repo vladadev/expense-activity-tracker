@@ -7,11 +7,12 @@ const { inBackground } = require('../utils/background');
 const passwords = require('../utils/passwords');
 const User = require('../models/User');
 const Session = require('../models/Session');
-const { startSession, renew, keepSession } = require('../utils/sessions');
+const { makeAccount, shownToSelf, signedIn } = require('../utils/accounts');
+const { renew, keepSession } = require('../utils/sessions');
 const { id: anId, read } = require('../utils/fields');
 const requireAuth = require('../middleware/auth');
 const { logAction } = require('../utils/audit');
-const { createHouseholdFor, membersOf, signInHousehold } = require('../utils/household');
+const { membersOf, signInHousehold } = require('../utils/household');
 const { cleanName, MAX_NAME } = require('../utils/names');
 const { cleanEmail, checkNewPassword } = require('../utils/credentials');
 const { keyFor, placeOf, take, forgive, tooSoon } = require('../utils/slowDown');
@@ -25,6 +26,10 @@ const router = express.Router();
 // as they are and does not say its language, hence both.
 function knowsSessions(req, res, next) {
   if (req.body?.format === 2) return next();
+  updateFirst(req, res);
+}
+
+function updateFirst(req, res) {
   res.status(400).json({
     error:
       'Aplikacija mora da se ažurira. Zatvori je, otvori ponovo i pokušaj još jednom.\n\n' +
@@ -83,49 +88,9 @@ async function readAccount(body) {
 
 const TAKEN = { error: 'An account with this email already exists', code: 'TAKEN' };
 
-// Creates the account AND its own household, so a new user can start tracking
-// immediately and invite a partner later. Null when the address has one.
-async function makeAccount({ name, email, password }, more = {}) {
-  const passwordHash = await passwords.hash(password);
-  let user;
-  try {
-    user = await User.create({ name, email, passwordHash, ...more });
-  } catch (err) {
-    if (err.code === 11000) return null;
-    throw err;
-  }
-  const household = await createHouseholdFor(user);
-  logAction({
-    userId: user._id,
-    userName: user.name,
-    householdId: household._id,
-    action: 'create',
-    entityType: 'auth',
-  });
-  return user;
-}
-
-// An account as its own app sees it: `id`, not `_id`, and the same however it
-// was asked for.
-const shownToSelf = ({ _id, name, email, household, lang }) => ({ id: _id, name, email, household, lang: lang || null });
-
-// The answer to every way of signing in.
-const signedIn = async (user, device) => ({
-  ...(await startSession(user, device)),
-  user: shownToSelf(user),
-});
-
-// POST /api/auth/register — in one step, for the app that has no screen for the
-// code. It tells whether an address has an account, so it goes once the phones
-// have the other one.
-router.post('/register', knowsSessions, async (req, res) => {
-  const account = await readAccount(req.body);
-  if (account.error) return res.status(400).json({ error: account.error });
-  if (await User.exists({ email: account.email })) return res.status(409).json(TAKEN);
-  const user = await makeAccount(account);
-  if (!user) return res.status(409).json(TAKEN);
-  res.status(201).json(await signedIn(user, req.body.device));
-});
+// POST /api/auth/register — in one step, without a code. Only an app that has to
+// update still asks this way, and it hears nothing else, whatever the address.
+router.post('/register', updateFirst);
 
 // POST /api/auth/register/start { name, email, password, lang } — checks the
 // form and mails a code. Whoever already has an account gets a mail that says

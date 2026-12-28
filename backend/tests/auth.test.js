@@ -1,6 +1,6 @@
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser, uniqueEmail } = require('./helpers');
+const { startTestServer, stopTestServer, api, createUser } = require('./helpers');
 
 before(async () => {
   const { dbName } = await startTestServer();
@@ -28,30 +28,8 @@ describe('registration', () => {
     assert.ok(res.body.categories.length > 0, 'expected starter categories');
   });
 
-  test('rejects a password shorter than 8 characters', async () => {
-    const res = await api('/api/auth/register', {
-      method: 'POST',
-      body: { format: 2, name: 'Short', email: uniqueEmail('short'), password: 'abc' },
-    });
-    assert.equal(res.status, 400);
-  });
-
-  test('rejects a malformed email', async () => {
-    const res = await api('/api/auth/register', {
-      method: 'POST',
-      body: { format: 2, name: 'Bad', email: 'not-an-email', password: 'password123' },
-    });
-    assert.equal(res.status, 400);
-  });
-
-  test('rejects a duplicate email', async () => {
-    const { email } = await createUser('Original');
-    const res = await api('/api/auth/register', {
-      method: 'POST',
-      body: { format: 2, name: 'Copy', email, password: 'password123' },
-    });
-    assert.equal(res.status, 409);
-  });
+  // What the form refuses, and an address that has one, are in
+  // signUpByMail.test.js.
 });
 
 describe('login', () => {

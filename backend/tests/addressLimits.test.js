@@ -3,7 +3,7 @@ process.env.LIMITS_IN_TESTS = 'on';
 
 const { test, before, after, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer, stopTestServer, api, createUser, removeLater, uniqueEmail } = require('./helpers');
+const { startTestServer, stopTestServer, api, createUser, uniqueEmail } = require('./helpers');
 const { LIMITS } = require('../src/middleware/limits');
 
 before(startTestServer);
@@ -77,20 +77,7 @@ describe('each thing has its own', () => {
     assert.equal((await wrongSignIn(address)).status, 401);
   });
 
-  test('signing up', async () => {
-    const address = someone();
-    const signUp = () => {
-      const email = uniqueEmail('many');
-      removeLater(email);
-      return from(address, '/api/auth/register', { format: 2, name: 'Many', email, password: 'password123' });
-    };
-    const { through, held } = await untilHeld(signUp);
-    assert.equal(through, LIMITS.register.max);
-    told(held);
-    assert.equal((await from(someone(), '/api/auth/register', { format: 2, name: '' })).status, 400, 'elsewhere it goes on');
-  });
-
-  test('signing up with a code: asking for one, and guessing at one', async () => {
+  test('signing up: asking for a code, and guessing at one', async () => {
     const address = someone();
     const asking = await untilHeld(() => from(address, '/api/auth/register/start', { format: 2, email: 'not an address' }));
     assert.equal(asking.through, LIMITS.signUpCode.max);
@@ -100,7 +87,7 @@ describe('each thing has its own', () => {
     const guessing = await untilHeld(guess);
     assert.equal(guessing.through, LIMITS.signUp.max);
     told(guessing.held);
-    assert.equal((await from(address, '/api/auth/register', { format: 2, name: '' })).status, 400, 'counted apart from the old way');
+    assert.equal((await from(someone(), '/api/auth/register/start', { format: 2, name: '' })).status, 400, 'elsewhere it goes on');
   });
 
   test('asking for a code by email, whatever the answer was', async () => {
