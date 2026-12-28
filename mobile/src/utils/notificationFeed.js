@@ -99,6 +99,8 @@ export function notificationTarget(source) {
     return { entityType: source.entityType, ids };
   }
   if (source.action === 'delete') return null;
+  // About the account and not about a record, so there is no id.
+  if (source.entityType === 'twoStep') return { entityType: 'twoStep', ids: [] };
   const ids = (source.entityIds || (source.entityId ? [source.entityId] : [])).filter(Boolean).map(String);
   if (!source.entityType || ids.length === 0) return null;
   const target = { entityType: source.entityType, ids };

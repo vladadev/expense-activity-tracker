@@ -36,6 +36,9 @@ export function cleanResetCode(value) {
 // before it stopped, should it ever be put back to that.
 export const isBadCode = (err) => ['BAD_CODE', 'wrong', 'expired'].includes(err?.response?.data?.code);
 
+// The first step was too long ago, or the password has changed since.
+export const isStartAgain = (err) => err?.response?.data?.code === 'START_AGAIN';
+
 // What the app opens with after signing up with a code: [kind, text], or null
 // when there is nothing to say.
 export function signUpNotice({ asked, joinError }, t) {

@@ -20,6 +20,7 @@ import { formatTime, formatShortDateTime } from '../i18n/dateFormat';
 import { latestActivity, memberCard } from '../utils/activityFeed';
 import { memberLine } from '../utils/memberNews';
 import { localDayKey } from '../utils/notificationFeed';
+import { stateLine } from '../utils/twoStep';
 import { isErrorReportingEnabled, sendTestEvent } from '../utils/errorReporting';
 import { checkForUpdateNow } from '../utils/useAppUpdates';
 import { font, space } from '../theme/scale';
@@ -45,6 +46,7 @@ export default function SettingsPondScreen({ navigation }) {
   const [household, setHousehold] = useState(null);
   const [latest, setLatest] = useState(null);
   const [devices, setDevices] = useState(null);
+  const [twoStep, setTwoStep] = useState(null);
   const [checking, setChecking] = useState(false);
   const [testing, setTesting] = useState(false);
   const { pending, refused, unconfirmed } = useOfflineQueue();
@@ -52,7 +54,8 @@ export default function SettingsPondScreen({ navigation }) {
   const [signingOut, setSigningOut] = useState(false);
 
   // Small reads, each allowed to fail on its own: without them the card has no
-  // number and two rows no line under them, and nothing else.
+  // number, two rows no line under them and one row is missing, and nothing
+  // else.
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -64,6 +67,9 @@ export default function SettingsPondScreen({ navigation }) {
         .catch(() => {});
       cachedGet('/auth/sessions', { noHousehold: true })
         .then((res) => !cancelled && setDevices(res.data.sessions.length))
+        .catch(() => {});
+      cachedGet('/auth/two-step', { noHousehold: true })
+        .then((res) => !cancelled && setTwoStep(res.data))
         .catch(() => {});
       return () => {
         cancelled = true;
@@ -133,6 +139,7 @@ export default function SettingsPondScreen({ navigation }) {
     ]);
   }
 
+  const twoStepLine = stateLine(twoStep, t, language);
   const categoryCount = (expenseCategories?.length || 0) + (eventCategories?.length || 0);
   const updateId = Updates.updateId ? Updates.updateId.slice(0, 8) : 'embedded';
 
@@ -193,6 +200,9 @@ export default function SettingsPondScreen({ navigation }) {
             chevron
             onPress={() => navigation.navigate('Devices')}
           />
+          {twoStepLine ? (
+            <Row icon="shield-checkmark-outline" title={t('twoStep.title')} sub={twoStepLine} chevron onPress={() => navigation.navigate('TwoStep')} />
+          ) : null}
         </Group>
 
         <Pressable onPress={handleLogout} accessibilityRole="button" style={({ pressed }) => [styles.logout, pressed && { opacity: 0.6 }]}>

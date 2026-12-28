@@ -1,15 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, Animated, BackHandler, Keyboard } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, Animated, BackHandler, Keyboard } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import client from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import { useTheme } from '../context/ThemeContext';
-import FieldLine from '../components/FieldLine';
 import FormError from '../components/FormError';
 import PasswordLine from '../components/PasswordLine';
 import ResendLink, { CODE_GAP_MS } from '../components/ResendLink';
+import SecondStep from '../components/auth/SecondStep';
+import { DigitsField, Field, MARK, TextLink, WithBold } from '../components/auth/parts';
 import DecideButton from '../components/buttons/DecideButton';
 import { PondPad } from '../components/EmptyState';
 import { tint } from '../components/money/parts';
@@ -31,67 +32,6 @@ const PROMISES = [
   { icon: 'list-outline', title: 'welcome.p3', sub: 'welcome.p3sub' },
 ];
 
-function Field({ icon, label, error, below, secure, inputRef, styles, theme, right, ...input }) {
-  const [focused, setFocused] = useState(false);
-  const [shown, setShown] = useState(false);
-  return (
-    <View style={{ marginBottom: 12 }}>
-      <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
-      <View
-        style={[
-          styles.field,
-          // By night the sheet is the raised surface, so a field sinks into it.
-          { backgroundColor: theme.isDark ? theme.background : theme.surface, borderColor: theme.border },
-          focused && { borderColor: theme.primary, borderWidth: 1.5 },
-          !!error && { borderColor: theme.danger, borderWidth: 1.5 },
-        ]}
-      >
-        <Ionicons name={icon} size={19} color={theme.textSecondary} />
-        <TextInput
-          ref={inputRef}
-          style={[styles.input, { color: theme.text }]}
-          placeholderTextColor={theme.textSecondary}
-          secureTextEntry={secure && !shown}
-          autoCapitalize="none"
-          autoCorrect={false}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          {...input}
-        />
-        {right}
-        {secure && (
-          <Pressable onPress={() => setShown((s) => !s)} hitSlop={12} style={styles.eye} accessibilityRole="button">
-            <Ionicons name={shown ? 'eye-off-outline' : 'eye-outline'} size={20} color={theme.textSecondary} />
-          </Pressable>
-        )}
-      </View>
-      <View style={styles.under}>{error ? <FieldLine text={error} tone="danger" /> : below}</View>
-    </View>
-  );
-}
-
-// "We sent a code to …", with the address standing out: a mistyped one is why
-// a code does not come.
-function SentTo({ email, styles, theme }) {
-  const { t } = useSettings();
-  const [before, after] = t('auth.codeSentTo', { email: '\n' }).split('\n');
-  return (
-    <Text style={[styles.body, { color: theme.textSecondary }]}>
-      {before}
-      <Text style={{ color: theme.text, fontFamily: font.bodySemiBold }}>{email}</Text>
-      {after}
-    </Text>
-  );
-}
-
-function TextLink({ children, onPress, styles, theme, align = 'center' }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={8} style={[styles.linkHit, { alignSelf: align === 'center' ? 'center' : 'flex-end' }]}>
-      <Text style={[styles.link, { color: theme.primary }]}>{children}</Text>
-    </Pressable>
-  );
-}
-
 export default function LoginPondScreen() {
   const { login, startSignUp, finishSignUp, resetPassword, ended } = useAuth();
   const { t, language } = useSettings();
@@ -104,6 +44,11 @@ export default function LoginPondScreen() {
   // Whether a code was mailed, and the sheet is waiting for it.
   const [awaitingCode, setAwaitingCode] = useState(false);
   const [codeSentAt, setCodeSentAt] = useState(0);
+  // Past the password, and the account asks for a second step: { ticket, email,
+  // password? }, which of its faces is up, and the title when it is not one of
+  // the usual ones. See SecondStep.
+  const [half, setHalf] = useState(null);
+  const [step, setStep] = useState({ face: 'app' });
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -127,17 +72,38 @@ export default function LoginPondScreen() {
     setErrors({});
     if (next === 'register') setInviteOpen(withInvite || inviteOpen);
     setAwaitingCode(false);
+    setHalf(null);
     setSheet(next);
   }
 
   function close() {
     if (busy) return;
     setErrors({});
+    setHalf(null);
     setSheet(null);
+  }
+
+  function askSecond(ticket, newPassword) {
+    setHalf({ ticket, email: email.trim(), password: newPassword });
+    setStep({ face: 'app' });
+    setErrors({});
+  }
+
+  // Out of the second step, to where its first one starts. After a forgotten
+  // password that is a new mailed code: the one before is spent.
+  function restart(why) {
+    setHalf(null);
+    setAwaitingCode(false);
+    setErrors(why ? { form: why } : {});
   }
 
   // One step at a time, for the arrow and for the phone's own back button.
   function back() {
+    if (half) {
+      if (busy) return undefined;
+      const before = { backup: 'app', lost: 'backup' }[step.face];
+      return before ? setStep({ face: before }) : restart();
+    }
     if (!awaitingCode) return close();
     if (busy) return;
     setErrors({});
@@ -211,11 +177,13 @@ export default function LoginPondScreen() {
     if (next.password) return passwordRef.current?.focus();
     sending();
     try {
-      await login(email.trim(), password);
+      const asked = await login(email.trim(), password);
+      if (!asked) return;
+      askSecond(asked.ticket);
     } catch (err) {
       setErrors({ form: signInFailure(err, t) });
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   // The details, which stay on this phone until the code is in as well.
@@ -321,25 +289,31 @@ export default function LoginPondScreen() {
     if (next.newPassword) return newPasswordRef.current?.focus();
     sending();
     try {
-      await resetPassword(email.trim(), code, newPassword);
+      const asked = await resetPassword(email.trim(), code, newPassword);
+      if (!asked) return;
+      askSecond(asked.ticket, newPassword);
     } catch (err) {
       const against = passwordRefused(err, t);
       if (isBadCode(err)) wrongCode();
       else if (against) setErrors({ newPassword: against });
       else setErrors({ form: refusedText(err, t) || err.response?.data?.error || t('login.failedMessage') });
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   const signingUp = sheet === 'register';
   // Which of the forms the sheet is showing.
-  const face = !awaitingCode ? sheet : signingUp ? 'confirm' : 'reset';
+  const face = half ? step.face : !awaitingCode ? sheet : signingUp ? 'confirm' : 'reset';
   const title = {
     login: t('auth.tabLogin'),
     register: t('auth.tabRegister'),
     confirm: t('auth.confirmTitle'),
     forgot: t('auth.forgotTitle'),
     reset: t('auth.forgotTitle'),
+    app: t('twoStep.second'),
+    backup: t('twoStep.backup'),
+    lost: t('twoStep.lost'),
+    ending: step.title,
   }[face];
 
   return (
@@ -410,190 +384,184 @@ export default function LoginPondScreen() {
                 <Text style={[styles.sheetTitle, { color: theme.text }]}>{title}</Text>
               </View>
 
-              {face === 'register' &&
-                (inviteOpen ? (
-                  <View style={[styles.invite, { backgroundColor: tint(theme.primary, theme.isDark ? 0.14 : 0.08), borderColor: tint(theme.primary, 0.45) }]}>
+              {half ? (
+                <SecondStep
+                  half={half}
+                  face={step.face}
+                  onFace={(next, heading) => setStep({ face: next, title: heading })}
+                  busy={busy}
+                  setBusy={setBusy}
+                  onRestart={restart}
+                />
+              ) : (
+                <>
+                  {face === 'register' &&
+                    (inviteOpen ? (
+                      <View style={[styles.invite, { backgroundColor: tint(theme.primary, theme.isDark ? 0.14 : 0.08), borderColor: tint(theme.primary, 0.45) }]}>
+                        <Field
+                          icon="ticket-outline"
+                          label={t('auth.inviteLabel')}
+                          inputRef={inviteRef}
+                          error={errors.invite}
+                          value={groupInviteCode(invite)}
+                          placeholder={t('household.codePlaceholder')}
+                          autoCapitalize="characters"
+                          onChangeText={(v) => {
+                            setInvite(cleanInviteCode(v));
+                            clear('invite');
+                          }}
+                          returnKeyType="next"
+                          onSubmitEditing={() => nameRef.current?.focus()}
+                          right={
+                            <Pressable onPress={() => { setInviteOpen(false); setInvite(''); clear('invite'); }} hitSlop={8}>
+                              <Text style={[styles.remove, { color: theme.textSecondary }]}>{t('auth.inviteRemove')}</Text>
+                            </Pressable>
+                          }
+                        />
+                        <Text style={[styles.hint, { color: theme.textSecondary }]}>{t('auth.inviteHint')}</Text>
+                      </View>
+                    ) : (
+                      <Pressable onPress={() => { setInviteOpen(true); setTimeout(() => inviteRef.current?.focus(), 50); }} style={[styles.inviteAdd, { borderColor: tint(theme.primary, 0.45) }]}>
+                        <Ionicons name="ticket-outline" size={19} color={theme.primary} />
+                        <Text style={[styles.inviteAddText, { color: theme.primary }]}>{t('auth.inviteAdd')}</Text>
+                      </Pressable>
+                    ))}
+
+                  {face === 'register' && (
                     <Field
-                      icon="ticket-outline"
-                      label={t('auth.inviteLabel')}
-                      inputRef={inviteRef}
-                      styles={styles}
-                      theme={theme}
-                      error={errors.invite}
-                      value={groupInviteCode(invite)}
-                      placeholder={t('household.codePlaceholder')}
-                      autoCapitalize="characters"
-                      onChangeText={(v) => {
-                        setInvite(cleanInviteCode(v));
-                        clear('invite');
-                      }}
+                      icon="person-outline"
+                      label={t('auth.name')}
+                      inputRef={nameRef}
+                      error={errors.name}
+                      value={name}
+                      maxLength={60}
+                      placeholder={t('auth.namePlaceholder')}
+                      autoCapitalize="words"
+                      onChangeText={(v) => { setName(v); clear('name'); }}
                       returnKeyType="next"
-                      onSubmitEditing={() => nameRef.current?.focus()}
-                      right={
-                        <Pressable onPress={() => { setInviteOpen(false); setInvite(''); clear('invite'); }} hitSlop={8}>
-                          <Text style={[styles.remove, { color: theme.textSecondary }]}>{t('auth.inviteRemove')}</Text>
-                        </Pressable>
-                      }
+                      onSubmitEditing={() => emailRef.current?.focus()}
                     />
-                    <Text style={[styles.hint, { color: theme.textSecondary }]}>{t('auth.inviteHint')}</Text>
+                  )}
+
+                  {!awaitingCode && (
+                    <>
+                      {face === 'forgot' && <Text style={[styles.body, { color: theme.textSecondary }]}>{t('auth.forgotBody')}</Text>}
+                      <Field
+                        icon="mail-outline"
+                        label={t('login.email')}
+                        inputRef={emailRef}
+                        error={errors.email}
+                        value={email}
+                        placeholder={t('auth.emailPlaceholder')}
+                        keyboardType="email-address"
+                        autoFocus={sheet === 'login' || sheet === 'forgot'}
+                        onChangeText={(v) => { setEmail(v); clear('email'); }}
+                        returnKeyType={sheet === 'forgot' ? 'send' : 'next'}
+                        onSubmitEditing={sheet === 'forgot' ? sendCode : () => passwordRef.current?.focus()}
+                      />
+                    </>
+                  )}
+
+                  {(face === 'login' || face === 'register') && (
+                    <Field
+                      icon="lock-closed-outline"
+                      label={t('login.password')}
+                      inputRef={passwordRef}
+                      secure
+                      error={errors.password}
+                      value={password}
+                      below={signingUp ? <PasswordLine password={password} /> : null}
+                      placeholder={signingUp ? undefined : '••••••••'}
+                      onChangeText={(v) => { setPassword(v); clear('password'); }}
+                      returnKeyType="done"
+                      onSubmitEditing={sheet === 'login' ? submitLogin : submitRegister}
+                    />
+                  )}
+
+                  {sheet === 'login' && (
+                    <TextLink onPress={() => open('forgot')} align="right">
+                      {t('auth.forgot')}
+                    </TextLink>
+                  )}
+
+                  {awaitingCode && (
+                    <>
+                      <WithBold text={t('auth.codeSentTo', { email: MARK })} bold={email.trim()} />
+                      <DigitsField
+                        label={t('auth.codeLabel')}
+                        inputRef={codeRef}
+                        error={errors.code}
+                        value={code}
+                        onChangeText={(v) => {
+                          const c = cleanResetCode(v);
+                          setCode(c);
+                          clear('code');
+                          if (c.length !== 6 || c === code) return;
+                          if (signingUp) submitSignUpCode(c);
+                          else newPasswordRef.current?.focus();
+                        }}
+                      />
+                    </>
+                  )}
+
+                  {face === 'reset' && (
+                    <Field
+                      icon="lock-closed-outline"
+                      label={t('auth.newPassword')}
+                      inputRef={newPasswordRef}
+                      secure
+                      error={errors.newPassword}
+                      value={newPassword}
+                      below={<PasswordLine password={newPassword} />}
+                      onChangeText={(v) => { setNewPassword(v); clear('newPassword'); }}
+                      returnKeyType="done"
+                      onSubmitEditing={submitReset}
+                    />
+                  )}
+
+                  <FormError message={errors.form} style={{ marginTop: 4 }} />
+
+                  <View style={[styles.row, { marginTop: 14 }]}>
+                    {face === 'login' && (
+                      <DecideButton busy={busy} onPress={submitLogin} label={busy ? t('login.loading') : t('login.button')} />
+                    )}
+                    {face === 'register' && (
+                      <DecideButton busy={busy} onPress={submitRegister} label={busy ? t('auth.sending') : t('auth.continue')} />
+                    )}
+                    {face === 'confirm' && (
+                      <DecideButton
+                        busy={busy}
+                        onPress={() => submitSignUpCode(code)}
+                        label={busy ? t('auth.creating') : inviteOpen && invite ? t('auth.createAndEnter') : t('auth.createAccount')}
+                      />
+                    )}
+                    {face === 'forgot' && (
+                      <DecideButton busy={busy} onPress={sendCode} label={busy ? t('auth.sending') : t('auth.sendCode')} />
+                    )}
+                    {face === 'reset' && (
+                      <DecideButton busy={busy} onPress={submitReset} label={busy ? t('auth.saving') : t('auth.saveAndEnter')} />
+                    )}
                   </View>
-                ) : (
-                  <Pressable onPress={() => { setInviteOpen(true); setTimeout(() => inviteRef.current?.focus(), 50); }} style={[styles.inviteAdd, { borderColor: tint(theme.primary, 0.45) }]}>
-                    <Ionicons name="ticket-outline" size={19} color={theme.primary} />
-                    <Text style={[styles.inviteAddText, { color: theme.primary }]}>{t('auth.inviteAdd')}</Text>
-                  </Pressable>
-                ))}
 
-              {face === 'register' && (
-                <Field
-                  icon="person-outline"
-                  label={t('auth.name')}
-                  inputRef={nameRef}
-                  styles={styles}
-                  theme={theme}
-                  error={errors.name}
-                  value={name}
-                  maxLength={60}
-                  placeholder={t('auth.namePlaceholder')}
-                  autoCapitalize="words"
-                  onChangeText={(v) => { setName(v); clear('name'); }}
-                  returnKeyType="next"
-                  onSubmitEditing={() => emailRef.current?.focus()}
-                />
-              )}
-
-              {!awaitingCode && (
-                <>
-                  {face === 'forgot' && <Text style={[styles.body, { color: theme.textSecondary }]}>{t('auth.forgotBody')}</Text>}
-                  <Field
-                    icon="mail-outline"
-                    label={t('login.email')}
-                    inputRef={emailRef}
-                    styles={styles}
-                    theme={theme}
-                    error={errors.email}
-                    value={email}
-                    placeholder={t('auth.emailPlaceholder')}
-                    keyboardType="email-address"
-                    autoFocus={sheet === 'login' || sheet === 'forgot'}
-                    onChangeText={(v) => { setEmail(v); clear('email'); }}
-                    returnKeyType={sheet === 'forgot' ? 'send' : 'next'}
-                    onSubmitEditing={sheet === 'forgot' ? sendCode : () => passwordRef.current?.focus()}
-                  />
+                  {sheet === 'login' && (
+                    <Pressable onPress={() => open('register')} hitSlop={8} style={[styles.linkHit, { alignSelf: 'center', marginTop: 10 }]}>
+                      <Text style={[styles.linkLead, { color: theme.textSecondary }]}>
+                        {t('auth.noAccount')} <Text style={{ color: theme.primary, fontFamily: font.bodySemiBold }}>{t('auth.tabRegister')}</Text>
+                      </Text>
+                    </Pressable>
+                  )}
+                  {awaitingCode && (
+                    <View style={styles.twoLinks}>
+                      <ResendLink sentAt={codeSentAt} disabled={busy} onPress={signingUp ? askForSignUpCode : sendCode} />
+                      <TextLink onPress={otherEmail}>{t('auth.otherEmail')}</TextLink>
+                    </View>
+                  )}
+                  {face === 'confirm' && (
+                    <View style={[styles.note, { backgroundColor: tint(theme.primary, theme.isDark ? 0.14 : 0.08) }]}>
+                      <Text style={[styles.noteText, { color: theme.text }]}>{t('auth.codeNote')}</Text>
+                    </View>
+                  )}
                 </>
-              )}
-
-              {(face === 'login' || face === 'register') && (
-                <Field
-                  icon="lock-closed-outline"
-                  label={t('login.password')}
-                  inputRef={passwordRef}
-                  styles={styles}
-                  theme={theme}
-                  secure
-                  error={errors.password}
-                  value={password}
-                  below={signingUp ? <PasswordLine password={password} /> : null}
-                  placeholder={signingUp ? undefined : '••••••••'}
-                  onChangeText={(v) => { setPassword(v); clear('password'); }}
-                  returnKeyType="done"
-                  onSubmitEditing={sheet === 'login' ? submitLogin : submitRegister}
-                />
-              )}
-
-              {sheet === 'login' && (
-                <TextLink onPress={() => open('forgot')} styles={styles} theme={theme} align="right">
-                  {t('auth.forgot')}
-                </TextLink>
-              )}
-
-              {awaitingCode && (
-                <>
-                  <SentTo email={email.trim()} styles={styles} theme={theme} />
-                  <Field
-                    icon="keypad-outline"
-                    label={t('auth.codeLabel')}
-                    inputRef={codeRef}
-                    styles={styles}
-                    theme={theme}
-                    error={errors.code}
-                    value={code}
-                    placeholder="000000"
-                    // No maxLength: it would cut a pasted code before the spaces are taken out.
-                    keyboardType="number-pad"
-                    textContentType="oneTimeCode"
-                    autoComplete="sms-otp"
-                    style={[styles.input, styles.codeInput, { color: theme.text }]}
-                    onChangeText={(v) => {
-                      const c = cleanResetCode(v);
-                      setCode(c);
-                      clear('code');
-                      if (c.length !== 6 || c === code) return;
-                      if (signingUp) submitSignUpCode(c);
-                      else newPasswordRef.current?.focus();
-                    }}
-                  />
-                </>
-              )}
-
-              {face === 'reset' && (
-                <Field
-                  icon="lock-closed-outline"
-                  label={t('auth.newPassword')}
-                  inputRef={newPasswordRef}
-                  styles={styles}
-                  theme={theme}
-                  secure
-                  error={errors.newPassword}
-                  value={newPassword}
-                  below={<PasswordLine password={newPassword} />}
-                  onChangeText={(v) => { setNewPassword(v); clear('newPassword'); }}
-                  returnKeyType="done"
-                  onSubmitEditing={submitReset}
-                />
-              )}
-
-              <FormError message={errors.form} style={{ marginTop: 4 }} />
-
-              <View style={[styles.row, { marginTop: 14 }]}>
-                {face === 'login' && (
-                  <DecideButton busy={busy} onPress={submitLogin} label={busy ? t('login.loading') : t('login.button')} />
-                )}
-                {face === 'register' && (
-                  <DecideButton busy={busy} onPress={submitRegister} label={busy ? t('auth.sending') : t('auth.continue')} />
-                )}
-                {face === 'confirm' && (
-                  <DecideButton
-                    busy={busy}
-                    onPress={() => submitSignUpCode(code)}
-                    label={busy ? t('auth.creating') : inviteOpen && invite ? t('auth.createAndEnter') : t('auth.createAccount')}
-                  />
-                )}
-                {face === 'forgot' && (
-                  <DecideButton busy={busy} onPress={sendCode} label={busy ? t('auth.sending') : t('auth.sendCode')} />
-                )}
-                {face === 'reset' && (
-                  <DecideButton busy={busy} onPress={submitReset} label={busy ? t('auth.saving') : t('auth.saveAndEnter')} />
-                )}
-              </View>
-
-              {sheet === 'login' && (
-                <Pressable onPress={() => open('register')} hitSlop={8} style={[styles.linkHit, { alignSelf: 'center', marginTop: 10 }]}>
-                  <Text style={[styles.linkLead, { color: theme.textSecondary }]}>
-                    {t('auth.noAccount')} <Text style={{ color: theme.primary, fontFamily: font.bodySemiBold }}>{t('auth.tabRegister')}</Text>
-                  </Text>
-                </Pressable>
-              )}
-              {awaitingCode && (
-                <View style={styles.twoLinks}>
-                  <ResendLink sentAt={codeSentAt} disabled={busy} onPress={signingUp ? askForSignUpCode : sendCode} />
-                  <TextLink onPress={otherEmail} styles={styles} theme={theme}>{t('auth.otherEmail')}</TextLink>
-                </View>
-              )}
-              {face === 'confirm' && (
-                <View style={[styles.note, { backgroundColor: tint(theme.primary, theme.isDark ? 0.14 : 0.08) }]}>
-                  <Text style={[styles.noteText, { color: theme.text }]}>{t('auth.codeNote')}</Text>
-                </View>
               )}
             </ScrollView>
           </Animated.View>
@@ -616,7 +584,6 @@ function createStyles() {
     row: { flexDirection: 'row' },
     linkHit: { minHeight: HIT, justifyContent: 'center', paddingHorizontal: 6 },
     linkLead: { ...type.body, fontSize: 14 },
-    link: { fontFamily: font.bodySemiBold, fontSize: 14 },
     backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10,18,15,0.45)' },
     sheet: {
       position: 'absolute',
@@ -632,21 +599,6 @@ function createStyles() {
     sheetHead: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 12, marginLeft: -10 },
     backBtn: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
     sheetTitle: { ...type.title, fontSize: 21 },
-    label: { fontFamily: font.bodySemiBold, fontSize: 12.5, marginBottom: 6, marginLeft: 4 },
-    under: { marginHorizontal: 4 },
-    field: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      height: 54,
-      borderRadius: 14,
-      borderWidth: 1,
-      paddingLeft: 14,
-      paddingRight: 6,
-    },
-    input: { flex: 1, height: 52, fontFamily: font.body, fontSize: 15, paddingVertical: 0 },
-    codeInput: { fontFamily: font.monoMedium, fontSize: 20, letterSpacing: 6 },
-    eye: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
     body: { ...type.body, fontSize: 14, lineHeight: 20, marginBottom: 12 },
     invite: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 16, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, marginBottom: 14 },
     hint: { ...type.secondary, marginTop: -4, marginLeft: 4 },

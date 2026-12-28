@@ -90,6 +90,12 @@ test('a household no longer yours opens nothing', async () => {
   expect(d.calls.switchTo).toEqual([]);
 });
 
+test('a warning about two-step sign-in opens where it can be kept on', async () => {
+  const d = deps();
+  expect(await openNotificationTarget({ entityType: 'twoStep', ids: [] }, d)).toBe('opened');
+  expect(d.calls.navigate).toEqual([['Settings', { screen: 'TwoStep', initial: false }]]);
+});
+
 test('nothing to open does nothing', async () => {
   const d = deps();
   expect(await openNotificationTarget(null, d)).toBe('nothing');

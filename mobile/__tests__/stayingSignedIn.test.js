@@ -64,7 +64,7 @@ test('signing in asks for a session of this phone’s own', async () => {
   await start();
   answers['/auth/login'] = ok({ ...pair, user: ANA });
   await act(async () => { await auth.login('ana@primer.rs', 'password'); });
-  expect(sent.at(-1).body).toEqual({ email: 'ana@primer.rs', password: 'password', format: 2, device: 'Galaxy A54' });
+  expect(sent.at(-1).body).toEqual({ email: 'ana@primer.rs', password: 'password', format: 2, steps: 2, device: 'Galaxy A54' });
   expect(await kept()).toEqual(['T2', 'R2']);
 });
 

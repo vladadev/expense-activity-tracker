@@ -62,6 +62,7 @@ const NAME = 'person-outline';
 const EMAIL = 'mail-outline';
 const LOCK = 'lock-closed-outline';
 const CODE = 'keypad-outline';
+const KEY = 'key-outline';
 const to = (url) => sent.filter((r) => r.url === url).map((r) => r.body);
 const later = (ms) => act(async () => { jest.advanceTimersByTime(ms); });
 
@@ -261,7 +262,7 @@ describe('a forgotten password', () => {
     await type(LOCK, PASSWORD);
     answers[RESET] = SIGNED_IN;
     await press('Sačuvaj i uđi');
-    expect(to(RESET)).toEqual([{ email: NADA.email, code: '482931', password: PASSWORD, format: 2, rules: 2, device: 'Galaxy A54' }]);
+    expect(to(RESET)).toEqual([{ email: NADA.email, code: '482931', password: PASSWORD, format: 2, rules: 2, steps: 2, device: 'Galaxy A54' }]);
     expect(auth.user.id).toBe('n');
   });
 
@@ -342,5 +343,190 @@ test('signing in asks nothing of the password it is given', async () => {
   await type(LOCK, 'kratka');
   expect(words()).not.toContain('Još');
   await press('Prijavi se');
-  expect(to('/auth/login')).toEqual([{ email: NADA.email, password: 'kratka', format: 2, device: 'Galaxy A54' }]);
+  expect(to('/auth/login')).toEqual([{ email: NADA.email, password: 'kratka', format: 2, steps: 2, device: 'Galaxy A54' }]);
+});
+
+describe('the second step', () => {
+  const SECOND = '/auth/second-step';
+  const ASKED = ok({ next: 'code', ticket: 'half-way' });
+  const START_AGAIN = no(400, { code: 'START_AGAIN', error: 'x' });
+  const toSecond = async () => {
+    answers['/auth/login'] = ASKED;
+    await press('Već imam nalog');
+    await type(EMAIL, NADA.email);
+    await type(LOCK, PASSWORD);
+    await press('Prijavi se');
+  };
+  const toBackup = async () => {
+    await toSecond();
+    await press('Nemam telefon sa kodovima');
+  };
+  const toLost = async () => {
+    answers[`${SECOND}/lost`] = ok();
+    await toBackup();
+    await press('Nemam ni rezervne kodove');
+  };
+
+  test('a right password is not enough, and nobody is signed in yet', async () => {
+    await toSecond();
+    expect(words()).toContain('Drugi korak');
+    expect(words()).toContain('Pond Keep');
+    expect(auth.user).toBeNull();
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+  });
+
+  test('the sixth digit sends by itself, once, and signs in', async () => {
+    await toSecond();
+    answers[SECOND] = SIGNED_IN;
+    await type(CODE, '48293');
+    expect(to(SECOND)).toEqual([]);
+    await type(CODE, ' 482 931');
+    expect(to(SECOND)).toEqual([{ ticket: 'half-way', code: '482931', format: 2, device: 'Galaxy A54' }]);
+    expect(auth.user.id).toBe('n');
+  });
+
+  test('a wrong code says to wait for the next one, and too many to wait longer', async () => {
+    await toSecond();
+    answers[SECOND] = BAD_CODE;
+    await type(CODE, '111111');
+    expect(words()).toContain('Kod nije tačan. Sačekaj sledeći i probaj ponovo.');
+    answers[SECOND] = no(429, { code: 'SLOW_DOWN', retryAfter: 60 });
+    await type(CODE, '222222');
+    expect(words()).toContain('Previše pogrešnih pokušaja. Probaj ponovo za 1 min.');
+    expect(auth.user).toBeNull();
+  });
+
+  test('without a connection the code stays, and the button sends it again', async () => {
+    await toSecond();
+    await type(CODE, '482931');
+    expect(words()).toContain('Nema veze sa serverom.');
+    expect(field(CODE).props.value).toBe('482931');
+    answers[SECOND] = SIGNED_IN;
+    await press('Uđi');
+    expect(auth.user.id).toBe('n');
+  });
+
+  test('a backup code goes in any way it is typed', async () => {
+    await toBackup();
+    expect(words()).toContain('pond-keep-rezervni-kodovi.txt');
+    await type(KEY, 'k7qx4');
+    await press('Uđi');
+    expect(words()).toContain('Rezervni kod ima 10 znakova.');
+    expect(to(SECOND)).toEqual([]);
+    await type(KEY, 'k7qx4 mtr8n');
+    expect(field(KEY).props.value).toBe('K7QX4-MTR8N');
+    answers[SECOND] = BAD_CODE;
+    await press('Uđi');
+    expect(words()).toContain('Kod nije tačan, ili je već iskorišćen.');
+    answers[SECOND] = SIGNED_IN;
+    await press('Uđi');
+    expect(to(SECOND).at(-1)).toMatchObject({ ticket: 'half-way', code: 'K7QX4MTR8N' });
+    expect(auth.user.id).toBe('n');
+  });
+
+  test('back goes one step at a time, and at the first one gives up on signing in', async () => {
+    await toLost();
+    await act(async () => { goBack(); });
+    expect(words()).toContain('Upiši jedan od 10 kodova koje čuvaš.');
+    await press('Nazad');
+    expect(words()).toContain('Drugi korak');
+    await act(async () => { goBack(); });
+    expect(words()).not.toContain('Drugi korak');
+    expect(field(EMAIL).props.value).toBe(NADA.email);
+  });
+
+  test('too long over it starts from the beginning, with the reason', async () => {
+    await toSecond();
+    answers[SECOND] = START_AGAIN;
+    await type(CODE, '482931');
+    expect(words()).toContain('Prošlo je više od 15 minuta. Prijavi se ponovo.');
+    expect(field(LOCK)).toBeDefined();
+    expect(field(CODE)).toBeUndefined();
+  });
+
+  describe('neither the phone nor the codes', () => {
+    const CONFIRM = `${SECOND}/lost/confirm`;
+
+    test('mails a code, and says before it is typed what it will do', async () => {
+      await toLost();
+      expect(to(`${SECOND}/lost`)).toEqual([{ ticket: 'half-way' }]);
+      expect(words()).toContain('Poslali smo kod na nada@primer.rs.');
+      expect(words()).toContain('Posle toga se prijavljuješ samo lozinkom.');
+      expect(words()).toContain('Nov kod za 1:00');
+    });
+
+    test('the code does not send by itself: this one has consequences', async () => {
+      await toLost();
+      await type(CODE, '482931');
+      expect(to(CONFIRM)).toEqual([]);
+      answers[CONFIRM] = ok({ offAt: new Date(Date.now() + 3 * 86400000).toISOString() });
+      await press('Isključi za 3 dana');
+      expect(to(CONFIRM)).toEqual([{ ticket: 'half-way', code: '482931' }]);
+      expect(words()).toMatch(/Isključuje se u \S+ u \d\d:\d\d/);
+      expect(words()).toContain('Tada se prijavi samo lozinkom.');
+      expect(auth.user).toBeNull();
+      await press('Nazad na prijavu');
+      expect(field(EMAIL).props.value).toBe(NADA.email);
+    });
+
+    test('a wrong one, and one that finds it off already', async () => {
+      await toLost();
+      await type(CODE, '111111');
+      answers[CONFIRM] = BAD_CODE;
+      await press('Isključi za 3 dana');
+      expect(words()).toContain('Kod nije tačan ili je istekao.');
+      answers[CONFIRM] = no(409, { code: 'NOT_ON', error: 'x' });
+      await press('Isključi za 3 dana');
+      expect(words()).toContain('Dva koraka su već isključena. Prijavi se ponovo.');
+      expect(field(LOCK)).toBeDefined();
+    });
+
+    test('when no mail can be sent it stays with the backup code', async () => {
+      await toBackup();
+      answers[`${SECOND}/lost`] = no(503, { error: 'x' });
+      await press('Nemam ni rezervne kodove');
+      expect(words()).toContain('Slanje mejla još nije podešeno na serveru.');
+      expect(field(KEY)).toBeDefined();
+    });
+  });
+
+  describe('after a forgotten password', () => {
+    const toSecondReset = async () => {
+      answers['/auth/forgot-password'] = ok();
+      answers['/auth/reset-password'] = ASKED;
+      await press('Već imam nalog');
+      await press('Zaboravljena lozinka?');
+      await type(EMAIL, NADA.email);
+      await press('Pošalji kod');
+      await type(CODE, '555555');
+      await type(LOCK, PASSWORD);
+      await press('Sačuvaj i uđi');
+    };
+
+    test('the new password goes with the code, which starts empty', async () => {
+      await toSecondReset();
+      expect(words()).toContain('Drugi korak');
+      expect(field(CODE).props.value).toBe('');
+      answers[SECOND] = SIGNED_IN;
+      await type(CODE, '482931');
+      expect(to(SECOND)).toEqual([{ ticket: 'half-way', code: '482931', password: PASSWORD, format: 2, device: 'Galaxy A54' }]);
+      expect(auth.user.id).toBe('n');
+    });
+
+    test('starting again asks for a new mailed code, since that one is spent', async () => {
+      await toSecondReset();
+      answers[SECOND] = START_AGAIN;
+      await type(CODE, '482931');
+      expect(words()).toContain('Prošlo je više od 15 minuta. Zatraži nov kod.');
+      expect(pressable('Pošalji kod')).toBeDefined();
+    });
+
+    test('what comes after the three days is said for this way in', async () => {
+      await toSecondReset();
+      answers[`${SECOND}/lost`] = ok();
+      await press('Nemam telefon sa kodovima');
+      await press('Nemam ni rezervne kodove');
+      expect(words()).toContain('Posle toga novu lozinku postavljaš samo kodom iz mejla.');
+    });
+  });
 });

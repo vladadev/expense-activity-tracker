@@ -138,6 +138,10 @@ describe('notificationTarget', () => {
   });
 });
 
+test('a warning about two-step sign-in opens without being about any record', () => {
+  expect(notificationTarget({ entityType: 'twoStep', action: 'lost' })).toEqual({ entityType: 'twoStep', ids: [] });
+});
+
 describe('previousAmount', () => {
   test('an edit that changed the amount says what it was', () => {
     expect(previousAmount(log({ action: 'update', details: { before: { amount: 500 }, after: { amount: 400 } } }))).toBe(500);

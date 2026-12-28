@@ -78,6 +78,13 @@ export function weekdayName(dateString, language) {
   return (DAY_NAMES[language]?.[d.getDay()] ?? DAY_NAMES.en[d.getDay()]).toLowerCase();
 }
 
+// "u sredu", "on Wednesday". Serbian changes the ending there.
+const ON_DAY_SR = ['nedelju', 'ponedeljak', 'utorak', 'sredu', 'četvrtak', 'petak', 'subotu'];
+
+export function onWeekday(date, language) {
+  return language === 'sr' ? `u ${ON_DAY_SR[date.getDay()]}` : `on ${DAY_NAMES.en[date.getDay()]}`;
+}
+
 // The short weekday of a moment: "pet", "Fri".
 export function weekdayShort(date, language) {
   return DAY_SHORT[language]?.[date.getDay()] ?? DAY_SHORT.en[date.getDay()];

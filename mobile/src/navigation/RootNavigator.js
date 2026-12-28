@@ -59,6 +59,7 @@ import SettingsPondScreen from '../screens/SettingsPondScreen';
 import ActivityLogPondScreen from '../screens/ActivityLogPondScreen';
 import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import DevicesScreen from '../screens/DevicesScreen';
+import TwoStepScreen from '../screens/TwoStepScreen';
 import OnboardingScreen, { onboardingKey } from '../screens/OnboardingScreen';
 
 const Stack = createNativeStackNavigator();
@@ -155,6 +156,7 @@ function SettingsStack() {
       <Stack.Screen name="Household" component={IS_DESIGN ? HouseholdPondScreen : HouseholdScreen} />
       <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
       <Stack.Screen name="Devices" component={DevicesScreen} />
+      <Stack.Screen name="TwoStep" component={TwoStepScreen} />
     </Stack.Navigator>
   );
 }

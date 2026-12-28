@@ -24,8 +24,12 @@ function into(tab, screen, params) {
 const MAX_ITEMS = 20;
 
 export async function openNotificationTarget(target, deps) {
-  if (!target || !target.ids?.length) return 'nothing';
   const { get, navigate, toast, t } = deps;
+  if (target?.entityType === 'twoStep') {
+    navigate('Settings', { screen: 'TwoStep', initial: false });
+    return 'opened';
+  }
+  if (!target || !target.ids?.length) return 'nothing';
 
   if (target.household && String(target.household) !== String(deps.activeId)) {
     const find = (list) => (list || []).find((h) => String(h.id) === String(target.household));

@@ -31,6 +31,9 @@ const asThisPhone = (body) => ({ ...body, format: 2, device: deviceName() });
 // into words what the server has against one.
 const NEW_RULES = { rules: 2 };
 
+// Says that this app knows how to ask for the second step.
+const KNOWS_STEPS = { steps: 2 };
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -93,12 +96,20 @@ export function AuthProvider({ children }) {
     await saveSession(tokens);
   }
 
-  async function login(email, password) {
-    const res = await client.post('/auth/login', asThisPhone({ email, password }));
-    await signedIn(res.data);
+  async function enter(answer) {
+    await signedIn(answer);
     setEnded(null);
-    setUser(res.data.user);
+    setUser(answer.user);
   }
+
+  // A right password signs in, unless the account asks for a second step. Then
+  // nobody is signed in yet, and this gives the ticket secondStep() goes on with.
+  const enterOrAsk = async ({ data }) => (data.next === 'code' ? { ticket: data.ticket } : enter(data));
+
+  const login = async (email, password) => enterOrAsk(await client.post('/auth/login', asThisPhone({ email, password, ...KNOWS_STEPS })));
+
+  // `password` is the new one, after a forgotten one: it is set only now.
+  const secondStep = async ({ ticket, code, password }) => enter((await client.post('/auth/second-step', asThisPhone({ ticket, code, password }))).data);
 
   // Signing up, in two steps: a code to the address, and then the account. The
   // first answers the same for an address that has one already; only the mail
@@ -130,13 +141,10 @@ export function AuthProvider({ children }) {
     return { user: res.data.user, asked, joinError };
   }
 
-  // The last step of a forgotten password: the server sets it and signs in.
-  async function resetPassword(email, code, password) {
-    const res = await client.post('/auth/reset-password', asThisPhone({ email, code, password, ...NEW_RULES }));
-    await signedIn(res.data);
-    setEnded(null);
-    setUser(res.data.user);
-  }
+  // The last step of a forgotten password: the server sets it and signs in, or
+  // asks for the second step the same as after a right one.
+  const resetPassword = async (email, code, password) =>
+    enterOrAsk(await client.post('/auth/reset-password', asThisPhone({ email, code, password, ...NEW_RULES, ...KNOWS_STEPS })));
 
   // Called after joining/leaving a household so screens depending on
   // user.household re-read the current value without a full re-login.
@@ -185,6 +193,7 @@ export function AuthProvider({ children }) {
         user,
         loading,
         login,
+        secondStep,
         startSignUp,
         finishSignUp,
         resetPassword,

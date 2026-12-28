@@ -13,6 +13,8 @@ const FORM_ROUTES = [
   '/auth/reset-password',
   '/auth/forgot-password',
   '/auth/logout',
+  '/auth/two-step',
+  '/auth/second-step',
 ];
 
 export const answersForm = (url) => FORM_ROUTES.some((route) => (url || '').startsWith(route));
